@@ -87,8 +87,15 @@ struct MeetingDetailView: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                     VStack(alignment: .leading, spacing: DS.Space.xxs) {
                         Text(summary)
-                        if let boundary = meeting.captureBoundary {
-                            Text("Saved through \(boundary.formatted(date: .omitted, time: .standard)).")
+                        if let micThrough = MeetingCaptureCoverage.savedThrough(
+                            meeting.captureIntegrity, meetingStart: meeting.start, source: .mic
+                        ) {
+                            Text("Microphone saved through \(micThrough.formatted(date: .omitted, time: .standard)).")
+                        }
+                        if let systemThrough = MeetingCaptureCoverage.savedThrough(
+                            meeting.captureIntegrity, meetingStart: meeting.start, source: .system
+                        ) {
+                            Text("Other speakers’ audio saved through \(systemThrough.formatted(date: .omitted, time: .standard)).")
                         }
                     }
                     Spacer()

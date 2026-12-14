@@ -106,7 +106,11 @@ final class AudioCaptureHub {
             sinkNode = nil
         }
         isRunning = false
-        engine = AVAudioEngine()
+        // Recreating the input engine can renegotiate Bluetooth call mode on
+        // every restart, generating another configuration change before any
+        // audio is delivered. Keep the input-tap engine across the restart.
+        // The opt-in sink graph is still rebuilt with a fresh engine.
+        if sinkSelected { engine = AVAudioEngine() }
         if !probe { observeEngineConfiguration() }
         guard subscribers > 0 else { return }
         restartSubscribers()
@@ -323,10 +327,13 @@ final class AudioCaptureHub {
             sinkRing = ring
             sinkNode = sink
         } else {
+            // The node can change format after we queried it, especially while
+            // a Bluetooth route is settling. Let the tap use the node's
+            // current format instead of imposing the earlier format on it.
             input.installTap(
                 onBus: 0,
                 bufferSize: 2048,
-                format: native,
+                format: nil,
                 block: Self.makeTapCallback(for: self)
             )
         }

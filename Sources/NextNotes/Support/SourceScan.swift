@@ -17,8 +17,16 @@ enum SourceScan {
     /// Walks up to the package root rather than counting levels, so a moved file cannot make a
     /// check pass by finding nothing. **A caller must treat nil as a failure and say so** — a
     /// scan that read no file must never read as a scan that found no literal.
+    /// A relocated diagnostic binary can explicitly name its matching source checkout.
     static func file(_ relativePath: String,
                      from sourceFile: StaticString = #filePath) -> String? {
+        if let checkout = ProcessInfo.processInfo.environment["NEXTNOTES_SELFTEST_SOURCE_ROOT"] {
+            guard checkout.hasPrefix("/") else { return nil }
+            let root = URL(fileURLWithPath: checkout, isDirectory: true)
+            guard FileManager.default.fileExists(atPath: root.appendingPathComponent("Package.swift").path)
+            else { return nil }
+            return try? String(contentsOf: root.appendingPathComponent(relativePath), encoding: .utf8)
+        }
         var root = URL(fileURLWithPath: String(describing: sourceFile)).deletingLastPathComponent()
         for _ in 0..<8 {
             if FileManager.default.fileExists(

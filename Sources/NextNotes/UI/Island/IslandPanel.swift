@@ -30,10 +30,8 @@ final class IslandPanel: NSPanel {
     private var hosting: NSHostingView<IslandView>?
     /// The last state written to the log, so a level change doesn't repeat it.
     private var lastLoggedKind: String?
-    /// True between `present()` and `dismiss()`, including during the fade. The HUD's
-    /// equivalent early-exit is `!isVisible || alphaValue < 1`; that is the wrong test
-    /// here, because a level tick during the fade sees `alphaValue < 1` and starts
-    /// again from 0 — which is the island going blank several times a second.
+    /// True between `present()` and `dismiss()`, including during the fade. Level
+    /// updates during the fade share the same presentation so it completes once.
     private var isPresented = false
     private var monitors: [Any] = []
     private var screenObserver: NSObjectProtocol?

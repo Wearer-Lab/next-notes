@@ -4305,16 +4305,27 @@ if arguments.contains("--selftest-voice-playback-resume-receipt") {
             }
 
             let tapFormat = capture.currentTapFormat
+            let framesAtStart = meter.summary().frames
+            let began = ProcessInfo.processInfo.systemUptime
             try? await Task.sleep(for: .seconds(3))
+            let elapsed = ProcessInfo.processInfo.systemUptime - began
+            let (frames, rms, peak) = meter.summary()
+            let shape = capture.frameShapeSnapshot()
             capture.stop()
 
-            let (frames, rms, peak) = meter.summary()
+            let delivered = frames - framesAtStart
+            let expected = AudioFrameLayout.expectedFrames(
+                elapsedSeconds: elapsed, sampleRate: format.sampleRate)
+            let cadence = AudioFrameLayout.cadence(
+                deliveredFrames: delivered, expectedFrames: expected, elapsedSeconds: elapsed)
             let description = tapFormat.map {
                 "\($0.sampleRate)Hz \($0.channelCount)ch"
             } ?? "unknown"
             let measurements = """
                 tap \(description) → \(Int(format.sampleRate))Hz mono, \
-                \(frames) frames, rms \(String(format: "%.5f", rms)), \
+                \(delivered)/\(expected) frames, cadence \(cadence.rawValue), \
+                \(shape.inputSamples) input frames across \(shape.bufferCount) buffers, \
+                rms \(String(format: "%.5f", rms)), \
                 peak \(String(format: "%.5f", peak))
                 """
             // Digital silence is reported as its own result, never as success: a tap the
@@ -4337,8 +4348,11 @@ if arguments.contains("--selftest-voice-playback-resume-receipt") {
                         + "under Privacy & Security ▸ Screen & System Audio Recording"
                     : "no frames arrived at all, so nothing was playing"
                 writeSelfTest("SYSTEM_AUDIO_SILENT: \(measurements) — \(cause).")
-            } else {
+            } else if cadence == .aligned {
                 writeSelfTest("SYSTEM_AUDIO_OK: \(measurements)")
+            } else {
+                SelfTest.failed = true
+                writeSelfTest("SYSTEM_AUDIO_FAILED: \(measurements)")
             }
             SelfTest.requestTermination()
         }
@@ -7563,6 +7577,7 @@ if arguments.contains("--selftest-voice-playback-resume-receipt") {
             // The live dictation card: words open it, key-up keeps them under a stage label,
             // insertion closes it, and an open live card never takes a click.
             failures.append(contentsOf: await IslandLiveTextSelfTest.failures())
+            failures.append(contentsOf: await IslandLiveTextSelfTest.bottomPanelFailures())
 
             // The one property this panel must never lose. A key island would take focus
             // away from the text field `TextInjector` is about to type into.

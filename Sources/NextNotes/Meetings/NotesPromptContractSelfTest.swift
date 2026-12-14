@@ -52,6 +52,40 @@ enum NotesPromptContractSelfTest {
                 check(error is NotesPrompts.ReplayPromptArmError, "typed parser refusal")
             }
         }
+        // Producer-level action hygiene: a no-action placeholder under ## Action items is
+        // not a task; an empty action section becomes `_None._`. Original-red on legacy
+        // bytes; fixed-green after the filter. Model semantic quality is verified separately.
+        let placeholderNotes = """
+        ## Summary
+        A short call.
+
+        ## Key points
+        - Nothing substantive.
+
+        ## Decisions
+        _None._
+
+        ## Action items
+        - no specific action
+        - **Unassigned** — _None._
+
+        ## Open questions
+        _None._
+
+        ## Related context
+        _None._
+        """
+        let tidied = NotesFormatter.tidy(placeholderNotes)
+        let actionSection = tidied.components(separatedBy: "## Action items").last?.components(separatedBy: "## ").first ?? ""
+        check(!actionSection.lowercased().contains("no specific action"), "no-action placeholder kept in notes")
+        check(!actionSection.lowercased().contains("_none._ — no"), "null no-action tail kept")
+        check(actionSection.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix(NotesPrompts.emptyMarker)
+            || actionSection.contains(NotesPrompts.emptyMarker), "empty action section not `_None._`")
+        check(!NotesFormatter.tidy(placeholderNotes).contains("- no specific action"), "no-action bullet kept")
+        // A real action survives the filter.
+        let real = NotesFormatter.tidy(placeholderNotes.replacingOccurrences(of: "- no specific action\n", with: "- **Sarah** — send the deck\n"))
+        check(real.contains("send the deck"), "real action dropped")
+
         let meeting = Meeting(title: "Generic prompt contract",
             start: Date(timeIntervalSince1970: 1_750_000_000), status: .summarizing)
         let single = CountingProvider(base: LongformNotesProvider(contextTokens: 4_096))

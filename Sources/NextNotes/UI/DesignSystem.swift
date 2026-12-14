@@ -811,7 +811,6 @@ enum DS {
         static let standard = Animation.snappy(duration: 0.2)
         static let emphasis = Animation.smooth(duration: 0.3)
         static let recordPulse = Animation.easeInOut(duration: 1.0).repeatForever(autoreverses: true)
-        static let hudFade: TimeInterval = 0.16
 
         /// The app's default for anything that changes shape or position rather than
         /// merely appearing: a spring, so a change that lands while another is still

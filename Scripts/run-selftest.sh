@@ -18,6 +18,7 @@
 # Env:
 #   NEXTNOTES_APP   override app bundle (default /Applications/Next Notes.app)
 #   NEXTNOTES_LOCK  override lockfile
+#   NEXTNOTES_SELFTEST_SOURCE_ROOT   matching absolute source checkout for direct source scans
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)

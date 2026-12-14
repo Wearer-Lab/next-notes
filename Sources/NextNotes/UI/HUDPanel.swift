@@ -54,28 +54,15 @@ final class HUDPanel: NSPanel {
     }
 
     func present() {
-        // Every active state change (starting → listening → finishing) calls this. Without
-        // the early exit the panel would reset to alpha 0 and re-fade on each one, which
-        // reads as a flicker mid-utterance.
-        guard !isVisible || alphaValue < 1 else { return }
-
+        // The recording indicator belongs to the current hold immediately.
+        guard !isVisible else { return }
         reposition()
-        alphaValue = 0
         orderFrontRegardless()
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = DS.Motion.hudFade
-            animator().alphaValue = 1
-        }
     }
 
     func dismiss() {
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = DS.Motion.hudFade
-            animator().alphaValue = 0
-        } completionHandler: { [weak self] in
-            Task { @MainActor [weak self] in
-                self?.orderOut(nil)
-            }
-        }
+        // Order out now so a previous hold has no completion that can hide the next one.
+        guard isVisible else { return }
+        orderOut(nil)
     }
 }

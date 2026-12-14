@@ -452,6 +452,46 @@ enum MeetingCaptureCoverageSelfTest {
         check(MeetingCaptureCoverage.parseFrameShapeVerdict("some odd string") == .unrecognized,
               "an unknown spelling is neutral, never ok")
 
+        // MARK: Saved-through reflects the measured coverage of each track.
+
+        do {
+            let totalFrames: Int64 = 44_796_624
+            let systemBoundary: Int64 = 131_434
+            let rate = ChunkedTranscriber.sampleRate
+            let end = start.addingTimeInterval(Double(totalFrames) / rate)
+            var incident = MeetingCaptureIntegrity()
+            incident.savedCoverageMeasured = true
+            incident.lastCapturedAt = end
+            incident.normalEndAt = end
+            incident.missingSavedMicFrames = 0
+            incident.missingSavedSystemFrames = 22_292_550
+            incident.systemSilentAfterSample = systemBoundary
+
+            func through(_ source: AudioSource) -> Date? {
+                MeetingCaptureCoverage.savedThrough(incident, meetingStart: start, source: source)
+            }
+            check(through(.mic) == end, "intact microphone track reaches the end")
+            check(through(.system) == start.addingTimeInterval(Double(systemBoundary) / rate),
+                  "remote channel stops at the measured silence boundary")
+
+            incident.systemSilentAfterSample = totalFrames + 1_000
+            check(through(.system) == end, "remote boundary clamps to the saved end")
+
+            incident.systemSilentAfterSample = nil
+            check(through(.system) == nil, "unpositioned loss has no saved-through time")
+            check(through(.mic) == end, "remote loss does not shorten intact microphone coverage")
+
+            incident.captureGap = true
+            check(through(.mic) == nil, "unpositioned recording gap has no saved-through time")
+            incident.captureGap = false
+            incident.savedCoverageMeasured = nil
+            check(through(.mic) == nil, "unmeasured legacy coverage has no saved-through time")
+            incident.savedCoverageMeasured = true
+            incident.markAudioWriteFailure()
+            check(through(.mic) == nil && through(.system) == nil,
+                  "a failed write has no saved-through time")
+        }
+
         // MARK: Case 14 — a boundary beyond the wall clock clamps, never extrapolates.
 
         var clamped = MeetingCaptureIntegrity()

@@ -1013,7 +1013,22 @@ enum NotesFormatter {
         }
 
         return NotesPrompts.headings.map { heading in
-            let body = (sections[heading] ?? [])
+            var lines = sections[heading] ?? []
+            // A no-action placeholder is not a task. Under ## Action items, a bullet like
+            // `- no specific action`, `- **Unassigned** — _None._`, or `- nothing to do`
+            // would otherwise read as a real action and be chunked/extracted into one.
+            // Filter it; a section left with no real action becomes the empty marker.
+            if heading == NotesPrompts.actionItemsHeading {
+                lines = lines.filter { line in
+                    let trimmed = line.trimmingCharacters(in: .whitespaces)
+                    guard !trimmed.isEmpty else { return true }
+                    // Keep the empty marker itself; drop no-action placeholder bullets.
+                    if trimmed == NotesPrompts.emptyMarker { return true }
+                    if trimmed == NotesPrompts.cutShortMarker { return true }
+                    return !MeetingActionSemantics.isNoActionPlaceholder(line)
+                }
+            }
+            let body = lines
                 .joined(separator: "\n")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             let filler = cutShort ? NotesPrompts.cutShortMarker : NotesPrompts.emptyMarker

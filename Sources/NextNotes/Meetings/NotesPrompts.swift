@@ -15,7 +15,7 @@ enum NotesPrompts {
         "Summary",
         "Key points",
         "Decisions",
-        "Action items",
+        actionItemsHeading,
         "Open questions",
         relatedHeading,
     ]
@@ -27,8 +27,9 @@ enum NotesPrompts {
     /// prior decisions rather than anything said in this meeting.
     static let relatedHeading = "Related context"
 
-    /// What an empty section says. Explicit, because a missing heading reads as a bug and
-    /// an empty one reads as an answer.
+    static let actionItemsHeading = "Action items"
+
+    /// The explicit marker for an empty section.
     static let emptyMarker = "_None._"
 
     /// What a section the model never reached says (M-13). The same italics the empty

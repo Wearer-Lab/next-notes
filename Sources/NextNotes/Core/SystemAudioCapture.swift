@@ -284,20 +284,18 @@ final class SystemAudioCapture: @unchecked Sendable {
     }
 
     private func createAggregate() throws {
-        // The tap has no clock of its own. The current default output device provides one,
-        // which is also the device whose mix we want, so it is both the main sub-device and
-        // the only member of the sub-device list.
-        let outputUID = try Self.defaultOutputDeviceUID()
+        // Keep the private aggregate tap-only. Adding the physical output as
+        // a subdevice can clock its input at 24 kHz in Bluetooth call mode
+        // while the tap still advertises 48 kHz. The tap-only aggregate keeps
+        // the callback cadence in the tap's advertised format.
         let uid = UUID().uuidString
 
         let description: [String: Any] = [
             kAudioAggregateDeviceNameKey: "Next Notes Meeting Capture",
             kAudioAggregateDeviceUIDKey: uid,
-            kAudioAggregateDeviceMainSubDeviceKey: outputUID,
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceIsStackedKey: false,
             kAudioAggregateDeviceTapAutoStartKey: true,
-            kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: outputUID]],
             kAudioAggregateDeviceTapListKey: [[
                 kAudioSubTapUIDKey: tapUID(),
                 kAudioSubTapDriftCompensationKey: true,
@@ -512,42 +510,6 @@ final class SystemAudioCapture: @unchecked Sendable {
         }
         return object
     }
-
-    private static func defaultOutputDeviceUID() throws -> String {
-        var device = AudioObjectID(kAudioObjectUnknown)
-        var size = UInt32(MemoryLayout<AudioObjectID>.size)
-        var deviceAddress = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        let deviceStatus = AudioObjectGetPropertyData(
-            AudioObjectID(kAudioObjectSystemObject),
-            &deviceAddress,
-            0,
-            nil,
-            &size,
-            &device
-        )
-        guard deviceStatus == noErr, device != kAudioObjectUnknown else {
-            throw SystemAudioError.noOutputDevice(deviceStatus)
-        }
-
-        var uid = "" as CFString
-        var uidSize = UInt32(MemoryLayout<CFString>.size)
-        var uidAddress = AudioObjectPropertyAddress(
-            mSelector: kAudioDevicePropertyDeviceUID,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        let uidStatus = withUnsafeMutablePointer(to: &uid) { pointer in
-            AudioObjectGetPropertyData(device, &uidAddress, 0, nil, &uidSize, pointer)
-        }
-        guard uidStatus == noErr else {
-            throw SystemAudioError.noOutputDevice(uidStatus)
-        }
-        return uid as String
-    }
 }
 
 /// Why system audio couldn't be captured.
@@ -559,7 +521,6 @@ enum SystemAudioError: LocalizedError, Sendable, Equatable {
     case ownProcessLookupFailed(OSStatus)
     case tapCreationFailed(OSStatus)
     case tapFormatUnavailable(OSStatus)
-    case noOutputDevice(OSStatus)
     case aggregateCreationFailed(OSStatus)
     case ioProcCreationFailed(OSStatus)
     case deviceStartFailed(OSStatus)
@@ -578,8 +539,6 @@ enum SystemAudioError: LocalizedError, Sendable, Equatable {
                 + "System Settings ▸ Privacy & Security ▸ Audio Recording."
         case .tapFormatUnavailable(let status):
             return "The system-audio tap didn't report a format (\(status))."
-        case .noOutputDevice(let status):
-            return "No audio output device to record from (\(status))."
         case .aggregateCreationFailed(let status):
             return "Couldn't create the recording device (\(status))."
         case .ioProcCreationFailed(let status):

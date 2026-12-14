@@ -16,6 +16,34 @@ import SwiftUI
 enum IslandLiveTextSelfTest {
     static let sheetFlag = "--island-sheet"
 
+    static func bottomPanelFailures() async -> [String] {
+        let panel = HUDPanel(controller: DictationController())
+        defer { panel.orderOut(nil) }
+        // Leave time for any stale AppKit completion from the previous hold to run.
+        let settle = Duration.milliseconds(350)
+        var failures: [String] = []
+
+        panel.present()
+        if !panel.isVisible || panel.alphaValue < 0.99 {
+            failures.append("bottom dictation panel was not visible when the hold began")
+        }
+
+        // The next key-down can be delivered before the old fade completes.
+        panel.dismiss()
+        panel.present()
+        try? await Task.sleep(for: settle)
+        if !panel.isVisible || panel.alphaValue < 0.99 {
+            failures.append("the previous hold hid the bottom panel during the next hold")
+        }
+        if panel.isKeyWindow || panel.canBecomeKey || panel.canBecomeMain {
+            failures.append("the bottom dictation panel can take focus")
+        }
+        panel.dismiss()
+        try? await Task.sleep(for: settle)
+        if panel.isVisible { failures.append("the bottom dictation panel stayed up after dismissal") }
+        return failures
+    }
+
     static func failures() async -> [String] {
         var failures: [String] = []
         func check(_ name: String, _ ok: Bool) {

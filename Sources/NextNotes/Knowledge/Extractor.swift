@@ -600,7 +600,12 @@ enum NotesExtractionParser {
                 violations.append(OntologyViolation(subject: subject, reason: "chunk is not a number"))
                 continue
             }
-            result.actionItems.append(.init(text: text.value ?? "", owner: owner.value, due: due.value, chunk: chunk))
+            let actionText = text.value ?? ""
+            guard !MeetingActionSemantics.isNoActionPlaceholder(actionText) else { continue }
+            result.actionItems.append(.init(
+                text: actionText, owner: MeetingActionSemantics.normalizedOwner(owner.value),
+                due: MeetingActionSemantics.cleanDueSentinel(due.value), chunk: chunk
+            ))
         }
 
         for (index, item) in items("open_questions").enumerated() {
@@ -819,16 +824,21 @@ enum GraphBuilder {
         }
 
         for (index, item) in extraction.actionItems.enumerated() {
+            // Keep the original ordinal of real items when reindexing older notes.
+            guard !MeetingActionSemantics.isNoActionPlaceholder(item.text) else { continue }
             let subject = "action_items[\(index)]"
-            guard let chunk = cited(item.chunk, heading: "Action items", subject: subject) else { continue }
+            guard let chunk = cited(item.chunk, heading: NotesPrompts.actionItemsHeading, subject: subject) else { continue }
             let id = GraphIDs.owned("ActionItem", meetingID: meetingID, ordinal: index)
             var fields: [String: GraphFieldValue] = ["text": .text(item.text)]
-            if let owner = cleaned(item.owner) { fields["owner"] = .text(owner) }
-            if let due = cleaned(item.due) { fields["due"] = .text(due) }
+            let owner = MeetingActionSemantics.normalizedOwner(item.owner).flatMap(cleaned)
+            if let owner { fields["owner"] = .text(owner) }
+            if let due = MeetingActionSemantics.cleanDueSentinel(item.due).flatMap(cleaned) {
+                fields["due"] = .text(due)
+            }
             built.batch.nodes.append(GraphNodeRecord(id: id, type: "ActionItem", fields: fields, meetingID: meetingID,
                                                      sourceChunk: chunk.id, observedAt: observed))
             edge("assigned_in", id, meetingNode, chunk: chunk.id)
-            if let owner = cleaned(item.owner) {
+            if let owner, Self.isPerson(owner) {
                 edge("owns", person(owner, chunk: chunk.id), id, chunk: chunk.id)
             }
             built.actionIDs[index] = id

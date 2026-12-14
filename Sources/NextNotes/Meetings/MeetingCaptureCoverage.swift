@@ -153,6 +153,26 @@ enum MeetingCaptureCoverage {
     static let partialMicMessage =
         "Part of what you said is missing from this recording. The notes are still here for the part that was saved."
 
+    /// The measured saved boundary of one track, on the meeting's wall clock.
+    static func savedThrough(
+        _ integrity: MeetingCaptureIntegrity?,
+        meetingStart: Date,
+        source: AudioSource
+    ) -> Date? {
+        guard let integrity, !integrity.audioWriteFailed else { return nil }
+        let savedEnd = integrity.lastCapturedAt ?? integrity.normalEndAt
+        if let boundary = DiarizationEligibility.boundarySeconds(integrity, source: source) {
+            let through = meetingStart.addingTimeInterval(max(0, boundary))
+            return savedEnd.map { min(through, $0) } ?? through
+        }
+        guard integrity.savedCoverageMeasured == true,
+              !integrity.hasKnownSavedAudioLoss(on: source),
+              !integrity.hasKnownDeliveryLoss(on: source),
+              !integrity.captureGap
+        else { return nil }
+        return savedEnd
+    }
+
     /// The one verdict for one snapshot. Pure: every input is on `evidence`.
     static func verdict(for evidence: Evidence) -> Verdict {
         if evidence.isRecording, let stall = stalledVerdict(for: evidence) {

@@ -1104,6 +1104,14 @@ final class MeetingSession {
         let micShape = shapes.mic
         let systemShape = shapes.system
         let tapShape = shapes.systemTap
+        let tapFormat = tapShape.asbdSignature
+        let tapHostSeconds: TimeInterval
+        if let first = tapShape.firstHostTime, let last = tapShape.lastHostTime {
+            tapHostSeconds = AVAudioTime.seconds(forHostTime: last)
+                - AVAudioTime.seconds(forHostTime: first)
+        } else {
+            tapHostSeconds = 0
+        }
         let writerFrames = lastWriterSnapshot ?? MeetingAudioWriter.ResourceSnapshot(
             queuedBytes: 0, queueCapacityBytes: 0, writtenFrames: 0,
             writeFailed: false, writeInFlight: false, writeStartedAt: nil,
@@ -1123,8 +1131,18 @@ final class MeetingSession {
             "systemExpected=\(systemShape.expectedSamplesFromElapsed)",
             "systemDrift=\(systemShape.clockDriftSamples)",
             "systemVerdict=\(systemShape.verdict().rawValue)",
+            "systemDeliveredBuffers=\(systemShape.deliveredBuffers)",
+            "systemDeliveredSamples=\(systemShape.deliveredSamples)",
             "systemTapBuffers=\(tapShape.bufferCount)",
+            "systemTapInput=\(tapShape.inputSamples)",
             "systemTapConverted=\(tapShape.convertedSamples)",
+            "systemTapHostSeconds=\(tapHostSeconds)",
+            "systemTapRate=\(tapFormat?.sampleRate ?? 0)",
+            "systemTapChannels=\(tapFormat?.channelsPerFrame ?? 0)",
+            "systemTapBytesPerFrame=\(tapFormat?.bytesPerFrame ?? 0)",
+            "systemTapBufferListCount=\(tapFormat?.numberBuffers ?? 0)",
+            "systemTapFormatChanges=\(tapShape.signatureTransitions)",
+            "systemTapConversionErrors=\(tapShape.converterStatusCounts.error)",
             "systemTapDrift=\(tapShape.clockDriftSamples)",
             "systemTapVerdict=\(tapShape.verdict().rawValue)",
             "terminatedYields=\(micShape.terminatedYields + systemShape.terminatedYields)",
@@ -1139,7 +1157,7 @@ final class MeetingSession {
             "writerMicLead=\(writerFrames.leadFillMicFrames)",
         ]
         let frameNote = frameParts.joined(separator: " ")
-        let note = "queuedBytes=\(queued) activeBytes=\(active) writerBytes=\(saved.map { $0.writtenFrames * 4 } ?? 0) freeBytes=\(free ?? -1) swapUsed=\(swap.used.map(String.init) ?? "unknown") swapAvailable=\(swap.available.map(String.init) ?? "unknown") pressure=\(pressure.level.rawValue) missedFrames=\(progress.streamFrames) missedBuffers=\\(progress.hubBuffers) paused=\(pause ? 1 : 0) "
+        let note = "queuedBytes=\(queued) activeBytes=\(active) writerBytes=\(saved.map { $0.writtenFrames * 4 } ?? 0) freeBytes=\(free ?? -1) swapUsed=\(swap.used.map(String.init) ?? "unknown") swapAvailable=\(swap.available.map(String.init) ?? "unknown") pressure=\(pressure.level.rawValue) missedFrames=\(progress.streamFrames) missedBuffers=\(progress.hubBuffers) paused=\(pause ? 1 : 0) "
             + frameNote
 
         let span = LatencyTrace.record(.meetingResources,

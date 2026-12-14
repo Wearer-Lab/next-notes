@@ -695,7 +695,7 @@ final class IslandState {
 
     // MARK: - Recomputing
 
-    /// Derives the live half of the state, and lets a notice win over it.
+    /// Derives the live card and gives notices precedence over background activity.
     ///
     /// Exposed for `--selftest-island`, which drives it against pushed notices to prove the
     /// priority order without a microphone.
@@ -705,7 +705,21 @@ final class IslandState {
     }
 
     func refresh() {
-        let next = notice?.kind ?? liveKind()
+        let next = notice.map { notice in
+            guard dictation?.state == .starting || dictation?.state == .listening else {
+                return notice.kind
+            }
+            switch notice.kind {
+            case .notesReady, .agentReply:
+                // A passive notice can wait while a held key needs live feedback.
+                // Keep the notice and its expiry so it can return after key-up.
+                let live = liveKind()
+                if case .dictating = live { return live }
+            default:
+                break
+            }
+            return notice.kind
+        } ?? liveKind()
         let nextID = next.identity
         if cardIdentity != nextID {
             cardIdentity = nextID
@@ -864,6 +878,7 @@ final class IslandState {
     private func observe() {
         withObservationTracking {
             _ = dictation?.state
+            _ = dictation?.isCapturingAudio
             _ = dictation?.transcript
             _ = dictation?.level
             _ = dictation?.finishingStage

@@ -59,6 +59,7 @@ enum KnowledgeExtractSelfTest {
         failures += statusFailures()
         failures += await endToEndFailures()
         failures += reminderStoreFailures()
+        failures += actionSemanticsFailures()
 
         check("the graph switch is not off by default", !KnowledgeIndexSettings().graph && !KnowledgeIndexSettings().graphEnabled)
         check("the settings key drifted", KnowledgeIndexSettings.graphKey == "knowledgeGraphEnabled")
@@ -616,6 +617,31 @@ enum KnowledgeExtractSelfTest {
             check("deleteAll left rows", try graph.canonicalDump().isEmpty && !graph.isAvailable)
         } catch {
             failures.append("deleteAll threw: \(error.localizedDescription)")
+        }
+        return failures
+    }
+
+    static func actionSemanticsFailures() -> [String] {
+        let raw = #"""
+        {"action_items":[
+            {"text":"No specific action was assigned.","owner":"Unassigned","due":null,"chunk":0},
+            {"text":"Cancel Friday's booking","owner":"null","due":null,"chunk":1},
+            {"text":"Notify Luis before merging to development","owner":"Ana","due":"2026-12-03","chunk":2}
+        ]}
+        """#
+        guard let (extraction, _) = try? NotesExtractionParser.parse(raw, grammar: nil) else {
+            return ["action semantics fixture did not parse"]
+        }
+        guard extraction.actionItems.count == 2 else {
+            return ["expected a no-action placeholder to be discarded while retaining both tasks"]
+        }
+        let actions = extraction.actionItems
+        var failures: [String] = []
+        if actions[0].text != "Cancel Friday's booking" || actions[0].owner != nil || actions[0].chunk != 1 {
+            failures.append("an explicit cancellation task or its citation was lost, or its placeholder owner survived")
+        }
+        if actions[1].owner != "Ana" || actions[1].due != "2026-12-03" || actions[1].chunk != 2 {
+            failures.append("an authored owner, due date, or citation was changed")
         }
         return failures
     }
