@@ -106,6 +106,29 @@ private actor RaceGate<T: Sendable> {
     }
 }
 
+/// Serializes text injection across holds so a queued hold's words always land
+/// after the previous hold's, in key-down order (D-13 / F-02).
+private actor InjectionQueue {
+    private var busy = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func acquire() async {
+        if busy {
+            await withCheckedContinuation { waiters.append($0) }
+        }
+        busy = true
+    }
+
+    func release() {
+        if !waiters.isEmpty {
+            let next = waiters.removeFirst()
+            next.resume()
+        } else {
+            busy = false
+        }
+    }
+}
+
 /// Counts buffers that actually made it through the shared hub into this hold.
 /// The audio callback is off the main actor, while key-up reads the result there.
 private final class DictationAudioCounter: @unchecked Sendable {
@@ -652,6 +675,33 @@ final class DictationController {
         return harvested.rankLimited()
     }
 
+    /// Per-hold slots for a hold queued while the previous hold is `.finishing` (D-13 / F-02).
+    ///
+    /// Captures immediately into D-02's pre-roll so no speech is lost while the prior hold's
+    /// tail is still running. At most one queued hold may exist; a third press is refused
+    /// and filed as `dictation.press_refused`.
+    private struct QueuedHold {
+        let session: Int
+        let holdID: UUID
+        let origin: TextInjector.Origin?
+        let target: OutputTarget?
+        let holdStarted: Date
+        let audioCounter: DictationAudioCounter
+        var keyDownToCaptureTrace: LatencyTrace?
+        var keyDownToCaptureSeconds: TimeInterval?
+        var engine: (any TranscriptionEngine)?
+        var audioStream: AsyncStream<AudioChunk>?
+        var audioContinuation: AsyncStream<AudioChunk>.Continuation?
+        var captureDrainTask: Task<Bool, Never>?
+        var isCapturingAudio = false
+        var isReleased = false
+        var releasedAt: Date?
+        var holdKeyUpAt: Date?
+        var holdMsAtKeyUp: Int?
+        var outcomeReported = false
+        var setupTask: Task<Bool, Never>?
+    }
+
     private var engine: (any TranscriptionEngine)?
     private var consumeTask: Task<Void, Never>?
     /// Drains the captured buffers into the engine, in capture order. The recording
@@ -660,6 +710,16 @@ final class DictationController {
     private var audioContinuation: AsyncStream<AudioChunk>.Continuation?
     /// The existing hub worker's accepted packets at key-up, owned by this hold.
     private var captureDrainTask: Task<Bool, Never>?
+    /// The most recent `.dictation` stop-and-drain task so a queued hold waits for the
+    /// prior hold's hub worker to finish draining before subscribing `.dictation` (D-13).
+    private var activeCaptureDrainTask: Task<Bool, Never>?
+    /// Pre-roll stream carried across promotion when a queued hold's setup finishes
+    /// either before or during promotion (D-13).
+    private var pendingPromotedStream: AsyncStream<AudioChunk>?
+    /// At most one hold queued behind a `.finishing` hold (D-13 / F-02).
+    private var queuedHold: QueuedHold?
+    /// Serializes injection across holds so a queued hold's text always lands in order (D-13).
+    private let injectionQueue = InjectionQueue()
 
     /// Controller-owned `.realtimeASR` lane for Apple (Parakeet holds its own
     /// inside `ParakeetEngine`). Nil when idle or when Parakeet is the engine.
@@ -674,7 +734,7 @@ final class DictationController {
     /// full, which is why nothing here is required for the pass at key-up to work.
     private var incrementalCleanup: IncrementalCleanupSession?
 
-    /// Which hold the slots above belong to.
+    /// Which hold the active slots above belong to.
     ///
     /// `engine`, `consumeTask`, `feedTask` and `audioContinuation` are one slot each, and
     /// starting a recording is *slow* — `engine.start()` loads Parakeet, which is eleven
@@ -687,8 +747,15 @@ final class DictationController {
     ///
     /// Every continuation that writes back into those slots re-checks this first, and a
     /// start-up that finds it has been superseded tears down *its own* objects and touches
-    /// nothing else.
+    /// nothing else. `queuedHold` holds its own distinct session minted from `nextSession`
+    /// so the finishing hold and the queued hold never collide (D-13).
     private var session = 0
+    private var nextSession = 0
+
+    private func mintSession() -> Int {
+        nextSession = max(nextSession, session) &+ 1
+        return nextSession
+    }
 
     /// Deadlines for the legs of a hold. Generous against measurements on this machine —
     /// Parakeet runs at ~57× realtime once warm and S1-mini cleans a normal utterance in
@@ -1339,14 +1406,24 @@ final class DictationController {
 
     // MARK: - Button-driven recording
 
-    /// A press may start a hold from `.idle` or from a visible `.error` card — the
-    /// card's whole point is "hold the key again" (D-05). Presses in `.starting`,
-    /// `.listening` and `.finishing` stay refused: `.finishing` is D-13's
-    /// evidence-gated territory, not this task's.
+    /// A press may start a hold immediately from `.idle` or from a visible `.error` card —
+    /// the card's whole point is "hold the key again" (D-05). Ordinary dictation presses
+    /// during `.finishing` queue one hold into D-02's pre-roll (D-13 / F-02); presses in
+    /// `.starting`, `.listening`, or while a hold is already queued stay refused.
     private var canStartHold: Bool {
         if case .idle = state { return true }
         if case .error = state { return true }
         return false
+    }
+
+    /// Whether an ordinary dictation press during `.finishing` can queue a second hold
+    /// immediately into D-02's pre-roll (D-13 / F-02). At most one queued hold is allowed.
+    private var canQueueHold: Bool {
+        state == .finishing
+            && queuedHold == nil
+            && !isComparing
+            && !Settings.shared.compareMode
+            && recordingIntent.kind == .dictation
     }
 
     /// Starts a recording from a Record button rather than the hotkey.
@@ -1355,6 +1432,10 @@ final class DictationController {
     /// into another app is a comparison affordance; during ordinary dictation it would mean
     /// every recording silently shipped your audio to a third party's servers.
     func startButtonRecording() {
+        if canQueueHold {
+            queueDictationHold()
+            return
+        }
         guard canStartHold else { reportRefusedPress(); return }
         if Settings.shared.compareMode { WisprTrigger.press() }
         beginDictation(intent: .dictation)
@@ -1468,7 +1549,7 @@ final class DictationController {
     /// automatic — only this and the menu item call it, and both are a person's click.
     func retryLastFailedHold() {
         guard canRetryLastHold, let kept = lastFailedHold else { return }
-        session &+= 1
+        session = mintSession()
         let session = self.session
         recordingIntent = .dictation
         isComparing = false
@@ -1700,6 +1781,10 @@ final class DictationController {
     }
 
     private func beginDictation(intent: RecordingIntent) {
+        if case .dictation = intent, canQueueHold {
+            queueDictationHold()
+            return
+        }
         guard canStartHold else { reportRefusedPress(); return }
         // A Command Mode message outlives its hold by design — "Select some text first"
         // stays up for four seconds so it can be read. It must not outlive it *into the
@@ -1708,7 +1793,7 @@ final class DictationController {
         // entirely, and on key-up promised to replace a selection this hold never captured.
         // Raised after the idle guard so a Command Mode hold already in flight keeps its own.
         if case .dictation = intent { showCommandMode(nil) }
-        session &+= 1
+        session = mintSession()
         let session = self.session
         recordingIntent = intent
         // Three captures of the same instant, for three different jobs. `origin` holds the
@@ -1912,7 +1997,9 @@ final class DictationController {
                     // Release can beat the microphone permission/format awaits. That
                     // late subscription still belongs to the released hold, and must
                     // not keep recording throughout the model's startup.
-                    self.captureDrainTask = Self.stopDictationCapture()
+                    let drain = Self.stopDictationCapture()
+                    self.captureDrainTask = drain
+                    self.activeCaptureDrainTask = drain
                     self.isCapturingAudio = false
                 }
                 if let holdStarted {
@@ -2036,6 +2123,354 @@ final class DictationController {
         }
     }
 
+    /// Queues a second hold while the previous hold is `.finishing` (D-13 / F-02).
+    ///
+    /// Opens the microphone into D-02's pre-roll right away (after the prior hold's capture
+    /// drain settles) with its own `origin`, `target`, `holdID`, and `session`. Once the
+    /// prior hold completes, `promoteQueuedHold(_:)` starts this hold's engine, replays its
+    /// pre-roll, and serializes its injection behind the prior hold through `injectionQueue`.
+    private func queueDictationHold() {
+        let qSession = mintSession()
+        let qOrigin = TextInjector.captureOrigin()
+        let qTarget: OutputTarget?
+        if let bundleID = qOrigin?.app.bundleIdentifier, bundleID != AppIdentity.bundleIdentifier {
+            qTarget = OutputTarget(
+                bundleID: bundleID,
+                displayName: qOrigin?.app.localizedName ?? bundleID
+            )
+        } else {
+            qTarget = OutputProfileStore.shared.lastForeignApp
+        }
+        let qHoldID = UUID()
+        let qStarted = Date()
+        let qAudio = DictationAudioCounter()
+        let qTrace = LatencyTrace.start(.dictationKeyDownToCapture)
+
+        holdPresentationObserver?.receive(qHoldID)
+        stageCleanupSessions()
+
+        var queued = QueuedHold(
+            session: qSession,
+            holdID: qHoldID,
+            origin: qOrigin,
+            target: qTarget,
+            holdStarted: qStarted,
+            audioCounter: qAudio,
+            keyDownToCaptureTrace: qTrace
+        )
+        let priorDrain = activeCaptureDrainTask
+
+        queued.setupTask = Task { @MainActor [weak self] () -> Bool in
+            guard let self else { return false }
+            guard await self.requestMicrophone() else {
+                self.failQueuedHold(
+                    session: qSession,
+                    message: "Microphone access is off. Enable it in System Settings ▸ Privacy & Security ▸ Microphone.",
+                    result: .failed(.micPermission)
+                )
+                return false
+            }
+            guard self.queuedHold?.session == qSession || self.session == qSession else { return false }
+
+            if let priorDrain { _ = await priorDrain.value }
+            guard self.queuedHold?.session == qSession || self.session == qSession else { return false }
+
+            let engine = self.makeEngine()
+            guard let format = await engine.preferredInputFormat() else {
+                await engine.finish()
+                self.failQueuedHold(
+                    session: qSession,
+                    message: DictationErrorText.plain(TranscriptionError.noAudioFormat),
+                    result: .failed(.engine)
+                )
+                return false
+            }
+            guard self.queuedHold?.session == qSession || self.session == qSession else {
+                await engine.finish()
+                return false
+            }
+
+            let (audioStream, audioContinuation) = AsyncStream<AudioChunk>.makeStream(
+                bufferingPolicy: .unbounded
+            )
+            let preRollFrameCap = 30 * Int(format.sampleRate)
+            let recordingFrameCap = 180 * Int(format.sampleRate)
+            let detectSpeech = self.speechDetector
+
+            do {
+                qAudio.noteFormat(format)
+                try AudioCaptureHub.shared.subscribe(
+                    .dictation,
+                    outputFormat: format,
+                    onBuffer: { chunk in
+                        let frames = Int(chunk.buffer.frameLength)
+                        qAudio.add(frames)
+                        qAudio.addVoiced(detectSpeech(chunk.buffer))
+                        qAudio.keep(chunk, capFrames: recordingFrameCap)
+                        if qAudio.reserve(frames, cap: preRollFrameCap) {
+                            audioContinuation.yield(chunk)
+                        }
+                    },
+                    onLevel: { [weak self] level in
+                        Task { @MainActor in
+                            guard let self,
+                                  (self.queuedHold?.session == qSession || self.session == qSession),
+                                  self.isCapturingAudio else { return }
+                            self.updateLevel(level)
+                        }
+                    },
+                    onOverflow: { n in qAudio.addHubDrops(n) }
+                )
+            } catch {
+                audioContinuation.finish()
+                await engine.finish()
+                self.failQueuedHold(
+                    session: qSession,
+                    message: error.localizedDescription,
+                    result: .failed(.subscribe)
+                )
+                return false
+            }
+
+            let captureSecs = Date().timeIntervalSince(qStarted)
+            if var currentQueued = self.queuedHold, currentQueued.session == qSession {
+                currentQueued.engine = engine
+                currentQueued.audioStream = audioStream
+                currentQueued.audioContinuation = audioContinuation
+                currentQueued.keyDownToCaptureSeconds = captureSecs
+                currentQueued.keyDownToCaptureTrace?.end()
+                currentQueued.keyDownToCaptureTrace = nil
+                if currentQueued.isReleased {
+                    let drain = Self.stopDictationCapture()
+                    currentQueued.captureDrainTask = drain
+                    self.activeCaptureDrainTask = drain
+                    currentQueued.isCapturingAudio = false
+                    self.isCapturingAudio = false
+                } else {
+                    currentQueued.isCapturingAudio = true
+                    self.isCapturingAudio = true
+                }
+                self.queuedHold = currentQueued
+                return true
+            } else if self.session == qSession {
+                self.engine = engine
+                self.pendingPromotedStream = audioStream
+                self.audioContinuation = audioContinuation
+                self.keyDownToCaptureSeconds = captureSecs
+                self.keyDownToCaptureTrace?.end()
+                self.keyDownToCaptureTrace = nil
+                if self.releasedDuringStartup == qSession {
+                    let drain = Self.stopDictationCapture()
+                    self.captureDrainTask = drain
+                    self.activeCaptureDrainTask = drain
+                    self.isCapturingAudio = false
+                } else {
+                    self.isCapturingAudio = true
+                }
+                return true
+            } else {
+                audioContinuation.finish()
+                await engine.finish()
+                return false
+            }
+        }
+
+        queuedHold = queued
+    }
+
+    /// Promotes the queued hold into the active slots once the prior hold completes (D-13 / F-02).
+    private func promoteQueuedHold(_ queued: QueuedHold) {
+        session = queued.session
+        let session = self.session
+        recordingIntent = .dictation
+        isComparing = false
+        showCommandMode(nil)
+        origin = queued.origin
+        if let target = queued.target {
+            OutputProfileStore.shared.capture(target)
+        } else {
+            OutputProfileStore.shared.clearCapturedTarget()
+        }
+        let contextOrigin = origin?.app.bundleIdentifier == AppIdentity.bundleIdentifier ? nil : origin
+        ScreenContextStore.shared.beginCapture(
+            for: queued.target,
+            processID: contextOrigin?.app.processIdentifier,
+            originBundleID: contextOrigin?.app.bundleIdentifier
+        )
+
+        audioCounter = queued.audioCounter
+        holdStarted = queued.holdStarted
+        releasedAt = queued.releasedAt
+        holdID = queued.holdID
+        latestDelivery = nil
+        outcomeReported = queued.outcomeReported
+        holdKeyUpAt = queued.holdKeyUpAt
+        holdMsAtKeyUp = queued.holdMsAtKeyUp
+        lastHoldWords = 0
+        lastHoldCleanupRecord = nil
+        lastHoldCleanupTimedOut = false
+        firstFinishingPreviewAt = nil
+        keyDownToCaptureSeconds = queued.keyDownToCaptureSeconds
+        keyDownToCaptureTrace = queued.keyDownToCaptureTrace
+        isCapturingAudio = queued.isCapturingAudio
+        captureDrainTask = queued.captureDrainTask
+        audioContinuation = queued.audioContinuation
+        engine = queued.engine
+        pendingPromotedStream = queued.audioStream
+        engineName = Settings.shared.engine.displayName
+        transcript = ""
+        firstPartialTrace = nil
+        dropIncrementalCleanup()
+        if queued.isReleased {
+            releasedDuringStartup = session
+            finishingStage = .transcribing
+            state = .finishing
+        } else {
+            releasedDuringStartup = nil
+            state = .starting
+        }
+
+        let setupTask = queued.setupTask
+        Task { @MainActor in
+            if let setupTask {
+                let ready = await setupTask.value
+                guard ready, self.session == session else { return }
+            }
+            guard self.session == session,
+                  let engine = self.engine,
+                  let audioStream = self.pendingPromotedStream,
+                  let audioContinuation = self.audioContinuation else {
+                return
+            }
+            self.pendingPromotedStream = nil
+
+            let outcome = await withBoundedWait(limits.startup) { () -> StartOutcome in
+                do { return .started(try await engine.start()) }
+                catch { return .failed(DictationErrorText.plain(error)) }
+            }
+            guard self.session == session else {
+                audioContinuation.finish()
+                await engine.finish()
+                return
+            }
+
+            let chunkStream: AsyncThrowingStream<TranscriptionChunk, Error>
+            switch outcome {
+            case .started(let stream):
+                chunkStream = stream
+            case .failed(let reason):
+                self.engine = nil
+                fail(reason, result: .failed(.startup))
+                return
+            case nil:
+                self.engine = nil
+                Task { await engine.finish() }
+                fail("The speech model didn't finish loading in time. If it is still downloading, let Settings ▸ Models finish first.",
+                     result: .failed(.startupTimeout))
+                return
+            }
+
+            var appleLane: UUID?
+            if engine is AppleSpeechEngine {
+                appleLane = await ComputeScheduler.shared.acquire(.realtimeASR)
+            }
+            guard self.session == session else {
+                if let appleLane {
+                    await ComputeScheduler.shared.release(appleLane)
+                }
+                audioContinuation.finish()
+                await engine.finish()
+                return
+            }
+
+            let audioCounter = self.audioCounter
+            let feedTask = Task.detached(priority: .userInitiated) {
+                for await chunk in audioStream {
+                    audioCounter?.release(Int(chunk.buffer.frameLength))
+                    await engine.feed(chunk)
+                }
+            }
+            if let appleLane {
+                self.asrLaneID = appleLane
+                self.asrLaneSession = session
+            }
+            self.feedTask = feedTask
+
+            self.consumeTask = Task { @MainActor in
+                do {
+                    for try await chunk in chunkStream {
+                        guard self.session == session else { return }
+                        await self.acceptTranscriptChunk(chunk, session: session)
+                    }
+                } catch {
+                    guard self.session == session else { return }
+                    self.fail(DictationErrorText.plain(error), result: .failed(.engine))
+                }
+            }
+
+            if releasedDuringStartup == session {
+                await runTail(session: session, audio: self.audioCounter)
+                return
+            }
+
+            self.incrementalCleanup = makeIncrementalCleanup()
+            self.state = .listening
+            self.firstPartialTrace = LatencyTrace.start(.dictationSpeechToFirstPartial)
+            if Settings.shared.soundEnabled { NSSound(named: "Tink")?.play() }
+        }
+    }
+
+    /// Handles a setup failure for a queued hold either before or after promotion.
+    private func failQueuedHold(session qSession: Int, message: String, result: DictationHoldResult) {
+        if self.session == qSession {
+            fail(message, result: result)
+            return
+        }
+        guard var queued = queuedHold, queued.session == qSession else { return }
+        queuedHold = nil
+        log.appError(message)
+        queued.keyDownToCaptureTrace?.end(note: "failed")
+        queued.keyDownToCaptureTrace = nil
+        reportQueuedOutcome(&queued, result: result)
+    }
+
+    /// Files the single outcome row for a queued hold that ended before promotion.
+    private func reportQueuedOutcome(_ queued: inout QueuedHold, result: DictationHoldResult) {
+        guard !queued.outcomeReported else { return }
+        queued.outcomeReported = true
+        let now = Date()
+        var counts: [String: Int] = [:]
+        if let releasedAt = queued.releasedAt {
+            counts["holdMs"] = Self.millisecondsBetween(queued.holdStarted, releasedAt)
+        } else {
+            counts["holdMs"] = Self.millisecondsBetween(queued.holdStarted, now)
+        }
+        if let capture = queued.keyDownToCaptureSeconds {
+            counts["keyDownToCaptureMs"] = Int((capture * 1_000).rounded())
+        }
+        counts["words"] = 0
+        counts["capturedFrames"] = queued.audioCounter.frames
+        counts["droppedHubBuffers"] = queued.audioCounter.hubDropCount
+        counts["droppedStreamBuffers"] = queued.audioCounter.streamDropCount
+        counts["cleanupTimedOut"] = 0
+        let keyUpToOutcome: Duration?
+        switch result {
+        case .lostAtStartup, .cancelled:
+            keyUpToOutcome = nil
+        default:
+            keyUpToOutcome = (queued.releasedAt ?? queued.holdKeyUpAt).map {
+                .seconds(now.timeIntervalSince($0))
+            }
+        }
+        outcomeSink(DictationHoldOutcome(
+            holdID: queued.holdID,
+            result: result,
+            keyUpToOutcome: keyUpToOutcome,
+            counts: counts,
+            engine: Settings.shared.resolvedSpeechEngine
+        ))
+    }
+
     /// What `engine.start()` came back with, or didn't.
     private enum StartOutcome: Sendable {
         case started(AsyncThrowingStream<TranscriptionChunk, Error>)
@@ -2043,7 +2478,29 @@ final class DictationController {
     }
 
     private func endDictation(expected: RecordingKind? = nil) {
-        // `.finishing` is "active", so without this a second press during processing would
+        // A release while the previous hold is `.finishing` and a second hold is queued
+        // belongs to the queued hold (D-13 / F-02): close its pre-roll capture now so it
+        // runs its tail as soon as it is promoted.
+        if state == .finishing, var queued = queuedHold, !queued.isReleased {
+            guard expected == nil || expected == .dictation else { return }
+            queued.isReleased = true
+            let keyUp = Date()
+            queued.releasedAt = keyUp
+            queued.holdKeyUpAt = keyUp
+            queued.holdMsAtKeyUp = Self.millisecondsBetween(queued.holdStarted, keyUp)
+            if queued.isCapturingAudio {
+                let drain = Self.stopDictationCapture()
+                queued.captureDrainTask = drain
+                activeCaptureDrainTask = drain
+                queued.isCapturingAudio = false
+                isCapturingAudio = false
+                level = 0
+            }
+            queuedHold = queued
+            return
+        }
+
+        // `.finishing` is "active", so without this a second release during processing would
         // run the whole tail again — re-reading `transcript` before the first pass cleared
         // it and pasting the same utterance twice. The window is wide: Parakeet transcribes
         // inside `finish()`, and smart cleanup adds several seconds on top.
@@ -2056,7 +2513,9 @@ final class DictationController {
         // the normal tail as soon as the engine is up.
         if case .starting = state {
             releasedDuringStartup = session
-            captureDrainTask = Self.stopDictationCapture()
+            let drain = Self.stopDictationCapture()
+            captureDrainTask = drain
+            activeCaptureDrainTask = drain
             isCapturingAudio = false
             level = 0
             if recordingIntent.kind == .command { showCommandMode(.rewriting) }
@@ -2088,7 +2547,9 @@ final class DictationController {
         // `fail` and `cancelDictation` are what clear it, and each of them runs at the end
         // of a hold rather than at the start of its tail.
         let audio = audioCounter
-        captureDrainTask = Self.stopDictationCapture()
+        let drain = Self.stopDictationCapture()
+        captureDrainTask = drain
+        activeCaptureDrainTask = drain
         isCapturingAudio = false
         level = 0
         let keyUp = Date()
@@ -2130,7 +2591,8 @@ final class DictationController {
         // too, then finish the stream only after its accepted packets have been yielded.
         let captureDrain = captureDrainTask ?? Self.stopDictationCapture()
         self.captureDrainTask = nil
-        isCapturingAudio = false
+        if activeCaptureDrainTask == nil { activeCaptureDrainTask = captureDrain }
+        if queuedHold == nil { isCapturingAudio = false }
         // Which speech engine actually ran this hold, for the usage row. Read from the
         // engine rather than from the setting: a test injects its own, and the row should
         // name what ran rather than what the picker says today.
@@ -2378,6 +2840,7 @@ final class DictationController {
         recordRun(text: output, corrections: corrections, cleanup: cleanupRecord, runID: runID)
 
         let injectBegan = Date()
+        await injectionQueue.acquire()
         let outcome: TextInjector.Outcome
         if let insert {
             outcome = await insert(output, origin)
@@ -2388,6 +2851,7 @@ final class DictationController {
                 whileCurrent: { [weak self] in self?.session == session }
             )
         }
+        await injectionQueue.release()
         // The insertion path can await activation and pasteboard delivery. A cancel may
         // end this hold and a new press may take the controller's single microphone slot
         // while that await is suspended. The old tail must leave the new hold untouched.
@@ -2479,6 +2943,15 @@ final class DictationController {
     private func finishIdle(result: DictationHoldResult) {
         captureDrainTask = nil
         reportOutcome(result)
+        // D-13 / F-02: if a second hold was queued during `.finishing`, promote it
+        // without unsubscribing `.dictation` so its pre-roll microphone stays intact.
+        if let queued = queuedHold {
+            queuedHold = nil
+            promoteQueuedHold(queued)
+            return
+        }
+        activeCaptureDrainTask = nil
+        pendingPromotedStream = nil
         AudioCaptureHub.shared.unsubscribe(.dictation)
         isCapturingAudio = false
         releasedDuringStartup = nil
@@ -2569,8 +3042,8 @@ final class DictationController {
         case .idle, .error: return
         }
         var counts: [String: Int] = [:]
-        if stateName == "finishing", let releasedAt {
-            counts["sinceKeyUpMs"] = Self.millisecondsBetween(releasedAt, Date())
+        if stateName == "finishing", let keyUp = releasedAt ?? holdKeyUpAt {
+            counts["sinceKeyUpMs"] = Self.millisecondsBetween(keyUp, Date())
         }
         usage.record(DictationHoldOutcome.pressRefusedRecord(
             state: stateName,
@@ -2646,13 +3119,25 @@ final class DictationController {
     /// callers are `deactivate()` and the Command Mode cancel path below.
     func cancelDictation() {
         captureDrainTask = nil
+        activeCaptureDrainTask = nil
+        pendingPromotedStream = nil
         // The hold's one outcome row, filed before the slots are cleared (D-01b). A
         // cancel with no hold in flight finds `outcomeReported` still true and files
         // nothing; a cancel mid-tail wins over the tail's own finish, whose report the
         // same guard then refuses.
         reportOutcome(.cancelled)
+        if var queued = queuedHold {
+            queuedHold = nil
+            queued.keyDownToCaptureTrace?.end(note: "cancelled")
+            queued.keyDownToCaptureTrace = nil
+            reportQueuedOutcome(&queued, result: .cancelled)
+            queued.audioContinuation?.finish()
+            if let qEngine = queued.engine {
+                Task { await qEngine.finish() }
+            }
+        }
         let releasing = session
-        session &+= 1
+        session = mintSession()
         AudioCaptureHub.shared.unsubscribe(.dictation)
         isCapturingAudio = false
         releasedDuringStartup = nil
@@ -2836,11 +3321,7 @@ final class DictationController {
         // Anything still in flight for this hold is disowned rather than awaited: `fail` is
         // reached *because* something did not come back.
         let releasing = session
-        session &+= 1
-        AudioCaptureHub.shared.unsubscribe(.dictation)
-        isCapturingAudio = false
-        releasedDuringStartup = nil
-        audioCounter = nil
+        session = mintSession()
         audioContinuation?.finish()
         audioContinuation = nil
         feedTask?.cancel()
@@ -2865,6 +3346,19 @@ final class DictationController {
         firstPartialTrace = nil
         keyDownToCaptureTrace?.end(note: "failed")
         keyDownToCaptureTrace = nil
+        // D-13 / F-02: if a second hold was queued during `.finishing`, promote it
+        // rather than cutting its microphone or trapping it behind the prior hold's error.
+        if let queued = queuedHold {
+            queuedHold = nil
+            promoteQueuedHold(queued)
+            return
+        }
+        activeCaptureDrainTask = nil
+        pendingPromotedStream = nil
+        AudioCaptureHub.shared.unsubscribe(.dictation)
+        isCapturingAudio = false
+        releasedDuringStartup = nil
+        audioCounter = nil
         state = .error(message)
         transcript = ""
         level = 0

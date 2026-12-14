@@ -6238,15 +6238,23 @@ if arguments.contains("--selftest-voice-playback-resume-receipt") {
                 failures.append("a retried hold left its audio kept")
             }
 
-            // D-01b f. A press while the tail is still running is refused, and the
-            // refusal is filed against the hold it arrived during — which still ends
-            // with exactly one inserted row. The slow formatter keeps the hold in
-            // `.finishing` for about a second, so the press below lands inside it.
+            // F-02 / D-13 (supersedes D-01b f's single-press refusal): a press while the
+            // tail is still `.finishing` queues a second hold into D-02's pre-roll and
+            // injects both transcripts in order. At most one hold may be queued, so a
+            // third press while queued is still refused and files `dictation.press_refused`
+            // against the finishing hold with `sinceKeyUpMs` and its correlation id.
             let slowInbox = SelfTestInbox()
             let caseFBefore = sink.count
+            var queuedEngineIndex = 0
             let controllerN = DictationController(
                 formatter: SlowSelfTestFormatter(),
-                makeEngine: { SelfTestEngine(shape: .prompt(delay: .zero)) },
+                makeEngine: {
+                    queuedEngineIndex += 1
+                    let text = queuedEngineIndex == 1
+                        ? "first queued transcript"
+                        : "second queued transcript"
+                    return SelfTestEngine(shape: .prompt(delay: .zero, text: text))
+                },
                 limits: limits,
                 insert: { text, _ in
                     slowInbox.append(text)
@@ -6261,44 +6269,56 @@ if arguments.contains("--selftest-voice-playback-resume-receipt") {
             )
             controllerN.startButtonRecording()
             holdsStarted += 1
-            // Let the hold reach `.listening` before releasing, so the press below is
-            // unambiguously refused in `.finishing` and not in `.starting`.
+            // Let hold 1 reach `.listening` before releasing, so hold 2 lands cleanly
+            // inside `.finishing` and not `.starting`.
             let listeningNBy = Date().addingTimeInterval(4)
             while Date() < listeningNBy, controllerN.state != .listening {
                 try? await Task.sleep(for: .milliseconds(20))
             }
             controllerN.stopButtonRecording()
-            // The tail now runs the one-second formatter. A press here is refused and
-            // files a `dictation.press_refused` row against this hold; it starts nothing.
+            // Hold 1's tail now runs the one-second formatter. Press hold 2 here (queued),
+            // immediately press a third time (refused because a hold is already queued),
+            // then release hold 2 while hold 1 is still finishing.
             try? await Task.sleep(for: .milliseconds(200))
             if controllerN.state == .finishing {
                 controllerN.startButtonRecording()
+                holdsStarted += 1
+                // Third press while queued must still be refused.
+                controllerN.startButtonRecording()
+                try? await Task.sleep(for: .milliseconds(250))
+                controllerN.stopButtonRecording()
             } else {
-                failures.append("the hold's tail was \(controllerN.state) when the refused "
+                failures.append("the hold's tail was \(controllerN.state) when the queued "
                                 + "press was due, expected finishing")
             }
-            let idleNBy = Date().addingTimeInterval(8)
+            let idleNBy = Date().addingTimeInterval(10)
             while Date() < idleNBy, controllerN.state != .idle {
                 try? await Task.sleep(for: .milliseconds(50))
             }
             if controllerN.state != .idle {
-                failures.append("the hold whose tail refused a press never came back to idle")
+                failures.append("the queued-hold pair never came back to idle")
+            }
+            let queuedContents = slowInbox.contents()
+            if queuedContents.count != 2
+                || queuedContents.first?.contains("first queued") != true
+                || queuedContents.last?.contains("second queued") != true {
+                failures.append("the queued-hold pair injected \(queuedContents), expected first then second in order")
             }
             let caseF = sink.outcomes(from: caseFBefore)
-            if caseF.count != 1 {
-                failures.append("the hold with the refused press filed \(caseF.count) outcome(s), expected 1")
-            } else if caseF[0].result != .inserted {
-                failures.append("the hold with the refused press filed \(caseF[0].result), expected inserted")
+            if caseF.count != 2 {
+                failures.append("the queued-hold pair filed \(caseF.count) outcome(s), expected 2")
+            } else if caseF[0].result != .inserted || caseF[1].result != .inserted {
+                failures.append("the queued-hold pair filed \(caseF.map(\.result)), expected two inserted outcomes")
             }
-            // The refused row itself: read back through the harness temp store, which
-            // is where the controller's usage rows go under the self-test.
+            // The refused row itself (from the third press while queued): read back through
+            // the harness temp store, which is where the controller's usage rows go.
             UsageLog.shared.flush()
             let refusedRows = UsageLog.shared.load().filter {
                 $0.feature == UsageFeature.dictationPressRefused.rawValue
                     && $0.errorClass == "finishing"
             }
             if refusedRows.count != 1 {
-                failures.append("the finishing refused press filed \(refusedRows.count) row(s), expected 1")
+                failures.append("the finishing refused press (third press while queued) filed \(refusedRows.count) row(s), expected 1")
             } else if refusedRows[0].counts?["sinceKeyUpMs"] == nil {
                 failures.append("the finishing refused press carried no sinceKeyUpMs")
             } else if refusedRows[0].dictationRunID == nil {
@@ -11278,8 +11298,8 @@ actor SelfTestEngine: TranscriptionEngine {
     static let transcript = "self test transcript"
 
     enum Shape: Sendable {
-        /// Starts after `delay`, then yields the fixture and closes cleanly.
-        case prompt(delay: Duration)
+        /// Starts after `delay`, then yields the fixture (or `text`) and closes cleanly.
+        case prompt(delay: Duration, text: String = SelfTestEngine.transcript)
         /// Sleeps `startDelay` in `start()` (a slow model load), counts every fed
         /// frame, and `finish()` yields `"self test transcript <frames>"`. (D-02:
         /// proves the key-down pre-roll is replayed into the engine.)
@@ -11333,7 +11353,7 @@ actor SelfTestEngine: TranscriptionEngine {
         }
         let (stream, continuation) = AsyncThrowingStream<TranscriptionChunk, Error>.makeStream()
         self.continuation = continuation
-        if case .prompt(let delay) = shape, delay > .zero {
+        if case .prompt(let delay, _) = shape, delay > .zero {
             try await Task.sleep(for: delay)
         }
         if case .countsFrames(let startDelay) = shape, startDelay > .zero {
@@ -11395,8 +11415,8 @@ actor SelfTestEngine: TranscriptionEngine {
             continuation?.yield(TranscriptionChunk(text: "\(Self.transcript) \(fedFrames)", isFinal: true))
             continuation?.finish()
             continuation = nil
-        case .prompt:
-            continuation?.yield(TranscriptionChunk(text: Self.transcript, isFinal: true))
+        case .prompt(_, let text):
+            continuation?.yield(TranscriptionChunk(text: text, isFinal: true))
             continuation?.finish()
             continuation = nil
         case .partials:
