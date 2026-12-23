@@ -6265,7 +6265,7 @@ extension AppDelegate {
                     SelfTest.requestTermination()
                     return
                 }
-                let click = try ComputerToolExecutor.run(
+                let click = try await ComputerToolExecutor.run(
                     AgentToolRegistry.shared.tool(named: "computer.click")!,
                     arguments: ["id": buttonID]
                 )
@@ -6293,7 +6293,7 @@ extension AppDelegate {
                     SelfTest.requestTermination()
                     return
                 }
-                let typed = try ComputerToolExecutor.run(
+                let typed = try await ComputerToolExecutor.run(
                     AgentToolRegistry.shared.tool(named: "computer.type")!,
                     arguments: ["text": "hello", "id": fieldID]
                 )
@@ -6917,7 +6917,7 @@ extension AppDelegate {
                 return (process, port)
             }
             do {
-                let snap = try BrowserToolExecutor.run(
+                let snap = try await BrowserToolExecutor.run(
                     AgentToolRegistry.shared.tool(named: "browser.snapshot")!,
                     arguments: [:]
                 )
@@ -6926,7 +6926,7 @@ extension AppDelegate {
                     snap.summary.contains("not a browser") && AccessibilitySnapshot.isStub(snap.summary)
                 )
                 check("snapshot invented a Chrome control", !snap.summary.contains("label: OK"))
-                let click = try BrowserToolExecutor.run(
+                let click = try await BrowserToolExecutor.run(
                     AgentToolRegistry.shared.tool(named: "browser.click")!,
                     arguments: ["id": "9.1"]
                 )

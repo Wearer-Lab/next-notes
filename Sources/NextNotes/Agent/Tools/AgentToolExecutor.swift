@@ -585,7 +585,7 @@ enum AgentToolExecutor {
         case .meeting:
             return try MeetingToolExecutor.run(tool, arguments: arguments)
         case .computer:
-            return try ComputerToolExecutor.run(tool, arguments: arguments)
+            return try await ComputerToolExecutor.run(tool, arguments: arguments)
         case .filesystem:
             return try FilesystemExecutor.run(tool, arguments: arguments)
         case .shell:

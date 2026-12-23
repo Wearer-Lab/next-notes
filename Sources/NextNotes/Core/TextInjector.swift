@@ -142,26 +142,46 @@ enum TextInjector {
         return await waitUntilFrontmost(origin, within: .milliseconds(400), whileCurrent: whileCurrent)
     }
 
+    /// Event-driven focus wait using `NSWorkspace.didActivateApplicationNotification`
+    /// instead of a 25 ms polling loop (Roadmap 03 C2.4).
     private static func waitUntilFrontmost(
         _ origin: Origin,
         within budget: Duration,
         whileCurrent: @MainActor () -> Bool
     ) async -> Bool {
-        let step = Duration.milliseconds(25)
-        var waited = Duration.zero
-        while waited < budget {
-            guard whileCurrent() else { return false }
-            if origin.isFrontmost {
-                // Frontmost is not the same as ready for keystrokes: the app still has to
-                // restore its own key window and caret. Without this the ⌘V of the
-                // pasteboard fallback can arrive before there is anywhere to put it.
-                try? await Task.sleep(for: .milliseconds(60))
-                return whileCurrent()
-            }
-            try? await Task.sleep(for: step)
-            waited += step
+        guard whileCurrent() else { return false }
+        if origin.isFrontmost {
+            try? await Task.sleep(for: .milliseconds(20))
+            return whileCurrent()
         }
-        return false
+        let targetPID = origin.app.processIdentifier
+        let activated = await withTaskGroup(of: Bool.self, returning: Bool.self) { group in
+            group.addTask { @MainActor in
+                let stream = NotificationCenter.default.notifications(
+                    named: NSWorkspace.didActivateApplicationNotification,
+                    object: NSWorkspace.shared
+                )
+                for await note in stream {
+                    if !whileCurrent() { return false }
+                    if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                       app.processIdentifier == targetPID {
+                        return true
+                    }
+                    if origin.isFrontmost { return true }
+                }
+                return false
+            }
+            group.addTask {
+                try? await Task.sleep(for: budget)
+                return false
+            }
+            let first = await group.next() ?? false
+            group.cancelAll()
+            return first
+        }
+        guard activated, whileCurrent() else { return origin.isFrontmost && whileCurrent() }
+        try? await Task.sleep(for: .milliseconds(20))
+        return whileCurrent()
     }
 
     /// The last resort: make the text recoverable rather than lost.

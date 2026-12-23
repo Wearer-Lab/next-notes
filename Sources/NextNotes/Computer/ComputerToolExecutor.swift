@@ -1,23 +1,60 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import NextNotesCore
+
+/// Tracks any held modifier keys/buttons so abort or human-yield guarantees `releaseAll()`.
+@MainActor
+final class HeldInputState {
+    static let shared = HeldInputState()
+    private var heldKeyCodes: Set<CGKeyCode> = []
+
+    func markPressed(_ keyCode: CGKeyCode) { heldKeyCodes.insert(keyCode) }
+    func markReleased(_ keyCode: CGKeyCode) { heldKeyCodes.remove(keyCode) }
+
+    func releaseAll() {
+        guard !heldKeyCodes.isEmpty, let source = CGEventSource(stateID: .privateState) else {
+            heldKeyCodes.removeAll()
+            return
+        }
+        for code in heldKeyCodes {
+            if let up = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false) {
+                up.post(tap: .cghidEventTap)
+            }
+        }
+        heldKeyCodes.removeAll()
+    }
+}
 
 /// Structured computer control. Accessibility first, screenshots as a last resort —
 /// the model clicks an id `inspect_ui` already returned, not a pixel it guessed at,
 /// and `screenshot` runs only after a stub tree or with an explicit reason.
 enum ComputerToolExecutor {
     private static let inspectLimit = 80
+    /// Active computer-use mode (Roadmap 03 C3.1: defaults to `.background` — zero focus theft).
+    @MainActor static var activeMode: ComputerControlMode = .defaultMode
+    /// Cross-chunk typed-line safety tracker (Roadmap 03 C1.2).
+    @MainActor private static var typedLineTracker = TypedLineTracker()
 
     @MainActor
-    static func run(_ tool: AgentTool, arguments: [String: String]) throws -> AgentToolResult {
+    static func run(_ tool: AgentTool, arguments: [String: String]) async throws -> AgentToolResult {
         // P1-23: arm the watch around anything that changes the Mac, and refuse to start a step
         // once the person has taken it back. One check for the whole switch, rather than per
         // case, because a tool added next month with a `click` in it is then covered by
         // construction instead of by remembering.
         HumanInputWatch.arm(toolName: tool.name)
-        defer { HumanInputWatch.endAction() }
+        defer {
+            HeldInputState.shared.releaseAll()
+            HumanInputWatch.endAction()
+        }
         if HumanInputWatch.mayPostAnotherEvent() == false {
+            HeldInputState.shared.releaseAll()
             return HumanInputWatch.pauseResult()
+        }
+        let effectiveMode = arguments["mode"].flatMap(ComputerControlMode.init(rawValue:)) ?? activeMode
+        let isMutating = !["active_app", "windows", "inspect_ui", "screenshot", "get_selection", "clipboard", "wait_for"].contains(tool.name)
+        if isMutating && !effectiveMode.allowsEventPosting {
+            return AgentToolResult(summary: "[\(effectiveMode.rawValue)] Planned \(tool.id) without posting events.")
         }
         switch tool.name {
         case "active_app":
@@ -27,7 +64,7 @@ enum ComputerToolExecutor {
         case "inspect_ui":
             return AgentToolResult(summary: inspectUI(verbose: arguments["verbose"]))
         case "screenshot":
-            return try screenshot(reason: arguments["reason"])
+            return try await screenshot(reason: arguments["reason"])
         case "get_selection":
             return AgentToolResult(summary: ComputerContext.current.selectedText ?? "Nothing is selected.")
         case "clipboard":
@@ -41,7 +78,7 @@ enum ComputerToolExecutor {
         case "focus":
             return try focusApp(arguments["name"] ?? "")
         case "click":
-            return try click(
+            return try await click(
                 id: arguments["id"] ?? "",
                 expectedText: arguments["expectedText"],
                 expectedURL: arguments["expectedURL"],
@@ -50,27 +87,27 @@ enum ComputerToolExecutor {
                 reason: arguments["reason"]
             )
         case "press_key":
-            return try pressKey(arguments["key"] ?? "", modifiers: arguments["modifiers"])
+            return try pressKey(arguments["key"] ?? "", modifiers: arguments["modifiers"], mode: effectiveMode)
         case "set_text":
             return try setText(id: arguments["id"] ?? "", text: arguments["text"] ?? "")
         case "type":
             return try type(text: arguments["text"] ?? "", id: arguments["id"])
         case "scroll":
-            return try scroll(direction: arguments["direction"] ?? "", amount: arguments["amount"], id: arguments["id"])
+            return try await scroll(direction: arguments["direction"] ?? "", amount: arguments["amount"], id: arguments["id"])
         case "drag":
-            return try drag(fromId: arguments["fromId"] ?? "", toId: arguments["toId"] ?? "")
+            return try await drag(fromId: arguments["fromId"] ?? "", toId: arguments["toId"] ?? "")
         case "double_click":
-            return try postedClick(
+            return try await postedClick(
                 id: arguments["id"] ?? "", button: .left, clickCount: 2,
                 tool: "computer.double_click", verb: "Double-clicked"
             )
         case "right_click":
-            return try postedClick(
+            return try await postedClick(
                 id: arguments["id"] ?? "", button: .right, clickCount: 1,
                 tool: "computer.right_click", verb: "Right-clicked"
             )
         case "wait_for":
-            return try waitFor(expectedText: arguments["expectedText"] ?? "", timeoutSeconds: arguments["timeoutSeconds"])
+            return try await waitFor(expectedText: arguments["expectedText"] ?? "", timeoutSeconds: arguments["timeoutSeconds"])
         default:
             throw AgentError.unknownTool(tool.id)
         }
@@ -231,7 +268,7 @@ enum ComputerToolExecutor {
     }
 
     @MainActor
-    private static func screenshot(reason: String?) throws -> AgentToolResult {
+    private static func screenshot(reason: String?) async throws -> AgentToolResult {
         // Screenshots are a last resort: a stub tree or an explicit reason licenses one,
         // a healthy tree does not. The capture itself is memory-only and needs no
         // consent; uploading it does, and that gate lives with the vision caller.
@@ -243,7 +280,7 @@ enum ComputerToolExecutor {
                     + "Inspect_ui is enough; pass a reason if pixels are still needed."
             )
         }
-        let image = try ScreenCapture.captureFocusedWindowSync()
+        let image = try await ScreenCapture.captureFocusedWindow()
         publishCapture(
             image, for: "computer.screenshot",
             summary: "Focused window in \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "the app")"
@@ -272,7 +309,7 @@ enum ComputerToolExecutor {
         x: String? = nil,
         y: String? = nil,
         reason: String? = nil
-    ) throws -> AgentToolResult {
+    ) async throws -> AgentToolResult {
         guard Permissions.hasAccessibility || Permissions.promptForAccessibility() else {
             throw AgentError.permissionDenied("Accessibility is not granted.")
         }
@@ -281,7 +318,7 @@ enum ComputerToolExecutor {
         // describe. Only when there is no id at all does the fraction path run.
         let trimmedID = id.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmedID.isEmpty, x != nil || y != nil {
-            return try clickAtCoordinate(x: x, y: y, reason: reason)
+            return try await clickAtCoordinate(x: x, y: y, reason: reason)
         }
         return try clickElement(
             id: trimmedID, expectedText: expectedText, expectedURL: expectedURL
@@ -302,7 +339,7 @@ enum ComputerToolExecutor {
     /// read back and named, and a point over nothing resolvable is reported as exactly
     /// that — never as a verified effect.
     @MainActor
-    private static func clickAtCoordinate(x: String?, y: String?, reason: String?) throws -> AgentToolResult {
+    private static func clickAtCoordinate(x: String?, y: String?, reason: String?) async throws -> AgentToolResult {
         let fraction = try parseFractions(x: x, y: y)
         let stated = reason?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !AccessibilitySnapshot.isStub(AccessibilitySnapshot.lastSnapshot), stated.isEmpty {
@@ -325,7 +362,7 @@ enum ComputerToolExecutor {
             y: window.origin.y + (1 - fraction.y) * window.height
         )
         try AccessibilitySnapshot.postMouseClick(at: point, button: .left, clickCount: 1)
-        deliverPostedEvents(within: 0.3)
+        await settlePostedEvents(milliseconds: 80)
         let hit = AccessibilitySnapshot.roleAndTitle(at: point)
         let where_ = hit.map { "\(shortName($0.role)) \( $0.title.isEmpty ? "" : "“\(compactLabel($0.title))”" )".trimmingCharacters(in: .whitespaces) }
             ?? "nothing resolvable"
@@ -484,6 +521,9 @@ enum ComputerToolExecutor {
             secure: AccessibilitySnapshot.isSecureField(id)) {
             return AgentToolResult(summary: refusal.sentence)
         }
+        if case .blocked(_, let reason) = typedLineTracker.ingest(text) {
+            throw AgentError.permissionDenied(reason)
+        }
         try AccessibilitySnapshot.setValue(id: id, text: text)
         let observed = AccessibilitySnapshot.value(of: id)
         return AgentToolResult(
@@ -493,11 +533,21 @@ enum ComputerToolExecutor {
     }
 
     @MainActor
-    private static func pressKey(_ key: String, modifiers: String?) throws -> AgentToolResult {
+    private static func pressKey(_ key: String, modifiers: String?, mode: ComputerControlMode) throws -> AgentToolResult {
         guard Permissions.hasAccessibility else {
             throw AgentError.permissionDenied("Accessibility is not granted.")
         }
-        try AccessibilitySnapshot.postKey(key, modifiers: WorkspaceTools.list(modifiers))
+        let modList = WorkspaceTools.list(modifiers)
+        let chord = (modList + [key]).joined(separator: "+")
+        guard mode.allowsShortcut(chord) else {
+            throw AgentError.permissionDenied("Shortcut \(chord) is blocked in \(mode.rawValue) mode to avoid stealing focus.")
+        }
+        if key.lowercased() == "return" || key.lowercased() == "enter" {
+            if case .blocked(_, let reason) = typedLineTracker.ingest("", isReturnKey: true) {
+                throw AgentError.permissionDenied(reason)
+            }
+        }
+        try AccessibilitySnapshot.postKey(key, modifiers: modList)
         return AgentToolResult(summary: "Pressed \(key).")
     }
 
@@ -511,7 +561,7 @@ enum ComputerToolExecutor {
     /// snapshot, never assumed: a scroll whose visible text did not change comes back as
     /// unverified, so the model knows to look rather than to assume it worked.
     @MainActor
-    private static func scroll(direction: String, amount: String?, id: String?) throws -> AgentToolResult {
+    private static func scroll(direction: String, amount: String?, id: String?) async throws -> AgentToolResult {
         let app = try guardInspectedFrontmost()
         let scrollDirection = try parseScrollDirection(direction)
         let clicks = try scrollClicks(amount)
@@ -532,7 +582,7 @@ enum ComputerToolExecutor {
         }
         let before = AccessibilitySnapshot.lastSnapshot
         try AccessibilitySnapshot.postScroll(at: point, direction: scrollDirection, clicks: clicks)
-        deliverPostedEvents(within: 0.3)
+        await settlePostedEvents(milliseconds: 80)
         let after = AccessibilitySnapshot.capture(processID: app.processIdentifier, limit: inspectLimit)
         let moved = !AccessibilitySnapshot.isStub(before) && !AccessibilitySnapshot.isStub(after)
             && AccessibilitySnapshot.stableContent(before) != AccessibilitySnapshot.stableContent(after)
@@ -579,14 +629,14 @@ enum ComputerToolExecutor {
     /// what was posted and stops short of a claim — a live drag session has no
     /// accessibility trace this file could check against.
     @MainActor
-    private static func drag(fromId rawFrom: String, toId rawTo: String) throws -> AgentToolResult {
+    private static func drag(fromId rawFrom: String, toId rawTo: String) async throws -> AgentToolResult {
         _ = try guardInspectedFrontmost()
         let fromID = try requireElementID(rawFrom, name: "fromId", tool: "computer.drag")
         let toID = try requireElementID(rawTo, name: "toId", tool: "computer.drag")
         let from = try visibleCenter(of: fromID)
         let to = try visibleCenter(of: toID)
         try AccessibilitySnapshot.postMouseDrag(from: from, to: to)
-        deliverPostedEvents(within: 0.4)
+        await settlePostedEvents(milliseconds: 120)
         return AgentToolResult(
             summary: "Dragged from element \(fromID) to element \(toID) (events posted; "
                 + "the effect could not be verified through accessibility)."
@@ -605,12 +655,12 @@ enum ComputerToolExecutor {
         clickCount: Int,
         tool: String,
         verb: String
-    ) throws -> AgentToolResult {
+    ) async throws -> AgentToolResult {
         _ = try guardInspectedFrontmost()
         let id = try requireElementID(rawID, name: "id", tool: tool)
         let point = try visibleCenter(of: id)
         try AccessibilitySnapshot.postMouseClick(at: point, button: button, clickCount: clickCount)
-        deliverPostedEvents(within: 0.3)
+        await settlePostedEvents(milliseconds: 80)
         return AgentToolResult(
             summary: "\(verb) element \(id) at its visible centre; whether that had the wanted "
                 + "effect could not be verified through accessibility — inspect_ui to check."
@@ -626,7 +676,7 @@ enum ComputerToolExecutor {
     /// run loop between checks — the app, its windows and the accessibility tree stay
     /// alive while it waits, instead of the process freezing for the whole timeout.
     @MainActor
-    private static func waitFor(expectedText raw: String, timeoutSeconds rawTimeout: String?) throws -> AgentToolResult {
+    private static func waitFor(expectedText raw: String, timeoutSeconds rawTimeout: String?) async throws -> AgentToolResult {
         guard Permissions.hasAccessibility || Permissions.promptForAccessibility() else {
             throw AgentError.permissionDenied("Accessibility is not granted.")
         }
@@ -656,7 +706,7 @@ enum ComputerToolExecutor {
                 }
             }
             guard Date() < deadline else { break }
-            deliverPostedEvents(within: min(pollInterval, deadline.timeIntervalSinceNow))
+            await settlePostedEvents(milliseconds: Int(max(10, min(100, deadline.timeIntervalSinceNow * 1_000))))
         }
         return AgentToolResult(
             summary: "Waited \(String(format: "%g", timeout))s for “\(expected)” in the focused "
@@ -719,9 +769,9 @@ enum ComputerToolExecutor {
     /// events arrive before the result is built, so a verification reads the effect and
     /// not the event queue — and the app keeps running while it waits, because the pump
     /// services the ordinary run loop rather than sleeping through it.
-    @MainActor
-    private static func deliverPostedEvents(within seconds: Double) {
-        guard seconds > 0 else { return }
-        RunLoop.main.run(until: Date().addingTimeInterval(seconds))
+    /// Non-blocking async settle (Roadmap 03 C2.1: zero main-thread stall).
+    private static func settlePostedEvents(milliseconds: Int) async {
+        guard milliseconds > 0 else { return }
+        try? await Task.sleep(for: .milliseconds(milliseconds))
     }
 }

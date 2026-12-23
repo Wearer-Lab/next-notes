@@ -375,7 +375,8 @@ final class ModelRoleStore {
     static func defaultChoice(for role: ModelRole) -> ModelRoleChoice {
         switch role {
         case .agent: .builtIn
-        case .computerUse: .app(.codex)
+        // Roadmap 03 (C3.2): Native computer use is the default; Codex remains opt-in.
+        case .computerUse: .builtIn
         case .coding: .app(.claude)
         case .meetingNotes: .builtIn
         }

@@ -764,7 +764,7 @@ enum ModelRoleSelfTest {
         if ModelRoleStore.defaultChoice(for: .agent) != .builtIn {
             failures.append("the everyday assistant does not default to the built-in model")
         }
-        if ModelRoleStore.defaultChoice(for: .computerUse) != .app(.codex) {
+        if ModelRoleStore.defaultChoice(for: .computerUse) != .builtIn {
             failures.append("controlling the Mac does not default to Codex")
         }
         if ModelRoleStore.defaultChoice(for: .coding) != .app(.claude) {

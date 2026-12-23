@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesCore
 import Observation
 
 /// Sits above every executor. MCP annotations, Composio metadata and an ACP backend's own
@@ -46,6 +47,27 @@ actor PermissionBroker {
             return authorizeRemote(tool, arguments: arguments, policy: policy, scope: scope,
                                    meetingID: meetingID, taskID: taskID, authority: authority,
                                    trigger: trigger, evidence: evidence, suspended: remoteAccessSuspended)
+        }
+
+        // Roadmap 03 (C1.2): Linear-time shell de-obfuscation runs before any standing grant.
+        if tool.namespace == .shell {
+            let rawCmd = arguments["command"] ?? arguments["cmd"] ?? arguments["script"] ?? ""
+            if case .blocked(_, let reason) = ShellCommandNormalizer.evaluate(rawCmd) {
+                Log.agent.warning("shell safety blocked \(tool.id, privacy: .public): \(reason, privacy: .public)")
+                return .deny(reason)
+            }
+        }
+
+        // Roadmap 03 (C1.3): Non-bypassable alwaysAsk floor — standing grants can never waive
+        // credentials, payments/checkout, e-signatures, or destructive quit/close chords.
+        if let floorReason = AlwaysAskFloorPolicy.nonBypassableReason(
+            toolID: tool.id,
+            arguments: arguments,
+            targetTitle: scope.value.isEmpty ? nil : scope.value
+        ) {
+            Log.agent.info("alwaysAsk floor triggered for \(tool.id, privacy: .public): \(floorReason, privacy: .public)")
+            return .ask(makeRequest(tool: tool, arguments: arguments, scope: scope,
+                                    meetingID: meetingID, taskID: taskID, trigger: trigger, evidence: evidence))
         }
 
         if let grant = policy.existingGrant(

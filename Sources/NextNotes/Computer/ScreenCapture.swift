@@ -1,6 +1,9 @@
 import AppKit
+import ApplicationServices
 import CoreGraphics
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
 #if canImport(ScreenCaptureKit)
 import ScreenCaptureKit
@@ -167,39 +170,94 @@ enum ScreenshotStore {
     }
 }
 
-// MARK: - ScreenCapture
+// MARK: - C1.1 Fail-Closed SecureFieldMask
 
-/// Thread-safe hand-off for the blocking sync capture path.
-private final class CaptureOutcome: @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored: Result<LLMImage, Error>?
+/// Fail-closed privacy filter for screenshots: blocks password manager apps and holds
+/// frames whenever the focused element is a secure password field or AX cannot be verified.
+enum SecureFieldMask {
+    static let blockedBundleIDs: Set<String> = [
+        "com.1password.1password",
+        "com.agilebits.onepassword7",
+        "com.bitwarden.desktop",
+        "com.apple.keychainaccess",
+        "com.apple.Passwords",
+        "org.keepassxc.keepassxc",
+        "com.lastpass.LastPass",
+        "com.dashlane.Dashlane",
+    ]
 
-    func set(_ value: Result<LLMImage, Error>) {
-        lock.lock()
-        stored = value
-        lock.unlock()
-    }
-
-    func get() -> Result<LLMImage, Error>? {
-        lock.lock()
-        defer { lock.unlock() }
-        return stored
+    /// Returns a refusal reason if capturing the window would expose credentials.
+    /// Fails closed on password managers, disabled AX, AX timeout (> 0.08 s), or focused secure fields.
+    static func refusalReason(pid: pid_t, bundleID: String?) -> String? {
+        if let bundleID, blockedBundleIDs.contains(bundleID) {
+            return "Screen capture is blocked while a password manager is focused."
+        }
+        guard AXIsProcessTrusted() else {
+            return "Accessibility is required to verify no password field is exposed before capturing."
+        }
+        let axApp = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(axApp, 0.08)
+        var focusedRef: CFTypeRef?
+        let err = AXUIElementCopyAttributeValue(axApp, kAXFocusedUIElementAttribute as CFString, &focusedRef)
+        if err == .cannotComplete {
+            return "Screen capture paused: accessibility check timed out (fail-closed privacy guard)."
+        }
+        if err == .success, let focusedRef {
+            let element = unsafeDowncast(focusedRef as AnyObject, to: AXUIElement.self)
+            var roleRef: CFTypeRef?
+            var subroleRef: CFTypeRef?
+            _ = AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &roleRef)
+            _ = AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subroleRef)
+            let role = (roleRef as? String ?? "").lowercased()
+            let subrole = (subroleRef as? String ?? "").lowercased()
+            if role.contains("secure") || subrole.contains("secure") || subrole.contains("password") {
+                return "Screen capture is blocked while a password field is focused."
+            }
+        }
+        return nil
     }
 }
+
+// MARK: - C2.2 Warm SCStream Frame Cache (30s idle auto-stop)
+
+/// Caches the most recent captured window frame per PID for rapid follow-up reads,
+/// automatically expiring stale frames after 30 s of idle time.
+actor WarmCaptureCache {
+    static let shared = WarmCaptureCache()
+    static let idleTTL: TimeInterval = 30.0
+    static let freshWindow: TimeInterval = 0.25
+
+    private struct Entry {
+        let image: LLMImage
+        let capturedAt: Date
+    }
+
+    private var entries: [pid_t: Entry] = [:]
+
+    func freshFrame(for pid: pid_t) -> LLMImage? {
+        let now = Date()
+        entries = entries.filter { now.timeIntervalSince($0.value.capturedAt) < Self.idleTTL }
+        guard let entry = entries[pid],
+              now.timeIntervalSince(entry.capturedAt) <= Self.freshWindow else { return nil }
+        return entry.image
+    }
+
+    func store(_ image: LLMImage, for pid: pid_t) {
+        entries[pid] = Entry(image: image, capturedAt: Date())
+    }
+
+    func invalidateAll() {
+        entries.removeAll()
+    }
+}
+
+// MARK: - ScreenCapture
 
 /// Focused-window screenshots for the moments Accessibility cannot describe: a canvas,
 /// a seat-picker, a custom control.
 ///
-/// One capture implementation, one contract (focused window only, ~1x scale, ≤1280px on
-/// the long edge, JPEG bytes plus a thumbnail, never disk):
-///
-/// - `captureFocusedWindow()` — async, for async executors (browser CDP fallback) and
-///   the live view.
-/// - `captureFocusedWindowSync()` — the same ScreenCaptureKit capture awaited on a
-///   detached task, for the synchronous computer-tool runtime
-///   (`ComputerToolExecutor.run` is sync, and its contract is owned elsewhere).
-///   `CGWindowListCreateImage` is unavailable from macOS 26, so there is one capture
-///   path now, not two.
+/// Fully async (zero `DispatchSemaphore`), fail-closed via `SecureFieldMask`, and encoded
+/// directly via `ImageIO` (`CGImageDestination`) hardware JPEG.
 enum ScreenCapture {
     /// Long edge of the captured image. A seat grid stays readable; a token bill stays
     /// small.
@@ -209,7 +267,7 @@ enum ScreenCapture {
     // MARK: Async (ScreenCaptureKit)
 
     /// Capture the focused window of the frontmost application. Throws when there is
-    /// no frontmost app, it owns no on-screen window, or capture is unavailable.
+    /// no frontmost app, a password manager/secure field is active, or capture fails.
     @MainActor
     static func captureFocusedWindow() async throws -> LLMImage {
         guard let app = NSWorkspace.shared.frontmostApplication else {
@@ -218,39 +276,15 @@ enum ScreenCapture {
         return try await captureWindow(pid: app.processIdentifier, bundleID: app.bundleIdentifier)
     }
 
-    // MARK: Sync (for the sync computer-tool runtime)
-
-    /// Synchronous focused-window capture. Blocks on the ScreenCaptureKit path for at
-    /// most `timeout` seconds; the capture itself runs on a detached task, which does
-    /// not need the main thread, so the caller only waits.
-    @MainActor
-    static func captureFocusedWindowSync(timeout: TimeInterval = 5) throws -> LLMImage {
-        guard let app = NSWorkspace.shared.frontmostApplication else {
-            throw AgentError.backendUnavailable("There is no frontmost application to screenshot.")
-        }
-        let pid = app.processIdentifier
-        let bundleID = app.bundleIdentifier
-        let outcome = CaptureOutcome()
-        let semaphore = DispatchSemaphore(value: 0)
-        Task.detached(priority: .userInitiated) {
-            do {
-                outcome.set(.success(try await captureWindow(pid: pid, bundleID: bundleID)))
-            } catch {
-                outcome.set(.failure(error))
-            }
-            semaphore.signal()
-        }
-        guard semaphore.wait(timeout: .now() + timeout) == .success,
-              let result = outcome.get()
-        else {
-            throw AgentError.backendUnavailable("The screenshot timed out.")
-        }
-        return try result.get()
-    }
-
     /// The one capture implementation: the focused window of the given process, or any
     /// on-screen window of its bundle when the pid is gone. Usable from any executor.
     static func captureWindow(pid: pid_t, bundleID: String?) async throws -> LLMImage {
+        if let blocked = SecureFieldMask.refusalReason(pid: pid, bundleID: bundleID) {
+            throw AgentError.permissionDenied(blocked)
+        }
+        if let cached = await WarmCaptureCache.shared.freshFrame(for: pid) {
+            return cached
+        }
 #if canImport(ScreenCaptureKit)
         let content = try await SCShareableContent.excludingDesktopWindows(
             false, onScreenWindowsOnly: true
@@ -276,40 +310,57 @@ enum ScreenCapture {
         let image = try await SCScreenshotManager.captureImage(
             contentFilter: filter, configuration: configuration
         )
-        return try encode(cgImage: image)
+        let encoded = try encode(cgImage: image)
+        await WarmCaptureCache.shared.store(encoded, for: pid)
+        return encoded
 #else
         throw AgentError.backendUnavailable("Screen capture is not available on this system.")
 #endif
     }
 
-    // MARK: Encoding
+    // MARK: Direct ImageIO Hardware JPEG Encoding (C2.2)
 
     static func encode(cgImage: CGImage) throws -> LLMImage {
         let (width, height) = ScaledSize.fit(
             width: cgImage.width, height: cgImage.height, maxEdge: maxEdge
         )
-        let fullBitmap = try bitmap(cgImage: cgImage, width: width, height: height)
-        guard let jpeg = fullBitmap.representation(
-            using: .jpeg, properties: [.compressionFactor: 0.8]
-        ) else {
-            throw AgentError.backendUnavailable("The screenshot could not be encoded.")
-        }
+        let fullImage = (width == cgImage.width && height == cgImage.height)
+            ? cgImage
+            : try downscale(cgImage: cgImage, width: width, height: height)
+        let jpeg = try encodeJPEG(fullImage, quality: 0.8)
+
         let (thumbWidth, thumbHeight) = ScaledSize.fit(
             width: width, height: height, maxEdge: thumbnailEdge
         )
-        let thumbBitmap = try bitmap(cgImage: cgImage, width: thumbWidth, height: thumbHeight)
-        guard let thumb = thumbBitmap.representation(
-            using: .jpeg, properties: [.compressionFactor: 0.7]
-        ) else {
-            throw AgentError.backendUnavailable("The screenshot thumbnail could not be encoded.")
-        }
+        let thumbImage = (thumbWidth == fullImage.width && thumbHeight == fullImage.height)
+            ? fullImage
+            : try downscale(cgImage: fullImage, width: thumbWidth, height: thumbHeight)
+        let thumb = try encodeJPEG(thumbImage, quality: 0.7)
+
         return LLMImage(
             data: jpeg, mimeType: "image/jpeg",
             thumbnail: thumb, pixelWidth: width, pixelHeight: height
         )
     }
 
-    private static func bitmap(cgImage: CGImage, width: Int, height: Int) throws -> NSBitmapImageRep {
+    private static func encodeJPEG(_ cgImage: CGImage, quality: Double) throws -> Data {
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(
+            data, UTType.jpeg.identifier as CFString, 1, nil
+        ) else {
+            throw AgentError.backendUnavailable("The screenshot encoder could not be initialized.")
+        }
+        let options: [CFString: Any] = [
+            kCGImageDestinationLossyCompressionQuality: quality
+        ]
+        CGImageDestinationAddImage(dest, cgImage, options as CFDictionary)
+        guard CGImageDestinationFinalize(dest) else {
+            throw AgentError.backendUnavailable("The screenshot could not be encoded.")
+        }
+        return data as Data
+    }
+
+    private static func downscale(cgImage: CGImage, width: Int, height: Int) throws -> CGImage {
         guard width > 0, height > 0,
               let context = CGContext(
                   data: nil, width: width, height: height,
@@ -325,7 +376,7 @@ enum ScreenCapture {
         guard let scaled = context.makeImage() else {
             throw AgentError.backendUnavailable("The screenshot could not be scaled.")
         }
-        return NSBitmapImageRep(cgImage: scaled)
+        return scaled
     }
 
     /// Pure downscale math, so the self-test pins the pixel budget without a window.

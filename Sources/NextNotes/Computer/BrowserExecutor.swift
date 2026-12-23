@@ -48,7 +48,7 @@ enum BrowserExecutor {
         // backend pins because a pinned `_browserBackend` must not route a purchase
         // into a backend that knows nothing about the cap.
         if tool.name == "purchase" {
-            return try BrowserToolExecutor.run(tool, arguments: arguments)
+            return try await BrowserToolExecutor.run(tool, arguments: arguments)
         }
         if arguments["_browserBackend"] == "accessibility" {
             guard arguments["targetId"] == nil else {
@@ -59,7 +59,7 @@ enum BrowserExecutor {
                     throw AgentError.backendUnavailable("The authorized browser page changed. Snapshot again.")
                 }
             }
-            return try BrowserToolExecutor.run(tool, arguments: arguments)
+            return try await BrowserToolExecutor.run(tool, arguments: arguments)
         }
         if arguments["_browserBackend"] == "cdp" {
             guard await BrowserCDPClient.isReachable(host: host, port: port) else {
@@ -67,27 +67,20 @@ enum BrowserExecutor {
             }
             return try await BrowserCDPClient.run(tool, arguments: arguments, host: host, port: port)
         }
-        // Screenshots prefer CDP's own capture; without a debugger the AX path
-        // captures the focused window after checking it is a browser.
         if tool.name == "screenshot" {
             if await BrowserCDPClient.isReachable(host: host, port: port) {
                 return try await BrowserCDPClient.run(tool, arguments: arguments, host: host, port: port)
             }
-            return try BrowserToolExecutor.runScreenshot(reason: arguments["reason"])
+            return try await BrowserToolExecutor.runScreenshot(reason: arguments["reason"])
         }
         if await BrowserCDPClient.isReachable(host: host, port: port) {
-            // A stale snapshot, ambiguous target, or changed tab is a safety
-            // rejection. Falling through to AX after CDP rejects one would turn
-            // that rejection into an action on whichever window is now frontmost.
             return try await BrowserCDPClient.run(tool, arguments: arguments, host: host, port: port)
         }
         if ["targetId", "target_id", "browserTargetId", "cdpTargetId"].contains(where: {
             arguments[$0] != nil
         }) {
-            // Authorization pinned a CDP tab. If its debugger vanished, AX would
-            // act on a different frontmost window while retaining the old grant.
             throw AgentError.backendUnavailable("The authorized browser target is no longer available. Snapshot again.")
         }
-        return try BrowserToolExecutor.run(tool, arguments: arguments)
+        return try await BrowserToolExecutor.run(tool, arguments: arguments)
     }
 }

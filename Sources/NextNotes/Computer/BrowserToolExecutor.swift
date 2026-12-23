@@ -21,7 +21,7 @@ enum BrowserToolExecutor {
     ]
 
     @MainActor
-    static func run(_ tool: AgentTool, arguments: [String: String]) throws -> AgentToolResult {
+    static func run(_ tool: AgentTool, arguments: [String: String]) async throws -> AgentToolResult {
         // P1-23: a browser action over CDP does not move the OS pointer, but a person typing
         // into **the same tab** is the same conflict, so the yield is armed here too rather
         // than only in `ComputerToolExecutor`. The sentence and the state are the same one.
@@ -32,7 +32,7 @@ enum BrowserToolExecutor {
         }
         switch tool.name {
         case "navigate", "download":
-            return try ComputerToolExecutor.run(
+            return try await ComputerToolExecutor.run(
                 AgentToolRegistry.shared.tool(named: "computer.open_url")
                     ?? AgentTool.native(
                         namespace: .computer,
@@ -43,41 +43,41 @@ enum BrowserToolExecutor {
                 arguments: ["url": arguments["url"] ?? ""]
             )
         case "snapshot":
-            return AgentToolResult(summary: snapshot())
+            return AgentToolResult(summary: await snapshot())
         case "screenshot":
-            return try runScreenshot(reason: arguments["reason"])
+            return try await runScreenshot(reason: arguments["reason"])
         case "purchase":
             return try purchase(arguments: arguments)
         case "click":
-            return try refLoop(arguments: arguments) { args in
-                try ComputerToolExecutor.run(
+            return try await refLoop(arguments: arguments) { args in
+                try await ComputerToolExecutor.run(
                     AgentToolRegistry.shared.tool(named: "computer.click")
                         ?? AgentTool.native(namespace: .computer, name: "click", description: "", risk: .modify),
                     arguments: args
                 )
             }
         case "fill":
-            return try refLoop(arguments: arguments) { args in
-                try ComputerToolExecutor.run(
+            return try await refLoop(arguments: arguments) { args in
+                try await ComputerToolExecutor.run(
                     AgentToolRegistry.shared.tool(named: "computer.set_text")
                         ?? AgentTool.native(namespace: .computer, name: "set_text", description: "", risk: .modify),
                     arguments: ["id": args["id"] ?? "", "text": args["text"] ?? ""]
                 )
             }
         case "select":
-            return try refLoop(arguments: arguments) { args in
-                try ComputerToolExecutor.run(
+            return try await refLoop(arguments: arguments) { args in
+                try await ComputerToolExecutor.run(
                     AgentToolRegistry.shared.tool(named: "computer.set_text")
                         ?? AgentTool.native(namespace: .computer, name: "set_text", description: "", risk: .modify),
                     arguments: ["id": args["id"] ?? "", "text": args["value"] ?? ""]
                 )
             }
         case "cdp_status":
-            return cdpStatus()
+            return await cdpStatus()
         case "relaunch_debug":
-            return try relaunchDebug()
+            return try await relaunchDebug()
         case "read_page":
-            return readPageFallback()
+            return await readPageFallback()
         case "wait":
             // No CDP endpoint, no target list to poll. The AX path can read one document's
             // URL, but `computer.wait_for` already covers waiting on window text, so a
@@ -98,8 +98,8 @@ enum BrowserToolExecutor {
     @MainActor
     static func refLoop(
         arguments: [String: String],
-        act: ([String: String]) throws -> AgentToolResult
-    ) throws -> AgentToolResult {
+        act: ([String: String]) async throws -> AgentToolResult
+    ) async throws -> AgentToolResult {
         // Re-capturing here would invalidate the element ids returned to the model by
         // the preceding snapshot call. Compare against that frozen snapshot instead.
         let before = AccessibilitySnapshot.lastSnapshot
@@ -110,9 +110,9 @@ enum BrowserToolExecutor {
         guard !id.isEmpty, before.contains(id) else {
             return AgentToolResult(summary: "No snapshot id \(id.isEmpty ? "(missing)" : id). Snapshot first. \(before)")
         }
-        let acted = try act(arguments)
+        let acted = try await act(arguments)
         let observedValue = AccessibilitySnapshot.value(of: id)
-        let after = snapshot()
+        let after = await snapshot()
         let requestedValue = arguments["text"] ?? arguments["value"]
         let verified: String?
         if let requestedValue {
@@ -142,7 +142,7 @@ enum BrowserToolExecutor {
     /// The main-actor home of every read of the frontmost browser: it reads AppKit state
     /// and, after a Chromium nudge, pumps the run loop the nudged tree populates on.
     @MainActor
-    private static func snapshot() -> String {
+    private static func snapshot() async -> String {
         guard Permissions.hasAccessibility else {
             return "Accessibility is not granted, so the browser cannot be inspected."
         }
@@ -168,7 +168,7 @@ enum BrowserToolExecutor {
         // for what the tree would not say.
         if DebugBrowser.isChromiumFamily(bundle) {
             AccessibilitySnapshot.enableManualAccessibility(processID: app.processIdentifier)
-            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            try? await Task.sleep(for: .milliseconds(120))
             let nudged = AccessibilitySnapshot.capture(processID: app.processIdentifier, limit: 80)
             if !AccessibilitySnapshot.isStub(nudged) { return nudged }
         }
@@ -181,7 +181,7 @@ enum BrowserToolExecutor {
     /// must be a browser; anything else refuses rather than screenshotting the
     /// wrong window. Memory only, parked in `ScreenshotStore` for a vision call.
     @MainActor
-    static func runScreenshot(reason: String?) throws -> AgentToolResult {
+    static func runScreenshot(reason: String?) async throws -> AgentToolResult {
         guard Permissions.hasAccessibility else {
             return AgentToolResult(
                 summary: "Accessibility is not granted, so the browser cannot be inspected."
@@ -202,7 +202,7 @@ enum BrowserToolExecutor {
                     + "Pass a reason if pixels are still needed."
             )
         }
-        let image = try ScreenCapture.captureFocusedWindowSync()
+        let image = try await ScreenCapture.captureFocusedWindow()
         ComputerToolExecutor.publishCapture(
             image, for: "browser.screenshot:ax", summary: "Focused window in \(app.localizedName ?? "the browser")"
         )
@@ -219,10 +219,10 @@ enum BrowserToolExecutor {
     /// picked, so this re-probes the port rather than trusting the caller's implied
     /// answer — the two probes can be seconds apart and the port may have come up.
     @MainActor
-    private static func cdpStatus() -> AgentToolResult {
+    private static func cdpStatus() async -> AgentToolResult {
         let host = BrowserCDPClient.defaultHost
         let port = BrowserCDPClient.defaultPort
-        if let probe = BrowserCDPClient.probeSync() {
+        if let probe = await BrowserCDPClient.probe() {
             return AgentToolResult(
                 summary: "A CDP debugger is listening on \(host):\(port) — "
                     + "\(probe.browser.isEmpty ? "a Chromium-family browser" : probe.browser), "
@@ -256,10 +256,10 @@ enum BrowserToolExecutor {
     /// reused across relaunches on purpose — it starts empty, stays signed out, and one
     /// fixed folder cannot accumulate a profile per call.
     @MainActor
-    private static func relaunchDebug() throws -> AgentToolResult {
+    private static func relaunchDebug() async throws -> AgentToolResult {
         let host = BrowserCDPClient.defaultHost
         let port = BrowserCDPClient.defaultPort
-        if let probe = BrowserCDPClient.probeSync() {
+        if let probe = await BrowserCDPClient.probe() {
             return AgentToolResult(
                 summary: "A debugger is already listening on \(host):\(port) — "
                     + "\(probe.browser.isEmpty ? "a Chromium-family browser" : probe.browser). "
@@ -296,11 +296,11 @@ enum BrowserToolExecutor {
     /// return different shapes — a title/URL/text page versus a labelled element tree —
     /// and a model that cannot tell them apart will quote an element id as page text.
     @MainActor
-    private static func readPageFallback() -> AgentToolResult {
+    private static func readPageFallback() async -> AgentToolResult {
         AgentToolResult(
             summary: "No CDP debugger answered on port \(BrowserCDPClient.defaultPort), so this "
                 + "page read came from the Accessibility fallback rather than the page "
-                + "itself:\n" + snapshot()
+                + "itself:\n" + (await snapshot())
         )
     }
 
@@ -572,7 +572,7 @@ enum DebugBrowser {
 /// later); what is pinned here is the policy chain that makes those runs meaningful.
 enum SeatGridSelfTest {
     @MainActor
-    static func run() -> Bool {
+    static func run() async -> Bool {
         var failures: [String] = []
         func check(_ name: String, _ condition: Bool) {
             if !condition { failures.append(name) }
@@ -634,7 +634,7 @@ enum SeatGridSelfTest {
 
         // Receipt: the real gate returns a receipt artifact with verification.
         do {
-            let receipt = try BrowserToolExecutor.run(
+            let receipt = try await BrowserToolExecutor.run(
                 AgentToolRegistry.shared.tool(named: "browser.purchase")!,
                 arguments: ["amountCents": "3350", "capCents": "4000",
                             "paymentRef": "Visa on file"]
@@ -646,7 +646,7 @@ enum SeatGridSelfTest {
             check("in-cap purchase threw: \(error.localizedDescription)", false)
         }
         do {
-            _ = try BrowserToolExecutor.run(
+            _ = try await BrowserToolExecutor.run(
                 AgentToolRegistry.shared.tool(named: "browser.purchase")!,
                 arguments: ["amountCents": "4500", "capCents": "4000"]
             )

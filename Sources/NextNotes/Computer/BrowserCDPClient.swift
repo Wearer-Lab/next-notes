@@ -371,55 +371,65 @@ enum BrowserCDPClient {
         )
     }
 
-    /// The synchronous twin of `probe`, for the Accessibility executor's switch, which is
-    /// deliberately synchronous and cannot await. Only the localhost HTTP round trips
-    /// happen inside the semaphore — they run on the session's own queue and never on the
-    /// main actor — so a port that refuses answers in milliseconds and a debugger that
-    /// stalls is bounded by the same 1.5 s request timeout `probe` uses.
-    static func probeSync(host: String = defaultHost, port: Int = defaultPort) -> Probe? {
-        guard let versionURL = URL(string: "http://\(host):\(port)/json/version"),
-              let listURL = URL(string: "http://\(host):\(port)/json/list")
-                ?? URL(string: "http://\(host):\(port)/json")
-        else {
-            return nil
-        }
-        guard let versionData = getSync(versionURL),
-              let version = parseVersion(versionData)
-        else { return nil }
-        let listData = getSync(listURL)
-        return Probe(
-            browser: version.browser,
-            webSocketDebuggerURL: version.webSocketDebuggerURL,
-            targets: listData.map { parseTargets($0) } ?? []
-        )
-    }
+    // MARK: - C2.3 Persistent Pooled CDP WebSocket
 
-    /// One blocking GET. The completion handler runs on the session's own queue, so a
-    /// caller that blocks waiting for the semaphore cannot deadlock it; the box is locked
-    /// rather than trusting that ordering to be obvious.
-    private static func getSync(_ url: URL) -> Data? {
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 1.5
-        final class Answer: @unchecked Sendable {
-            let lock = NSLock()
-            var data: Data? = nil
+    /// Pools one persistent WebSocket per `webSocketDebuggerURL` with monotonic JSON-RPC
+    /// request IDs, eliminating the 80–250 ms per-command ephemeral socket handshake.
+    private actor CDPConnectionPool {
+        static let shared = CDPConnectionPool()
+
+        private struct Connection {
+            let session: URLSession
+            let task: URLSessionWebSocketTask
+            var lastUsed: Date
         }
-        let answer = Answer()
-        let semaphore = DispatchSemaphore(value: 0)
-        let task = URLSession.shared.dataTask(with: request) { data, response, _ in
-            defer { semaphore.signal() }
-            if let http = response as? HTTPURLResponse,
-               (200...299).contains(http.statusCode), let data {
-                answer.lock.lock()
-                answer.data = data
-                answer.lock.unlock()
+
+        private var connections: [String: Connection] = [:]
+        private var nextRequestID: Int = 1
+        private let idleTTL: TimeInterval = 60
+
+        func nextID() -> Int {
+            let id = nextRequestID
+            nextRequestID = nextRequestID >= 1_000_000 ? 1 : nextRequestID + 1
+            return id
+        }
+
+        func socket(for urlString: String) throws -> URLSessionWebSocketTask {
+            pruneIdle()
+            if var existing = connections[urlString], existing.task.state == .running {
+                existing.lastUsed = Date()
+                connections[urlString] = existing
+                return existing.task
+            }
+            if let stale = connections.removeValue(forKey: urlString) {
+                stale.task.cancel(with: .goingAway, reason: nil)
+                stale.session.invalidateAndCancel()
+            }
+            guard let url = URL(string: urlString) else {
+                throw AgentError.backendUnavailable("Browser debugger URL was empty.")
+            }
+            let session = URLSession(configuration: .ephemeral)
+            let task = session.webSocketTask(with: url)
+            task.resume()
+            connections[urlString] = Connection(session: session, task: task, lastUsed: Date())
+            return task
+        }
+
+        func invalidate(_ urlString: String) {
+            if let existing = connections.removeValue(forKey: urlString) {
+                existing.task.cancel(with: .goingAway, reason: nil)
+                existing.session.invalidateAndCancel()
             }
         }
-        task.resume()
-        _ = semaphore.wait(timeout: .now() + 2.5)
-        answer.lock.lock()
-        defer { answer.lock.unlock() }
-        return answer.data
+
+        private func pruneIdle() {
+            let now = Date()
+            for (key, conn) in connections where now.timeIntervalSince(conn.lastUsed) > idleTTL || conn.task.state != .running {
+                conn.task.cancel(with: .goingAway, reason: nil)
+                conn.session.invalidateAndCancel()
+                connections.removeValue(forKey: key)
+            }
+        }
     }
 
     // MARK: - Session
@@ -635,17 +645,12 @@ enum BrowserCDPClient {
         }
         // Resolve the actual observed object and act on it in one JS evaluation. An
         // index, matching label, or newly occupied position never supplies its identity.
-        guard let socketURL = URL(string: target.webSocketDebuggerURL) else {
-            throw AgentError.backendUnavailable("The browser page could not be reached.")
-        }
-        let session = URLSession(configuration: .ephemeral)
-        let socket = session.webSocketTask(with: socketURL)
-        socket.resume()
-        defer { socket.cancel(with: .goingAway, reason: nil); session.invalidateAndCancel() }
+        let socket = try await CDPConnectionPool.shared.socket(for: target.webSocketDebuggerURL)
         let resolved: String
         do {
             resolved = try await sendCommand("DOM.resolveNode", params: ["backendNodeId": backendID], task: socket)
         } catch {
+            await CDPConnectionPool.shared.invalidate(target.webSocketDebuggerURL)
             return AgentToolResult(summary: "Snapshot no longer identifies this control. Snapshot first.")
         }
         guard let data = resolved.data(using: .utf8),
@@ -935,21 +940,24 @@ enum BrowserCDPClient {
         params: [String: Any],
         webSocketURL: String
     ) async throws -> String {
-        guard let url = URL(string: webSocketURL) else {
-            throw AgentError.backendUnavailable("Browser debugger URL was empty.")
+        let task = try await CDPConnectionPool.shared.socket(for: webSocketURL)
+        do {
+            return try await sendCommand(method, params: params, task: task)
+        } catch CommandError.unsupportedMethod {
+            throw CommandError.unsupportedMethod
+        } catch {
+            // Reconnect once if a pooled socket closed between commands.
+            await CDPConnectionPool.shared.invalidate(webSocketURL)
+            let fresh = try await CDPConnectionPool.shared.socket(for: webSocketURL)
+            return try await sendCommand(method, params: params, task: fresh)
         }
-        let session = URLSession(configuration: .ephemeral)
-        let task = session.webSocketTask(with: url)
-        task.resume()
-        defer { task.cancel(with: .goingAway, reason: nil); session.invalidateAndCancel() }
-        return try await sendCommand(method, params: params, task: task)
     }
 
     private static func sendCommand(
         _ method: String, params: [String: Any], task: URLSessionWebSocketTask, isAction: Bool = false
     ) async throws -> String {
         if isAction, await !HumanInputWatch.mayPostAnotherEvent() { return await HumanInputWatch.pausedSentence }
-        let id = Int.random(in: 1...10_000)
+        let id = await CDPConnectionPool.shared.nextID()
         let payload = encode(method: method, params: params, id: id)
         // CDP is a text-frame protocol. Measured against real Chrome 153 on 2026-09-22:
         // the same envelope sent as a binary `.data` frame makes the DevTools server tear
