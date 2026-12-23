@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import NextNotesCore
 import Observation
 
 /// Which speech engine transcribes an utterance.
@@ -1447,12 +1448,11 @@ final class Settings {
         voiceWakeEnabled = defaults.object(forKey: Keys.voiceWakeEnabled) as? Bool ?? false
         agentVoiceIdentifier = defaults.string(forKey: Keys.agentVoiceIdentifier) ?? ""
         let storedVoiceEngine = defaults.string(forKey: Keys.agentVoiceEngine)
-        if let storedVoiceEngine, ["phonon", "pocket", "apple"].contains(storedVoiceEngine) {
-            agentVoiceEngine = storedVoiceEngine
+        let normalizedVoice = BenchmarkEnginePolicy.normalizedVoiceEngineID(storedVoiceEngine)
+        if ["phonon", "pocket", "apple"].contains(normalizedVoice) {
+            agentVoiceEngine = normalizedVoice
         } else {
-            // Default to Phonon31m (with runtime fallback to PocketTTS / Apple if not yet downloaded).
-            // Migrates retired "qwen" / "kokoro" preferences cleanly.
-            agentVoiceEngine = "phonon"
+            agentVoiceEngine = BenchmarkEnginePolicy.defaultVoiceEngineID
         }
         agentPocketVoice = defaults.string(forKey: Keys.agentPocketVoice) ?? "alba"
         agentPersonaEnabled = defaults.object(forKey: Keys.agentPersonaEnabled) as? Bool ?? true

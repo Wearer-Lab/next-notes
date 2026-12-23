@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import NextNotesCore
 import Synchronization
 
 /// Diagnostic-only actual Apple player observations; never playback/UI authority.
@@ -333,16 +334,21 @@ final class AgentSpeechSynthesizer {
                     "voice playback route selected=persistent \(self.persistentPlaybackUsesPocketSource ? "pocket-source" : "fixed-wav")"
                 )
             } else {
-                switch Self.selectedEngine {
-                case "phonon" where NativeAgentVoice.phonon.isReady:
-                    backing = phononBacking
-                case "phonon" where pocketIsReady:
-                    backing = pocketBacking
-                case "pocket" where pocketIsReady:
-                    backing = pocketBacking
-                default:
-                    backing = systemBacking
+                let fallbackChain = BenchmarkEnginePolicy.voiceFallbackChain(preferred: Self.selectedEngine)
+                var chosenBacking: any AgentSpeechBacking = systemBacking
+                for engineID in fallbackChain {
+                    if engineID == "phonon", NativeAgentVoice.phonon.isReady {
+                        chosenBacking = phononBacking
+                        break
+                    } else if engineID == "pocket", pocketIsReady {
+                        chosenBacking = pocketBacking
+                        break
+                    } else if engineID == "apple" {
+                        chosenBacking = systemBacking
+                        break
+                    }
                 }
+                backing = chosenBacking
                 Log.agent.info(
                     "voice playback route selected=settings \(String(describing: type(of: self.backing)))"
                 )

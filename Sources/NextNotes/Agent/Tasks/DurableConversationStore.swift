@@ -8,7 +8,20 @@ import SQLite3
 actor DurableConversationStore {
     static let shared = DurableConversationStore()
 
-    private var db: OpaquePointer?
+    /// Reference-counted wrapper so `sqlite3_close` runs safely in `deinit` under Swift 6
+    /// strict concurrency without touching actor-isolated `OpaquePointer?` from `nonisolated deinit`.
+    private final class SQLiteHandleBox: @unchecked Sendable {
+        var handle: OpaquePointer?
+        deinit {
+            if let handle { sqlite3_close(handle) }
+        }
+    }
+
+    private let dbBox = SQLiteHandleBox()
+    private var db: OpaquePointer? {
+        get { dbBox.handle }
+        set { dbBox.handle = newValue }
+    }
     private let databaseURL: URL
     private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
@@ -22,10 +35,6 @@ actor DurableConversationStore {
                 .appendingPathComponent("Next Notes", isDirectory: true)
                 .appendingPathComponent("durable-conversations.sqlite")
         }
-    }
-
-    deinit {
-        if let db { sqlite3_close(db) }
     }
 
     private func openIfNeeded() throws {
