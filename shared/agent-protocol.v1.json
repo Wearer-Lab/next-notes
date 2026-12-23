@@ -1,0 +1,49 @@
+{
+  "title": "Next Notes Cross-Platform Agent Protocol v1",
+  "type": "object",
+  "required": ["protocolVersion", "conversationId", "requestId", "kind"],
+  "properties": {
+    "protocolVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "conversationId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "captureSessionId": {
+      "type": ["string", "null"]
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "turn.submit",
+        "turn.beat",
+        "tool.proposal",
+        "tool.decision",
+        "checkpoint.commit",
+        "turn.finish"
+      ]
+    },
+    "beat": {
+      "type": "string",
+      "enum": [
+        "received",
+        "working",
+        "approvalNeeded",
+        "waitingForInput",
+        "answering",
+        "durableFinish",
+        "interrupted"
+      ]
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}
