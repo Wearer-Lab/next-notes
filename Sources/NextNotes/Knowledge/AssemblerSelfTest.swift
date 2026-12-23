@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-assemble`: D4 over a fixture corpus, with a scripted compose — never a real
@@ -333,3 +334,4 @@ private actor AssemblerBudgetProvider: LLMProvider {
         }
     }
 }
+#endif

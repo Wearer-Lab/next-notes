@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Deterministic transcript-quality probe for meetings (M-16a).
@@ -288,3 +289,4 @@ enum MeetingQualityProbe {
         return failures
     }
 }
+#endif

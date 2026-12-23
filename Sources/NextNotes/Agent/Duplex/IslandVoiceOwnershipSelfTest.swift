@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import Foundation
 
@@ -708,3 +709,4 @@ private struct IslandTypedProvider: LLMProvider {
         return LLMCompletion(text: text, generatedTokens: text.count, duration: 0)
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AVFoundation
 import Foundation
 
@@ -215,3 +216,4 @@ enum AudioRetentionSelfTest {
         return failures.isEmpty
     }
 }
+#endif

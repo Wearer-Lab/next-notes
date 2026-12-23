@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-index`: build the index from fixture meeting folders and sessions, and report
@@ -477,3 +478,4 @@ enum KnowledgeIndexSelfTest {
         func advance(_ seconds: TimeInterval) { current += seconds }
     }
 }
+#endif

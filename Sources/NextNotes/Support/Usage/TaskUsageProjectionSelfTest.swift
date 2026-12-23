@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// SAME Manager -> LocalBackend -> Executor -> real temporary read and actual recorder
@@ -308,3 +309,4 @@ enum TaskUsageProjectionSelfTest {
             send({"jsonrpc":"2.0", "id":mid, "result":{}})
     """#
 }
+#endif

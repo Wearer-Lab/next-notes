@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import CryptoKit
 import Foundation
 import Network
@@ -1069,3 +1070,4 @@ enum GoogleConnectSelfTest {
     }
 
 }
+#endif

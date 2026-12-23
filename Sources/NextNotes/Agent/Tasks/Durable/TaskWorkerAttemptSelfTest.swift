@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual Manager -> LocalBackend -> Executor with isolated primary storage.
@@ -778,3 +779,4 @@ private final class LateUnboundWorkerProbe {
     func park() async { await withCheckedContinuation { continuation = $0 } }
     func release() { let held = continuation; continuation = nil; held?.resume() }
 }
+#endif

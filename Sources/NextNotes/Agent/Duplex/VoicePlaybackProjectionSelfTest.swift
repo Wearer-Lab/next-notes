@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Off-source proposed common original/fixed fixture; commands remain shadow-only.
@@ -204,3 +205,4 @@ enum VoicePlaybackProjectionSelfTest {
               "pure: close retained proposal/playback projection")
     }
 }
+#endif

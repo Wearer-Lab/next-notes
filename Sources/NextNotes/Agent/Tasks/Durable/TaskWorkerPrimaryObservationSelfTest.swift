@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual worker/primary validity path, held after the existing fired/tool-start
@@ -222,3 +223,4 @@ enum TaskWorkerPrimaryObservationSelfTest {
         }
     }
 }
+#endif

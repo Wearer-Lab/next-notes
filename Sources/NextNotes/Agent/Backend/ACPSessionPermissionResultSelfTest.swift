@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual Session/Gate/wire regression with identical original/fixed inputs. No tool executes.
@@ -153,3 +154,4 @@ enum ACPSessionPermissionResultSelfTest {
                 complete_if_ready()
         """
 }
+#endif

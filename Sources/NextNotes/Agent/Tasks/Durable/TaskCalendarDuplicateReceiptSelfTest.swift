@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Normal admitted Manager/Gate/Executor path; only the external Workspace CLI is controlled.
@@ -413,3 +414,4 @@ enum TaskCalendarDuplicateReceiptSelfTest {
         SelfTest.diagnostic("CALENDAR_PREPARED_RESOURCE_CHECKS: \(resourceChecks) problems=\(resourceProblems)")
     }
 }
+#endif

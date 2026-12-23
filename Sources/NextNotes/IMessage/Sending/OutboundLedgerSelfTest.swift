@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-imessage-loop` — NextNotes-iMessage IM-08b.
@@ -1193,3 +1194,4 @@ private final class SendExecutionObservation: @unchecked Sendable {
         return (count, main, privateInstance)
     }
 }
+#endif

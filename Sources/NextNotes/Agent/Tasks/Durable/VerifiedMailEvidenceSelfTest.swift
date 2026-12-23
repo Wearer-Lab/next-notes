@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 
@@ -435,3 +436,4 @@ enum VerifiedMailEvidenceSelfTest {
             "verified mail control: exact old reference decodes neutral metadata")
     }
 }
+#endif

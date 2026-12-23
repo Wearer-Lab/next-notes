@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// C01/C04's unchanged requests, fixtures, parser, runner, executor and grader;
@@ -74,3 +75,4 @@ actor LiveEvalClockProvider: LLMProvider {
         return failures
     }
 }
+#endif

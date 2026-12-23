@@ -162,41 +162,15 @@ enum TTSFirstAudioBenchmark {
                 let stream = try await manager.synthesizeStreaming(text: text, voice: "alba")
                 for try await frame in stream { observe(frame.samples.count, 24_000, DispatchTime.now().uptimeNanoseconds) }
             }
-        case "kokoro":
-            guard KokoroAgentVoice.isSupportedOS else { throw BenchmarkError.unsupported }
-            // FluidAudio hardcodes its shared G2P cache. Refuse if absent rather
-            // than downloading unowned files outside the disposable directory.
-            let shared = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".cache/fluidaudio/Models/kokoro")
-            let required = ModelNames.G2P.requiredModels.union(["us_lexicon_cache.json"])
-            guard required.allSatisfy({ FileManager.default.fileExists(atPath: shared.appendingPathComponent($0).path) }) else {
-                throw BenchmarkError.sharedAssetsMissing
-            }
-            let cached = shared.deletingLastPathComponent().appendingPathComponent("kokoro-82m-coreml")
-            try await NativeVoiceAssets.cloneCachedDirectory(from: cached, to: root.appendingPathComponent("kokoro-82m-coreml"))
-            let manager = KokoroAneManager(directory: root)
-            try await manager.initialize()
-            outputBacking = speakerOutput ? KokoroSpeechBacking(benchmarkSynthesis: { text in
-                try await manager.synthesize(text: text, voice: "af_heart")
-            }) : nil
-            model = "FluidAudio/Kokoro82M/af_heart"
-            notes.append("Reuses existing shared G2P assets; those user-owned files are retained. The model chain is temporary.")
-            render = { text, observe in
-                let wav = try await manager.synthesize(text: text, voice: "af_heart")
-                let audio = try LongFormSynthesisFactory.decodeWAV(wav)
-                observe(audio.samples.count, audio.sampleRate, DispatchTime.now().uptimeNanoseconds)
-            }
-        case "phonon", "qwen":
-            let voice = NativeAgentVoice(engine == "qwen" ? .qwen : .phonon)
+        case "phonon":
+            let voice = NativeAgentVoice(.phonon)
             nativeVoice = voice
             outputBacking = speakerOutput ? PocketSourceSpeechBacking(synthesis: { text, consume in
                 try await voice.synthesize(text, consume: consume)
             }) : nil
             await voice.prepare(download: true)
             guard voice.isReady else { throw BenchmarkError.preparation(voice.errorMessage ?? "Voice preparation failed.") }
-            model = engine == "qwen" ? "Qwen3-TTS-0.6B-CustomVoice-4bit@" + NativeVoiceAssets.qwenRevision : "Phonon31m-CoreML/v0.4.0"
-            if engine == "qwen" {
-                notes.append("Qwen currently returns whole clauses: first PCM includes full-clause generation. Streaming promotion awaits a native producer join contract.")
-            }
+            model = "Phonon31m-CoreML/v0.4.0"
             render = { text, observe in
                 try await voice.synthesize(text) { observe($0.count, voice.sampleRate, DispatchTime.now().uptimeNanoseconds) }
             }
@@ -310,11 +284,7 @@ enum TTSFirstAudioBenchmark {
                 pocket.onUtteranceFinished = { token in if token == expectedToken { finished = true } else { probe.dropped() } }
                 pocket.onFailure = { _,_,_ in failed = true }
             }
-            if let kokoro = backing as? KokoroSpeechBacking {
-                kokoro.onUtteranceStarted = { token in if token == expectedToken { started = true } else { probe.dropped() } }
-                kokoro.onUtteranceFinished = { token in if token == expectedToken { finished = true } else { probe.dropped() } }
-                kokoro.onFailure = { _,_,_ in failed = true }
-            }
+
             do {
                 // Diagnostic pacing and a measured quiet baseline, never a product turn wait.
                 try await Task.sleep(for: .milliseconds(700))

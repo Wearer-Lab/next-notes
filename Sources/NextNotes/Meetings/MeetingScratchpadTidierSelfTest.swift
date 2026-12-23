@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-meeting-tidier` — the mid-meeting tidy's two pure halves, the prompt and the
@@ -213,3 +214,4 @@ enum MeetingScratchpadTidierSelfTest {
         return failures.isEmpty
     }
 }
+#endif

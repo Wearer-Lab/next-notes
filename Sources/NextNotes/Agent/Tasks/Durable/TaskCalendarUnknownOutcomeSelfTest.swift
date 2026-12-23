@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// SAME normal Manager/Gate and direct approved caller, real owned CLI Process, exact read and receipt.
@@ -498,3 +499,4 @@ enum TaskCalendarUnknownOutcomeSelfTest {
     bad()
     """#
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-imessage-consent` — IM-17a: the consent decision as a pure value.
@@ -166,3 +167,4 @@ enum IMessageConsentSelfTest {
         return lines.joined(separator: "\n")
     }
 }
+#endif

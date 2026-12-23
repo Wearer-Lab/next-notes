@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-imessage-approval` — IM-13: one exact action, once, payload frozen.
@@ -251,3 +252,4 @@ enum IMessageApprovalSelfTest {
         return lines.joined(separator: "\n")
     }
 }
+#endif

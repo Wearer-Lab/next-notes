@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 
@@ -159,3 +160,4 @@ enum TaskMetadataEncodingSelfTest {
         return (count, failures)
     }
 }
+#endif

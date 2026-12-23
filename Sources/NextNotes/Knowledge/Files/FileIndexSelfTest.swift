@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-file-index`: builds a small tree in a temporary directory, crawls it, and
@@ -353,3 +354,4 @@ struct FixtureFileRetrieval: FileRetrieving {
         try store.count(query: query)
     }
 }
+#endif

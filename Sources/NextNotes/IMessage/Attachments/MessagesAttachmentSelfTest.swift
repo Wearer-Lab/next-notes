@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import FluidAudio
 import Foundation
 
@@ -317,3 +318,4 @@ enum IMessageAttachmentSelfTest {
         var all: [Int] { sizes }
     }
 }
+#endif

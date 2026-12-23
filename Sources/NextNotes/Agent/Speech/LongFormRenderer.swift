@@ -432,19 +432,23 @@ enum LongFormSynthesisFactory {
             switch selected {
             case "pocket":
                 return try await pocket(request)
-            case "qwen", "phonon":
-                let voice = selected == "qwen" ? NativeAgentVoice.qwen : NativeAgentVoice.phonon
+            case "phonon":
+                let voice = NativeAgentVoice.phonon
                 await voice.prepare()
-                var samples: [Float] = []
-                try await voice.synthesize(request.text) { samples.append(contentsOf: $0) }
-                return LongFormRenderer.Audio(samples: samples, sampleRate: voice.sampleRate)
-            case "kokoro" where KokoroAgentVoice.isSupportedOS:
-                return try await kokoro(request)
-            default:
-                if PocketAgentVoice.shared.isReady { return try await pocket(request) }
-                if KokoroAgentVoice.isSupportedOS, KokoroAgentVoice.shared.isReady {
-                    return try await kokoro(request)
+                if voice.isReady {
+                    var samples: [Float] = []
+                    try await voice.synthesize(request.text) { samples.append(contentsOf: $0) }
+                    return LongFormRenderer.Audio(samples: samples, sampleRate: voice.sampleRate)
                 }
+                if PocketAgentVoice.shared.isReady { return try await pocket(request) }
+                throw LongFormRenderError.voiceUnavailable
+            default:
+                if NativeAgentVoice.phonon.isReady {
+                    var samples: [Float] = []
+                    try await NativeAgentVoice.phonon.synthesize(request.text) { samples.append(contentsOf: $0) }
+                    return LongFormRenderer.Audio(samples: samples, sampleRate: NativeAgentVoice.phonon.sampleRate)
+                }
+                if PocketAgentVoice.shared.isReady { return try await pocket(request) }
                 throw LongFormRenderError.voiceUnavailable
             }
         }
@@ -467,10 +471,7 @@ enum LongFormSynthesisFactory {
         return LongFormRenderer.Audio(samples: samples, sampleRate: sampleRate)
     }
 
-    static func kokoro(_ request: LongFormRenderer.SynthesisRequest) async throws -> LongFormRenderer.Audio {
-        let data = try await KokoroAgentVoice.shared.wav(for: request.text)
-        return try decodeWAV(data)
-    }
+
 
     /// FluidAudio's `AudioWAV.data` is RIFF/WAVE with a 16-byte `fmt ` chunk and 16-bit
     /// mono PCM — both engines' one-shot output. Parsed rather than read through

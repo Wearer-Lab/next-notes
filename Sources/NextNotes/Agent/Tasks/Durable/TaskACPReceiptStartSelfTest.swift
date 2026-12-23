@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual Manager -> ACP -> owned peer; identical original/fixed startup inputs.
@@ -302,3 +303,4 @@ enum TaskACPReceiptStartSelfTest {
             raise
         """#
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 
@@ -437,3 +438,4 @@ private struct VoiceRevisionProvider: LLMProvider {
         return LLMCompletion(text: value, generatedTokens: value.count, duration: 0)
     }
 }
+#endif

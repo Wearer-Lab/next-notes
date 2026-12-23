@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Real ACPSession -> shared stdio transport -> owned temporary no-tool peer.
@@ -309,3 +310,4 @@ enum ACPStdioTerminationSelfTest {
                 break
         """
 }
+#endif

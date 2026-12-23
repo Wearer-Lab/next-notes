@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual Session + owned peer; no private-handler call, tools or approval granted.
@@ -212,3 +213,4 @@ enum ACPSessionOriginSelfTest {
                 waiting = None
         """
 }
+#endif

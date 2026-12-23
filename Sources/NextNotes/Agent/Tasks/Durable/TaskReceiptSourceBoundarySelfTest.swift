@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Additional actual-writer boundaries, separate from the unchanged original runtime case.
@@ -69,3 +70,4 @@ enum TaskReceiptSourceBoundarySelfTest {
             "receipt boundary: own sequential commits did not refresh the real writer")
     }
 }
+#endif

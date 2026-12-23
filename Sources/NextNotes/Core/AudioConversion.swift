@@ -196,18 +196,14 @@ enum AudioConversion {
         return output
     }
 
-    /// The existing diarizer sample-source contract, also used by meeting finals.
-    /// Bounded post-Stop PCM is an unaccepted diagnostic experiment. Ordinary
-    /// final/diarization consumers retain the original whole-array API and IO.
-    static let usesBoundedMeetingAudioExperiment = SelfTest.isRunning && (
-        SelfTest.requested == "--selftest-meeting-bounded-audio"
-        || (SelfTest.requested == "--selftest-meeting-quiet-input"
-            && CommandLine.arguments.contains("--meeting-bounded-audio-experiment")))
+    /// Bounded post-stop streaming audio reader (~2 MB vs. ~230 MB/hr/channel).
+    /// Enabled in production for native 16 kHz stereo int16 meeting CAFs; legacy
+    /// formats automatically fall back to `ArrayAudioSampleSource`.
+    static let usesBoundedMeetingAudioExperiment = true
 
     /// Native writer CAFs lift the requested channel in bounded reads. Legacy formats
     /// retain the existing conversion semantics; no stereo-to-mono shortcut is used.
     static func meetingSampleSource(fromFileAt url: URL, channel: Int) throws -> any AudioSampleSource {
-        guard usesBoundedMeetingAudioExperiment else { throw CocoaError(.fileReadNoPermission) }
         let identity = try FileIdentity.read(url)
         let file = try AVAudioFile(forReading: url)
         let format = file.processingFormat

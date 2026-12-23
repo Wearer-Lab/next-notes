@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import SwiftUI
 
@@ -243,3 +244,4 @@ enum IslandLiveTextSelfTest {
         return representation.representation(using: .png, properties: [:])
     }
 }
+#endif

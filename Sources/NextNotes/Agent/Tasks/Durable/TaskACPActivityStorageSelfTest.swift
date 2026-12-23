@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 
@@ -252,3 +253,4 @@ enum TaskACPActivityStorageSelfTest {
         raise
     """#
 }
+#endif

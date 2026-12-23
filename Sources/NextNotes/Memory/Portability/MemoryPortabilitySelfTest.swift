@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-memory-portability`: the export/import round trip, the tolerant readers, the
@@ -710,3 +711,4 @@ private final class ScriptedMemoryImportModel: MemoryImportModel, @unchecked Sen
         try respond(system, user)
     }
 }
+#endif

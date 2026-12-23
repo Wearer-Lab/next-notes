@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 @MainActor
@@ -92,3 +93,4 @@ enum MeetingPerformanceSummarySelfTest {
         return failures.isEmpty
     }
 }
+#endif

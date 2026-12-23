@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AVFoundation
 import Foundation
 
@@ -252,3 +253,4 @@ enum ContentionSelfTests {
         )
     }
 }
+#endif

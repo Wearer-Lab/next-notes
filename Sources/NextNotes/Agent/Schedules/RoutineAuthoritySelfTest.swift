@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-routine-authority`: what an unattended routine may do (Part 3, *Authority when
@@ -699,3 +700,4 @@ enum RoutineAuthoritySelfTest {
         }
     }
 }
+#endif

@@ -1032,7 +1032,7 @@ actor NotesModelRuntime {
         optional: Bool = false
     ) async throws {
         guard !tokens.isEmpty else { throw LlamaError.decodeFailed }
-        let chunk = min(128, Int(Self.batchTokens))
+        let chunk = Int(Self.batchTokens)
         var batch = llama_batch_init(Int32(min(chunk, tokens.count)), 0, 1)
         defer { llama_batch_free(batch) }
         var index = 0
@@ -2673,6 +2673,14 @@ actor NotesModelRuntime {
         var parameters = llama_context_default_params()
         parameters.n_ctx = UInt32(size)
         parameters.n_batch = UInt32(Self.batchTokens)
+        parameters.n_ubatch = UInt32(Self.batchTokens)
+        // Enable Flash Attention (auto selects Metal FA when supported by the loaded GGUF)
+        // and Q8_0 KV cache quantization when GPU offload is active to halve KV memory on 16 GB Macs.
+        parameters.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_AUTO
+        if gpuLayers > 0 {
+            parameters.type_k = GGML_TYPE_Q8_0
+            parameters.type_v = GGML_TYPE_Q8_0
+        }
         // Two cores are left for the audio threads and the UI. Summarization runs while a
         // meeting may still be transcribing, and a runtime that takes every core makes the
         // live transcript stutter.

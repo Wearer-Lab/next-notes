@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 
@@ -710,3 +711,4 @@ private extension MessagesDatabaseSelfTest {
         return Int(sqlite3_column_int(statement, 0))
     }
 }
+#endif

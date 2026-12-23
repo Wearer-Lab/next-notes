@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 
@@ -474,3 +475,4 @@ enum MeetingRecallSelfTest {
         func facets(_ query: KnowledgeQuery) throws -> KnowledgeFacets { KnowledgeFacets() }
     }
 }
+#endif

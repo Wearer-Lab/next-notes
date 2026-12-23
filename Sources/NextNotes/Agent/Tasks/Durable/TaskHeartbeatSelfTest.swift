@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Identical pure age/evidence inputs for the missing-feature original and fixed policy.
@@ -125,3 +126,4 @@ enum TaskHeartbeatSelfTest {
               "Heartbeat policy: supplied evidence mutated independent unknown defaults")
     }
 }
+#endif

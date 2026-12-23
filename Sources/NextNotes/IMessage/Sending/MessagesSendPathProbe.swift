@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import Foundation
 
@@ -251,3 +252,4 @@ enum MessagesSendPathProbe {
         return String(text.prefix(200)) + "…"
     }
 }
+#endif

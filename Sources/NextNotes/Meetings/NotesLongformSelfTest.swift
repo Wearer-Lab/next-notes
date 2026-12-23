@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import FoundationModels
 
@@ -436,3 +437,4 @@ final class LongformNotesProvider: LLMProvider, @unchecked Sendable {
         return out
     }
 }
+#endif

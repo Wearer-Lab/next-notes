@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-memory-review [--model scripted|local|cloud] [--fixtures <path>]`
@@ -1519,3 +1520,4 @@ private struct GrammarCapturingProvider: LLMProvider {
         return LLMCompletion(text: "NONE", generatedTokens: 1, duration: 0)
     }
 }
+#endif

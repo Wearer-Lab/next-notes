@@ -4,8 +4,6 @@ import CoreML
 import FluidAudio
 import PhononCoreML
 import Voz
-@preconcurrency import MLXAudioSTT
-import MLX
 
 /// One warm alternative model. Sessions retain their actor across a picker change,
 /// so changing the next model cannot evict a recognition pass already in progress.
@@ -44,9 +42,7 @@ actor NativeASRBackend {
     private let directory: URL
     private var phonon: Transcriber?
     private var voz: Voz?
-    private var qwen: Qwen3ASRModel?
     private var fluid: AsrManager?
-    private var whistle: WhistleASRLibrary?
     private var activePasses = 0
     private var drainWaiters: [CheckedContinuation<Void, Never>] = []
     func drain() async {
@@ -64,18 +60,13 @@ actor NativeASRBackend {
             }
             var options = Transcriber.Options()
             options.functions = [5, 10, 15]
-            options.eagerFunctions = [5, 10, 15]
+            options.eagerFunctions = [5, 10]
             options.progress = { phase, _ in
                 Task { @MainActor in ASRModelStore.shared.reportPreparation(.phonon, phase: phase) }
             }
             phonon = try Transcriber(bundle: directory, options: options)
         case .voz: voz = try Voz(modelDirectory: directory)
-        case .qwenSmall, .qwenLarge:
-            guard NativeVoiceAssets.hasMLXMetalLibrary else {
-                throw ASRModelError.runtime("This copy of the app is missing its speech resources.")
-            }
-            qwen = try await Qwen3ASRModel.fromModelDirectory(directory)
-        case .redux, .ultra:
+        case .ultra:
             let config = MLModelConfiguration(); config.computeUnits = .cpuAndNeuralEngine
             let cpu = MLModelConfiguration(); cpu.computeUnits = .cpuOnly
             let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: directory.appendingPathComponent("parakeet_v3_vocab.json")))
@@ -90,7 +81,6 @@ actor NativeASRBackend {
                 joint: MLModel(contentsOf: directory.appendingPathComponent("JointDecisionv3.mlmodelc"), configuration: config),
                 configuration: config, vocabulary: vocabulary, version: .v3)
             fluid = AsrManager(config: .default, models: models)
-        case .whistle: whistle = try WhistleASRLibrary(directory: directory)
         default: throw ASRModelError.unavailable
         }
     }
@@ -106,16 +96,10 @@ actor NativeASRBackend {
         }
         if let phonon { return try phonon.transcribe(audio).text }
         if let voz { return try await voz.transcribe(samples: audio).text }
-        if let qwen {
-            // This native Swift implementation is measured again through the app;
-            // earlier Python MLX observations are not relabelled as app timings.
-            return qwen.generate(audio: MLXArray(audio), generationParameters: .init(maxTokens: 512, language: englishOnly ? "English" : nil)).text
-        }
         if let fluid {
             var state = try TdtDecoderState()
             return try await fluid.transcribe(audio, decoderState: &state).text
         }
-        if let whistle { return try whistle.transcribe(audio, englishOnly: englishOnly) }
         throw ASRModelError.unavailable
     }
 }

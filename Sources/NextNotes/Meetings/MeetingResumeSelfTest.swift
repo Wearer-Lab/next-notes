@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-meeting-resume` (M-08): interrupted meetings resume at their stage,
@@ -421,3 +422,4 @@ private final class SimulatedClock {
     var now: Date
     init(_ now: Date) { self.now = now }
 }
+#endif

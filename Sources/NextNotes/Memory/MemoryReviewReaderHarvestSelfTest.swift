@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual reviewer/model-prompt/writer and actual index->harvest consumers, with
@@ -196,3 +197,4 @@ private final class MemoryReviewPromptCapture: @unchecked Sendable {
         }.joined(separator: "\n")
     }
 }
+#endif

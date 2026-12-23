@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Causal model probe: hold the capability question fixed while separating
@@ -44,3 +45,4 @@ enum LocalVoicePromptProbe {
         return generated == cases.count
     }
 }
+#endif

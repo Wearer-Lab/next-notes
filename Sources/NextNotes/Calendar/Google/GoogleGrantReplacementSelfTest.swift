@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import Security
 
@@ -75,3 +76,4 @@ enum GoogleGrantReplacementSelfTest {
         await tokens.invalidate()
     }
 }
+#endif

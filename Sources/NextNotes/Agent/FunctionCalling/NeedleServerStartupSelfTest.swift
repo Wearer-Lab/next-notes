@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// The meeting's overlapping warm/complete callers must settle a failed start,
@@ -70,3 +71,4 @@ enum NeedleServerStartupSelfTest {
         (try? String(contentsOf: url, encoding: .utf8))?.split(separator: "\n").count ?? 0
     }
 }
+#endif

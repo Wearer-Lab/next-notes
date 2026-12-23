@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Off-source fixture for root registration: actual Manager -> ACP -> owned peer -> receipt.
@@ -322,3 +323,4 @@ enum TaskACPUnverifiedReceiptSelfTest {
                       "error": {"code": -32601, "message": method or "unknown"}})
         """#
 }
+#endif

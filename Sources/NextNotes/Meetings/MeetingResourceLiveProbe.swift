@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AVFoundation
 import Foundation
 import FluidAudio
@@ -246,3 +247,5 @@ enum MeetingResourceLiveProbe {
 
     private enum ProbeError: Error { case coverage, noAnswer }
 }
+
+#endif

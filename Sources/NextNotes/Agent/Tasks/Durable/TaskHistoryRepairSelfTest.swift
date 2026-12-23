@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 
@@ -335,3 +336,4 @@ enum TaskHistoryRepairSelfTest {
         } catch { return "TASK_HISTORY_REPAIR_FAILED: \(error.localizedDescription)" }
     }
 }
+#endif

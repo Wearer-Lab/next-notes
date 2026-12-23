@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual two independent typed ACP workers -> Session/Broker -> one visible and one queued Gate wait.
@@ -471,3 +472,4 @@ enum TaskACPPermissionWaitSelfTest {
             raise
         """#
 }
+#endif

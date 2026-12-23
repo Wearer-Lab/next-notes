@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AVFoundation
 import CryptoKit
 import Darwin
@@ -403,3 +404,5 @@ enum MeetingResourceNormalComparison {
     private static func number(_ value: Double) -> String { String(format: "%.4f", value) }
     private enum Failure: String, Error { case notFresh, notEligible, resources, inference, fixture, coverage, ownerChanged, unexpectedNotesLoad }
 }
+
+#endif

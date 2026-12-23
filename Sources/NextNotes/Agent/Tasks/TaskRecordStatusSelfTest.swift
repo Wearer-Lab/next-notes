@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Real Coordinator.handle intake and same Manager SQL; only model/worker bodies are
@@ -274,3 +275,4 @@ private actor TaskRecordFrontendProbe {
         }
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Real voice question -> canonical public resume admission, with no seeded row/request.
@@ -223,3 +224,4 @@ private struct VoiceResumeProvider: LLMProvider {
         return LLMCompletion(text: text, generatedTokens: text.count, duration: 0)
     }
 }
+#endif

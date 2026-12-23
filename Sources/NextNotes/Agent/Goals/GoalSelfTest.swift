@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// G1 self-test body (runs inside `--selftest-schedule`, never standalone).
@@ -116,3 +117,4 @@ enum GoalSelfTest {
         return failures
     }
 }
+#endif

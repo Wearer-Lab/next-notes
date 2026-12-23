@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import Security
 
@@ -71,3 +72,4 @@ enum GoogleGrantReadSelfTest {
         expect(FileManager.default.fileExists(atPath: fixture.marker.path), "R1 same alternate fixture is runnable when no grant was selected")
     }
 }
+#endif

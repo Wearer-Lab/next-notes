@@ -4,21 +4,15 @@ import Observation
 
 /// Which speech engine transcribes an utterance.
 enum SpeechEngineChoice: String, CaseIterable, Sendable {
-    case automatic, apple, parakeet, phonon, voz, redux, ultra, whistle
-    case qwenSmall = "qwen-06b"
-    case qwenLarge = "qwen-17b"
+    case automatic, phonon, voz, parakeet, ultra, apple
     var displayName: String {
         switch self {
         case .automatic: "Automatic"
-        case .apple: "Apple (no download)"
-        case .parakeet: "Parakeet v3"
         case .phonon: "Phonon 2"
         case .voz: "Voz"
-        case .redux: "Parakeet Redux"
+        case .parakeet: "Parakeet v3"
         case .ultra: "Parakeet Ultra"
-        case .whistle: "Whistle"
-        case .qwenSmall: "Qwen3-ASR 0.6B"
-        case .qwenLarge: "Qwen3-ASR 1.7B"
+        case .apple: "Apple (no download)"
         }
     }
     var showsLiveText: Bool { true }
@@ -1357,13 +1351,13 @@ final class Settings {
         cleanupFixesGrammar = defaults.object(forKey: Keys.cleanupFixesGrammar) as? Bool ?? true
         cleanupSkipsModelWhenBusy = defaults.object(forKey: Keys.cleanupSkipsModelWhenBusy) as? Bool ?? false
         if let rawCleanupEngine = defaults.string(forKey: Keys.cleanupEngine) {
-            cleanupEngine = CleanupEngineChoice(rawValue: rawCleanupEngine) ?? .apple
+            cleanupEngine = CleanupEngineChoice(rawValue: rawCleanupEngine) ?? .miniCPM
         } else {
-            // The previous smart-cleanup switch only had one semantic provider: Apple.
-            // Preserve that intent, while making Apple the sensible default for new users.
-            cleanupEngine = .apple
+            // Benchmark winner (ADR 01): MiniCPM5-2B Q4_K_M on Metal (0.59s median);
+            // falls back transparently to Apple FoundationModels when not downloaded.
+            cleanupEngine = .miniCPM
             if defaults.bool(forKey: Keys.legacySmartCleanup) {
-                defaults.set(CleanupEngineChoice.apple.rawValue, forKey: Keys.cleanupEngine)
+                defaults.set(CleanupEngineChoice.miniCPM.rawValue, forKey: Keys.cleanupEngine)
             }
         }
         cleanupTone = CleanupTone(
@@ -1452,7 +1446,14 @@ final class Settings {
         agentLiveDuringMeeting = defaults.object(forKey: Keys.agentLiveDuringMeeting) as? Bool ?? false
         voiceWakeEnabled = defaults.object(forKey: Keys.voiceWakeEnabled) as? Bool ?? false
         agentVoiceIdentifier = defaults.string(forKey: Keys.agentVoiceIdentifier) ?? ""
-        agentVoiceEngine = defaults.string(forKey: Keys.agentVoiceEngine) ?? "apple"
+        let storedVoiceEngine = defaults.string(forKey: Keys.agentVoiceEngine)
+        if let storedVoiceEngine, ["phonon", "pocket", "apple"].contains(storedVoiceEngine) {
+            agentVoiceEngine = storedVoiceEngine
+        } else {
+            // Default to Phonon31m (with runtime fallback to PocketTTS / Apple if not yet downloaded).
+            // Migrates retired "qwen" / "kokoro" preferences cleanly.
+            agentVoiceEngine = "phonon"
+        }
         agentPocketVoice = defaults.string(forKey: Keys.agentPocketVoice) ?? "alba"
         agentPersonaEnabled = defaults.object(forKey: Keys.agentPersonaEnabled) as? Bool ?? true
         agentMemoryEnabled = defaults.object(forKey: Keys.agentMemoryEnabled) as? Bool ?? true

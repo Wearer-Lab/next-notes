@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import Foundation
 
@@ -260,3 +261,4 @@ enum AgentAvatarSelfTest {
             && pose.phase >= 0 && pose.phase < 1
     }
 }
+#endif

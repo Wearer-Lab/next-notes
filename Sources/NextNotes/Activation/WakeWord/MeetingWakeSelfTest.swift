@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Ordinary meeting speech must reach the notes, rather than opening a voice session.
@@ -32,3 +33,4 @@ enum MeetingWakeSelfTest {
         return failures
     }
 }
+#endif

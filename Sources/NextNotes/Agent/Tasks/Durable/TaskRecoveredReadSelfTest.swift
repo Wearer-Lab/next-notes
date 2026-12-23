@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import Darwin
 
@@ -369,4 +370,5 @@ private struct RecoveredReadPlanProvider: LLMProvider {
         return LLMCompletion(text: reply, generatedTokens: reply.count, duration: 0)
     }
 }
+#endif
 #endif

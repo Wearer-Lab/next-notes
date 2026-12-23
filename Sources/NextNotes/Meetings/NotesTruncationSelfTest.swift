@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-notes-truncation`: a cut-off answer is visible, not padded with `_None._`.
@@ -294,3 +295,4 @@ final class TruncationNotesProvider: LLMProvider, @unchecked Sendable {
         )
     }
 }
+#endif

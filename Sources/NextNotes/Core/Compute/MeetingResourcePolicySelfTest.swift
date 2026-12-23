@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Scripted pressure proves production policy wiring, not physical memory savings.
@@ -178,3 +179,4 @@ private actor ResourcePolicyGate {
         continuation = nil
     }
 }
+#endif

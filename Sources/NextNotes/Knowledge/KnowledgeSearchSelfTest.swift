@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-search [query] [--gold <path>]`: BM25 over the fixture library — passages with
@@ -655,3 +656,4 @@ private struct AwaitedEmbedder: KnowledgeEmbedder {
 
     func release() async {}
 }
+#endif

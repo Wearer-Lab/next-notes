@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-meeting-title-match`: a settled call takes its meeting's real title only
@@ -321,3 +322,4 @@ enum MeetingTitleMatcherSelfTest {
         return failures
     }
 }
+#endif

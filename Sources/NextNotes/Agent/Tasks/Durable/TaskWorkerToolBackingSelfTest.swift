@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Missing-feature original/fixed fixture through the same actual temporary read.
@@ -277,3 +278,4 @@ enum TaskWorkerToolBackingSelfTest {
         }
     }
 }
+#endif

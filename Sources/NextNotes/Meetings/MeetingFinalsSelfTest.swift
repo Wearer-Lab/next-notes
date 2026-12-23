@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Resolves the meeting-fixture directory for the M-task self-tests (M-01 adds it;
@@ -373,3 +374,5 @@ private actor FinalsCollector {
     func add(_ segment: TranscriptSegment) { segments.append(segment) }
     func all() -> [TranscriptSegment] { segments }
 }
+
+#endif

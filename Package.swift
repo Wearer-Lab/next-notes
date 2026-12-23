@@ -7,15 +7,15 @@ let package = Package(
     dependencies: [
         .package(path: "Vendor/PhononASR"),
         .package(url: "https://github.com/Desert-Ant-Labs/desert-ant-core.git", revision: "86b9b55fe8c61ec1c27c5b6383f545c6df1d6ceb"),
-        // Parakeet TDT as local CoreML through FluidAudio. Optional at runtime — Apple's
-        // SpeechTranscriber remains the default and needs no dependency at all.
+        // FluidAudio provides Parakeet v3 ASR fallback, speaker diarization, and PocketTTS
+        // fallback. Phonon-2 (EN) and Voz (Multi) are the default ASR engines; Phonon31m is
+        // the default TTS engine; Apple Speech/AVSpeech remain zero-download fallbacks.
         .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.15.6"),
         .package(url: "https://github.com/gradium-ai/xn-ptts.git", exact: "0.4.0"),
-        .package(url: "https://github.com/Blaizzy/mlx-audio-swift.git", exact: "0.1.6")
     ],
     targets: [
-        // Official llama.cpp XCFramework. S1-mini runs in-process on the CPU; the app does
-        // not depend on Homebrew, Ollama, a local server, or any network request at inference.
+        // Official llama.cpp XCFramework. MiniCPM5-2B, S1-mini, and embeddings run in-process
+        // on Metal GPU with automatic CPU fallback under memory pressure; no local server.
         .binaryTarget(
             name: "LlamaFramework",
             url: "https://github.com/ggml-org/llama.cpp/releases/download/b10621/llama-b10621-xcframework.zip",
@@ -24,6 +24,13 @@ let package = Package(
         // The dictionary is its own target so it can be tested directly, and because its
         // behaviour is a cross-platform contract: the Windows app reimplements this logic in
         // C#, and both sides run the same vectors in shared/dictionary-test-vectors.json.
+        // Core pure-Swift architecture contracts, diffing engines, and benchmark policies
+        // extracted from the monolithic executable for fast modular compilation and testing.
+        .target(
+            name: "NextNotesCore",
+            path: "Sources/NextNotesCore",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         .target(
             name: "NextNotesDictionary",
             path: "Sources/NextNotesDictionary",
@@ -53,13 +60,12 @@ let package = Package(
             dependencies: [
                 .product(name: "PhononCoreML", package: "PhononASR"),
                 .product(name: "Voz", package: "desert-ant-core"),
-                .product(name: "MLXAudioSTT", package: "mlx-audio-swift"),
+                "NextNotesCore",
                 "NextNotesDictionary",
                 "SherpaOnnxKWS",
                 "SpeexEcho",
                 .product(name: "FluidAudio", package: "FluidAudio"),
                 .product(name: "ptts", package: "xn-ptts"),
-                .product(name: "MLXAudioTTS", package: "mlx-audio-swift"),
                 "LlamaFramework",
             ],
             path: "Sources/NextNotes",
@@ -70,6 +76,12 @@ let package = Package(
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
+        ),
+        .testTarget(
+            name: "NextNotesCoreTests",
+            dependencies: ["NextNotesCore"],
+            path: "Tests/NextNotesCoreTests",
+            swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
             name: "NextNotesDictionaryTests",

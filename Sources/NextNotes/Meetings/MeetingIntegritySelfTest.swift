@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Darwin
 import Foundation
 import FluidAudio
@@ -401,3 +402,4 @@ enum MeetingIntegritySelfTest {
     }
 
 }
+#endif

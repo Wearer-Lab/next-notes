@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import llama
 
@@ -897,3 +898,4 @@ enum PrefixCacheSelfTest {
         String(format: "%.2f", seconds)
     }
 }
+#endif

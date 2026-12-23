@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Scripted models, real worker/runner/approval/final validity. Only external effects are replaced.
@@ -786,3 +787,4 @@ private struct DuplexNativePlanner: AgentWholeTurnPlanner {
         if !current.isEmpty && titles.contains(current) { workerDriven += 1 }
     }
 }
+#endif

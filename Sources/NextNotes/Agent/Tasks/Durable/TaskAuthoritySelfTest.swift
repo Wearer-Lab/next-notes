@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 import Darwin
@@ -807,3 +808,4 @@ enum TaskAuthoritySelfTest {
     }
 #endif
 }
+#endif

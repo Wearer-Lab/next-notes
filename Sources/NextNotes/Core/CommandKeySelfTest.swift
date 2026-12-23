@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import CoreGraphics
 import Foundation
 import SwiftUI
@@ -334,3 +335,4 @@ enum CommandKeySelfTest {
         return failures.isEmpty
     }
 }
+#endif

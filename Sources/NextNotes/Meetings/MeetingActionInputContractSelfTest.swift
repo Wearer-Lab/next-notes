@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual ModelCompleter.refine/parse/apply contract checks with a single scripted
@@ -183,3 +184,4 @@ enum MeetingActionInputContractSelfTest {
         func budgets() -> [Int] { limits }
     }
 }
+#endif

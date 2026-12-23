@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual report reader on a disposable corpus. No App/delegate/shared owner is built.
@@ -114,3 +115,4 @@ enum UsageReportReaderSelfTest {
         return failures.isEmpty ? 0 : 1
     }
 }
+#endif

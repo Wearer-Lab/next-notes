@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Producer and actual isolated context persistence regression; no native model or
@@ -158,3 +159,4 @@ enum MeetingTopicMergeSelfTest {
         }
     }
 }
+#endif

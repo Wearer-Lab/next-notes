@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Original labelled jazz scenario and related own-preference controls through
@@ -260,3 +261,4 @@ enum MemoryReviewPreferenceSubjectSelfTest {
         }
     }
 }
+#endif

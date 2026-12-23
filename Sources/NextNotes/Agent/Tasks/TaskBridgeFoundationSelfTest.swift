@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 
@@ -292,3 +293,4 @@ private actor TaskBridgeFrontendProbe {
         return AsyncThrowingStream { $0.yield(response); $0.finish() }
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AVFoundation
 import FluidAudio
 import Foundation
@@ -284,3 +285,4 @@ private actor FakeTap {
         return buffer
     }
 }
+#endif

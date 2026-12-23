@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual missing query -> retained input -> fresh Manager -> admitted answer -> real
@@ -302,3 +303,4 @@ enum TaskTextInputRestorationSelfTest {
         return (checks, failures)
     }
 }
+#endif

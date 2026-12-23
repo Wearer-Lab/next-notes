@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Reconstructs actual live producer windows on copied private speech. Original inference
@@ -195,3 +196,4 @@ enum MeetingActionIntentProductionReplaySelfTest {
         }
     }
 }
+#endif

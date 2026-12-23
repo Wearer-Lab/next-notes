@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 @MainActor
@@ -57,3 +58,4 @@ enum GoogleGrantLaunchSelfTest {
         await tokens.invalidate()
     }
 }
+#endif

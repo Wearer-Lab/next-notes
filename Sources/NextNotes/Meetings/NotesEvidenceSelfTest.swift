@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Source evidence is a factual provenance contract, not a semantic quality verdict.
@@ -229,3 +230,4 @@ private final class EvidenceNotesProvider: LLMProvider, @unchecked Sendable {
             generatedTokens: 35, duration: 0)
     }
 }
+#endif

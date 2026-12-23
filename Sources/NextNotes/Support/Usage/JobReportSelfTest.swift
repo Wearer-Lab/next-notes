@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import AppKit
 import SwiftUI
@@ -360,3 +361,4 @@ enum JobReportSelfTest {
         return false
     }
 }
+#endif

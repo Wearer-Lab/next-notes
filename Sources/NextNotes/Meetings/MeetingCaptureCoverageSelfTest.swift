@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-meeting-capture-coverage`: truthful saved-coverage verdicts,
@@ -573,3 +574,4 @@ private final class FakeCoverageSource: CaptureCoverageSource {
 
     func frameShapeDriftVerdict() -> String? { frameVerdict }
 }
+#endif

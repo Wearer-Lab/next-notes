@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import Foundation
 
@@ -350,3 +351,4 @@ enum TaskDirectoryInputRestorationSelfTest {
         return (checks, failures)
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import FluidAudio
 import Foundation
 
@@ -192,3 +193,4 @@ enum DiarizationEligibilitySelfTest {
         return failures
     }
 }
+#endif

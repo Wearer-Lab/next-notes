@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-meeting-frame-layout`: the frame count a buffer list really
@@ -146,3 +147,4 @@ enum AudioFrameLayoutSelfTest {
         return failures
     }
 }
+#endif

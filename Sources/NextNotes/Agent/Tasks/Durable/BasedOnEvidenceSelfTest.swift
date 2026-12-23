@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import AppKit
 import SwiftUI
@@ -748,3 +749,4 @@ private final class BasedOnNativeCapture {
         }
     }
 }
+#endif

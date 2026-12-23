@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-llama-backend-warmup`: the llama backend initializes once, off its actor,
@@ -240,3 +241,4 @@ enum LlamaBackendWarmupSelfTest {
         return []
     }
 }
+#endif

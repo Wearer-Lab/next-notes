@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import Darwin
 
@@ -84,3 +85,4 @@ import Darwin
         func finish() { source?.resume(); source = nil }
     }
 }
+#endif

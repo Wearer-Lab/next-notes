@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 
@@ -1065,3 +1066,4 @@ private enum WatchStaging {
         }
     }
 }
+#endif

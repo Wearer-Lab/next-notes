@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 
@@ -511,3 +512,4 @@ private struct StatusCorpusProvider: LLMProvider {
         return LLMCompletion(text:text,generatedTokens:text.count,duration:0)
     }
 }
+#endif

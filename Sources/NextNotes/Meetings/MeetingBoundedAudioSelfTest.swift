@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AVFoundation
 import CryptoKit
 import FluidAudio
@@ -228,3 +229,4 @@ enum MeetingBoundedAudioSelfTest {
         func cuts() -> [Int] { lock.lock(); defer { lock.unlock() }; return rawCuts }
     }
 }
+#endif

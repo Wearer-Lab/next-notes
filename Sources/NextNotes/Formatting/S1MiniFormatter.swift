@@ -255,10 +255,12 @@ actor S1MiniRuntime {
         try checkTerminationAdmission()
 
         var modelParameters = llama_model_default_params()
-        // S1-mini's own model card targets laptop CPU inference, and at 0.6B it is fast
-        // enough there. Keeping it off the GPU also means dictation cleanup never competes
-        // with the notes model for Metal while a meeting is being summarized.
-        modelParameters.n_gpu_layers = 0
+        // Offload S1-mini to Metal when the system is not under memory pressure and the
+        // larger notes model is not currently resident/busy; fall back to CPU otherwise so
+        // cleanup never competes with an active meeting summary for GPU memory.
+        let notesBusy = await NotesModelRuntime.shared.isResidentOrBusy
+        let allowMetal = ModelResidencyPolicy.pressureSnapshot.allowsOptionalWork && !notesBusy
+        modelParameters.n_gpu_layers = allowMetal ? 99 : 0
         // Repacking Q4 weights doubles first-load memory and can take minutes under load.
         // The 0.6B model is fast enough without that one-time transformation.
         modelParameters.use_extra_bufts = false

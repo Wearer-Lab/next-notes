@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 
@@ -730,3 +731,4 @@ private final class ApprovalPhrasePreemptionProbe: @unchecked Sendable {
         current?.yield("The owned background result is ready."); current?.finish()
     }
 }
+#endif

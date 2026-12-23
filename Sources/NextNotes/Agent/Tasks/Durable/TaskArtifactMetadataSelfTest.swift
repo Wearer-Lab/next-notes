@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 
@@ -556,3 +557,4 @@ enum TaskArtifactMetadataSelfTest {
             "artifact control: duplicate ref/link capture changed ordered one-consume semantics")
     }
 }
+#endif

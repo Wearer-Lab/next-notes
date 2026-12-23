@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Replays Y01's actual bad planner output, rather than scripting the missing write.
@@ -238,3 +239,4 @@ private final class ExplicitSaveProvider: LLMProvider, @unchecked Sendable {
         return LLMCompletion(text: text, generatedTokens: text.count / 4, duration: 0)
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import ApplicationServices
 import Foundation
@@ -442,3 +443,4 @@ enum ClickCoordinateSelfTest {
         return false
     }
 }
+#endif

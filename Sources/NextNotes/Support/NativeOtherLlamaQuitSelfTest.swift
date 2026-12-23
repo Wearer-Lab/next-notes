@@ -103,7 +103,11 @@ enum NativeOtherLlamaQuitSelfTest {
         let mode = CommandLine.arguments[caseIndex + 1]
         let modelFile = try validateModel(URL(fileURLWithPath: CommandLine.arguments[modelIndex + 1]), expected: spec(for: mode))
         if isTrialParentCase {
+#if DEBUG || NEXTNOTES_SELFTEST
             return try await NativeModelTrialCallerSelfTest.arm(mode: mode, modelFile: modelFile, delegate: delegate)
+#else
+        throw CocoaError(.featureUnsupported)
+#endif
         }
         let active = mode.hasSuffix("active")
         let trace = OtherLlamaTerminationTrace(autoQuit: active)

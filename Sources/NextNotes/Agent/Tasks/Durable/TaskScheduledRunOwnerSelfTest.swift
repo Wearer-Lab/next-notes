@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual scheduler → SAME ScheduledRunner → real per-run Task → Manager/runtime/read.
@@ -470,3 +471,4 @@ enum TaskScheduledRunOwnerSelfTest {
         }
     }
 }
+#endif

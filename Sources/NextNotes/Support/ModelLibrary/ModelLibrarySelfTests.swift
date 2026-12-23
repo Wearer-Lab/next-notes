@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// The three probes for the model library.
@@ -1012,3 +1013,4 @@ enum ModelLibrarySelfTests {
         return failures
     }
 }
+#endif

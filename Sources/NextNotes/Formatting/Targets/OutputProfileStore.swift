@@ -69,25 +69,26 @@ final class OutputProfileStore {
         return AppIdentity.applicationSupportDirectory.appendingPathComponent("formatting.txt")
     }
 
-    private init() {
-        if SelfTest.requested == "--selftest-settings-sheet" {
-            // The original file producer still loads/seeds its real format; all
-            // reads and writes use the existing process-local harness root.
+    private let storageURL: URL?
+
+    init(storageURL: URL? = nil, observeSystem: Bool = true) {
+        self.storageURL = storageURL
+        let url = storageURL ?? Self.fileURL
+        if storageURL != nil || SelfTest.requested == "--selftest-settings-sheet" {
             try? FileManager.default.createDirectory(
-                at: Self.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true
             )
         }
-        // Seeding only when the file is absent is the whole contract with the user: once
-        // the file exists it is theirs. Re-adding a default row they deleted would make the
-        // table impossible to actually edit — the app would keep arguing with them.
-        if !FileManager.default.fileExists(atPath: Self.fileURL.path) {
+        if !FileManager.default.fileExists(atPath: url.path) {
             profiles = OutputProfileDefaults.all
             save()
         } else {
             load()
         }
-        startWatching()
-        startTrackingFrontmostApp()
+        if observeSystem {
+            startWatching()
+            startTrackingFrontmostApp()
+        }
     }
 
     /// The real producer's effect state, exposed only to the fixture capture gate.

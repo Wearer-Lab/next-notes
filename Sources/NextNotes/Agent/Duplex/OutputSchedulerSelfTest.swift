@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual handle → committed Manager row → output scheduler → existing audio
@@ -663,3 +664,4 @@ private actor OutputDeliveryFrontend {
         return AsyncThrowingStream { $0.yield(work ? "<use_tools/>" : "<answer/>A haiku is a short poem."); $0.finish() }
     }
 }
+#endif

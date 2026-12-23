@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual silent owned ACP -> existing scheduler tick -> conditioned heartbeat-only transaction.
@@ -302,3 +303,4 @@ enum TaskACPPeriodicHeartbeatSelfTest {
         raise
     """#
 }
+#endif

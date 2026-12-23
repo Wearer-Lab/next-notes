@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual local read, real terminal SQL rejection, then the EXACT retained context/task.
@@ -149,3 +150,4 @@ enum TaskWorkerReleasedContextSelfTest {
         }
     }
 }
+#endif

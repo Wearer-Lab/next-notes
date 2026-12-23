@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-guided`: D9, the guided first success (§8.2).
@@ -184,3 +185,4 @@ enum GuidedFirstSuccessSelfTest {
         return failures.isEmpty
     }
 }
+#endif

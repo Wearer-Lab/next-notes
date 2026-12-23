@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 enum VoiceSessionReducerSelfTest {
@@ -278,3 +279,5 @@ enum VoiceSessionReducerSelfTest {
         return failures
     }
 }
+
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 @MainActor
@@ -27,3 +28,4 @@ enum GoogleScopeBoundarySelfTest {
         expect(!FileManager.default.fileExists(atPath: fixture.marker.path), "all nine declined capability commands have zero backing entries")
     }
 }
+#endif

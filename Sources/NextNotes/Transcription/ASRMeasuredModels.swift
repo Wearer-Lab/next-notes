@@ -2,13 +2,9 @@
 import Foundation
 enum ASRMeasuredModels {
     static let rows: [ASRModelInfo] = [
-        .init(choice: .parakeet, bytes: 483257242, english: .init(firstMS: 507.661750, finalMS: 66.261708, wordAccuracy: 95.588235), french: .init(firstMS: 494.389958, finalMS: 83.007083, wordAccuracy: 90.066225)),
-        .init(choice: .whistle, bytes: 16919407, english: .init(firstMS: 425.638083, finalMS: 9.212667, wordAccuracy: 94.852941), french: .init(firstMS: 417.311208, finalMS: 38.294417, wordAccuracy: 80.132450)),
-        .init(choice: .redux, bytes: 220304193, english: .init(firstMS: 590.877375, finalMS: 133.841917, wordAccuracy: 94.852941), french: .init(firstMS: 582.710208, finalMS: 151.770542, wordAccuracy: 87.417219)),
-        .init(choice: .ultra, bytes: 632162964, english: .init(firstMS: 468.749417, finalMS: 71.527792, wordAccuracy: 95.588235), french: .init(firstMS: 481.414208, finalMS: 81.594167, wordAccuracy: 90.066225)),
         .init(choice: .phonon, bytes: 344990366, english: .init(firstMS: 424.075208, finalMS: 5.254708, wordAccuracy: 99.264706), french: nil),
-        .init(choice: .qwenSmall, bytes: 712778752, english: .init(firstMS: 541.881958, finalMS: 230.147333, wordAccuracy: 99.264706), french: .init(firstMS: 560.722708, finalMS: 328.066583, wordAccuracy: 90.728477)),
-        .init(choice: .qwenLarge, bytes: 1607630579, english: .init(firstMS: 636.552542, finalMS: 643.775792, wordAccuracy: 96.323529), french: .init(firstMS: 677.195500, finalMS: 986.644250, wordAccuracy: 96.026490)),
         .init(choice: .voz, bytes: 336667603, english: .init(firstMS: 447.642750, finalMS: 28.010167, wordAccuracy: 96.323529), french: .init(firstMS: 450.271458, finalMS: 57.754375, wordAccuracy: 88.079470)),
+        .init(choice: .parakeet, bytes: 483257242, english: .init(firstMS: 507.661750, finalMS: 66.261708, wordAccuracy: 95.588235), french: .init(firstMS: 494.389958, finalMS: 83.007083, wordAccuracy: 90.066225)),
+        .init(choice: .ultra, bytes: 632162964, english: .init(firstMS: 468.749417, finalMS: 71.527792, wordAccuracy: 95.588235), french: .init(firstMS: 481.414208, finalMS: 81.594167, wordAccuracy: 90.066225)),
     ]
 }

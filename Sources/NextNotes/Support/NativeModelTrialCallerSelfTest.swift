@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import Foundation
 
@@ -102,3 +103,4 @@ enum NativeModelTrialCallerSelfTest {
         return true
     }
 }
+#endif

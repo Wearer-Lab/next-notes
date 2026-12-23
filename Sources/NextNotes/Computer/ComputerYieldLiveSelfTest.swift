@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import ApplicationServices
 import CoreGraphics
@@ -150,3 +151,4 @@ enum ComputerYieldLiveSelfTest {
         event.post(tap: .cghidEventTap)
     }
 }
+#endif

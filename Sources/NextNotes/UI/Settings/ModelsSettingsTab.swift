@@ -18,8 +18,6 @@ struct ModelsSettingsTab: View {
     @State private var roles = ModelRoleStore.shared
     @State private var loadNotice = ModelLoadNotice.shared
     @State private var pocket = PocketAgentVoice.shared
-    @State private var kokoro = KokoroAgentVoice.shared
-    @State private var qwenVoice = NativeAgentVoice.qwen
     @State private var phononVoice = NativeAgentVoice.phonon
     @State private var functionCalls = FunctionCallStore.shared
     @State private var isSelectingVoice = false
@@ -144,10 +142,6 @@ struct ModelsSettingsTab: View {
             }
             if settings.agentVoiceEngine == "pocket" {
                 Task { await pocket.prepare() }
-            } else if settings.agentVoiceEngine == "kokoro", KokoroAgentVoice.isSupportedOS {
-                Task { await kokoro.prepare() }
-            } else if settings.agentVoiceEngine == "qwen" {
-                Task { await qwenVoice.prepare() }
             } else if settings.agentVoiceEngine == "phonon" {
                 Task { await phononVoice.prepare() }
             }
@@ -792,23 +786,19 @@ struct ModelsSettingsTab: View {
     }
 
     private enum VoiceEngine: String, CaseIterable, Identifiable {
-        case apple, pocket, kokoro, qwen, phonon
+        case phonon, pocket, apple
         var id: String { rawValue }
         var name: String {
             switch self {
-            case .apple: "macOS"
+            case .phonon: "Phonon (Default)"
             case .pocket: "Pocket"
-            case .kokoro: "Kokoro"
-            case .qwen: "Qwen3-TTS"
-            case .phonon: "Phonon"
+            case .apple: "macOS"
             }
         }
         var icon: String {
             switch self {
+            case .phonon, .pocket: "waveform"
             case .apple: "speaker.wave.2"
-            case .pocket: "waveform"
-            case .kokoro: "waveform.path"
-            case .qwen, .phonon: "waveform"
             }
         }
     }
@@ -818,33 +808,22 @@ struct ModelsSettingsTab: View {
             ForEach(VoiceEngine.allCases) { engine in
                 engineChoice(engine)
             }
-            Text("Audio generation · lower is quicker. Percentages compare each wait with Qwen3-TTS, the slowest measured here. Speaker-start results are separate.")
-                .font(DS.Font.caption).foregroundStyle(DS.Color.textSecondary)
-            Text("Space · approximate prepared files on this Mac, as a percentage of the largest model. Setup can temporarily need more. These are disk sizes, not memory use.")
-                .font(DS.Font.caption).foregroundStyle(DS.Color.textSecondary)
             Button("Compare all voice results") { showingVoiceBenchmarks = true }
                 .sheet(isPresented: $showingVoiceBenchmarks) { BenchmarkResultsView() }
 
-            if pocket.isPreparing || kokoro.isPreparing {
-                ProgressView(pocket.isPreparing ? "Preparing Pocket TTS…" : "Preparing Kokoro…")
+            if pocket.isPreparing {
+                ProgressView("Preparing Pocket TTS…")
             }
             if let error = pocket.errorMessage {
                 Text(error).font(DS.Font.caption).foregroundStyle(DS.Color.warning)
             }
-            if let error = kokoro.errorMessage, KokoroAgentVoice.isSupportedOS {
-                Text(error).font(DS.Font.caption).foregroundStyle(DS.Color.warning)
+            if phononVoice.isPreparing {
+                ProgressView("Preparing Phonon…", value: phononVoice.progress)
             }
-
-            ForEach([qwenVoice, phononVoice], id: \.engine.rawValue) { voice in
-                if voice.isPreparing {
-                    ProgressView("Preparing \(voice.engine == .qwen ? "Qwen3-TTS" : "Phonon")…", value: voice.progress)
-                }
-                if let message = voice.errorMessage {
-                    Text(message).font(DS.Font.caption).foregroundStyle(DS.Color.warning)
-                }
+            if let message = phononVoice.errorMessage {
+                Text(message).font(DS.Font.caption).foregroundStyle(DS.Color.warning)
             }
             switch settings.agentVoiceEngine {
-            case "qwen": LabeledContent("Voice", value: qwenVoice.voiceName)
             case "phonon": LabeledContent("Voice", value: phononVoice.voiceName)
             case "pocket":
                 HStack(spacing: DS.Space.s) {
@@ -862,8 +841,6 @@ struct ModelsSettingsTab: View {
                         .buttonStyle(.bordered)
                     }
                 }
-            case "kokoro":
-                LabeledContent("Voice", value: "Heart")
             default:
                 Picker("Voice", selection: $settings.agentVoiceIdentifier) {
                     Text("System default").tag("")
@@ -890,10 +867,9 @@ struct ModelsSettingsTab: View {
                     .foregroundStyle(DS.Color.textSecondary)
             }
 
-            if settings.agentVoiceEngine == "pocket" || settings.agentVoiceEngine == "kokoro" {
+            if settings.agentVoiceEngine == "pocket" {
                 ModelTechnicalDetails(
-                    modelID: settings.agentVoiceEngine == "pocket"
-                        ? "Pocket TTS (FluidAudio)" : "Kokoro-82M (FluidAudio)",
+                    modelID: "Pocket TTS (FluidAudio)",
                     licenceName: "Publisher's own terms",
                     licenceURL: nil,
                     modelCardURL: URL(string: "https://github.com/FluidInference/FluidAudio")!
@@ -908,7 +884,6 @@ struct ModelsSettingsTab: View {
 
     private func engineChoice(_ engine: VoiceEngine) -> some View {
         let selected = settings.agentVoiceEngine == engine.rawValue
-        let unavailable = engine == .kokoro && !KokoroAgentVoice.isSupportedOS
         return Button {
             select(engine)
         } label: {
@@ -937,59 +912,43 @@ struct ModelsSettingsTab: View {
             }
         }
         .buttonStyle(.plain)
-        .disabled(voicePreparationInProgress || unavailable)
-        .help(unavailable ? KokoroAgentVoice.unavailableMessage : "Use \(engine.name) for Agent speech")
+        .disabled(voicePreparationInProgress)
+        .help("Use \(engine.name) for Agent speech")
     }
 
     private func engineStatus(_ engine: VoiceEngine) -> String {
         switch engine {
-        case .apple: "Built in"
-        case .pocket: pocket.isReady ? "4 voices · ready" : "4 voices · download"
-        case .qwen: qwenVoice.isReady ? "Ryan · ready" : "Ryan · 1.7 GB download"
         case .phonon: phononVoice.isReady ? "Ready" : "137 MB download"
-        case .kokoro:
-            KokoroAgentVoice.isSupportedOS
-                ? (kokoro.isReady ? "Heart · ready" : "Heart · download")
-                : "Needs macOS 26.6"
+        case .pocket: pocket.isReady ? "4 voices · ready" : "4 voices · download"
+        case .apple: "Built in fallback"
         }
     }
 
     private var voicePreparationInProgress: Bool {
-        isSelectingVoice || pocket.isPreparing || kokoro.isPreparing
-            || qwenVoice.isPreparing || phononVoice.isPreparing
+        isSelectingVoice || pocket.isPreparing || phononVoice.isPreparing
     }
 
     private func generationComparison(_ engine: VoiceEngine) -> String {
         let wait: Double = switch engine {
-        case .apple: 8.976667
-        case .pocket: 58.9975
-        case .kokoro: 224.113584
         case .phonon: 7.8
-        case .qwen: 2709.3025
+        case .pocket: 59.0
+        case .apple: 9.0
         }
-        return String(format: "Audio ready: %.0f ms · %.1f%% of longest wait", wait, wait / 2709.3025 * 100)
+        return String(format: "First audio: %.0f ms", wait)
     }
 
     private func spaceComparison(_ engine: VoiceEngine) -> String {
-        // Same serial diagnostic's logical temporary model-root sizes; shared
-        // Kokoro G2P is included. Rounded estimates exclude built-in system voices.
         let bytes: Double = switch engine {
-        case .apple: 0
-        case .pocket: 454_246_490
-        case .kokoro: 107_370_410
         case .phonon: 323_569_035
-        case .qwen: 1_698_367_268
+        case .pocket: 454_246_490
+        case .apple: 0
         }
-        if bytes == 0 { return "Built in · 0% extra model space" }
-        return String(format: "≈%.0f MB · %.0f%% of largest model", bytes / 1_000_000, bytes / 1_698_367_268 * 100)
+        if bytes == 0 { return "Built in" }
+        return String(format: "≈%.0f MB", bytes / 1_000_000)
     }
 
     private func select(_ engine: VoiceEngine) {
-        // Set admission synchronously, before the Task can yield. All five
-        // buttons share this existing preparation state, so rapid clicks cannot
-        // start downloads for two different voices.
         guard !voicePreparationInProgress else { return }
-        guard engine != .kokoro || KokoroAgentVoice.isSupportedOS else { return }
         stopPreview()
         isSelectingVoice = true
         Task { @MainActor in
@@ -999,13 +958,9 @@ struct ModelsSettingsTab: View {
             case .pocket:
                 await pocket.prepare()
                 if pocket.isReady { settings.agentVoiceEngine = engine.rawValue }
-            case .kokoro:
-                await kokoro.prepare()
-                if kokoro.isReady { settings.agentVoiceEngine = engine.rawValue }
-            case .qwen, .phonon:
-                let voice = engine == .qwen ? qwenVoice : phononVoice
-                await voice.prepare(download: true)
-                if voice.isReady { settings.agentVoiceEngine = engine.rawValue }
+            case .phonon:
+                await phononVoice.prepare(download: true)
+                if phononVoice.isReady { settings.agentVoiceEngine = engine.rawValue }
             }
         }
     }
@@ -1013,8 +968,6 @@ struct ModelsSettingsTab: View {
     private var activeVoiceDescription: String {
         switch settings.agentVoiceEngine {
         case "pocket": settings.agentPocketVoice.capitalized
-        case "kokoro": "Kokoro · Heart"
-        case "qwen": "Qwen3-TTS · Ryan"
         case "phonon": "Phonon · " + phononVoice.voiceName
         default:
             availableVoices.first(where: { $0.identifier == settings.agentVoiceIdentifier })?.name
@@ -1023,11 +976,7 @@ struct ModelsSettingsTab: View {
     }
 
     private var voiceExplanation: String {
-        if !KokoroAgentVoice.isSupportedOS {
-            return "Pocket TTS and macOS voices work now. Kokoro is disabled on macOS 26.4–26.5 "
-                + "because its Core ML runtime can crash; macOS 26.6 is required."
-        }
-        return "Choose a voice and preview it here. Downloads happen one at a time. Speed shows when audio is ready, before the speaker starts: five repeat English tests on a 16 GB M3 MacBook Air. A smaller percentage means less waiting or space. Open the benchmarks for speaker measurements and incomplete tests. Each benchmark saves its result and removes its temporary model before the next."
+        "Phonon is the default local neural voice (7.8 ms first PCM). If not yet downloaded, Next Notes automatically falls back to Pocket TTS or macOS system speech."
     }
 
     private func startPreview() {
@@ -1047,8 +996,6 @@ struct ModelsSettingsTab: View {
     private var canPreviewVoice: Bool {
         switch settings.agentVoiceEngine {
         case "pocket": pocket.isReady && !pocket.isPreparing
-        case "kokoro": kokoro.isReady && !kokoro.isPreparing
-        case "qwen": qwenVoice.isReady && !qwenVoice.isPreparing
         case "phonon": phononVoice.isReady && !phononVoice.isPreparing
         default: true
         }

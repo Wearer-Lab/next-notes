@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// The meeting self-tests that answer their question without a window.
@@ -209,3 +210,4 @@ enum MeetingHeadlessSelfTest {
         exit(1)
     }
 }
+#endif

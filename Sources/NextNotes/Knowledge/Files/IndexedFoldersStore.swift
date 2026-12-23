@@ -96,12 +96,13 @@ final class IndexedFoldersStore {
 
     @ObservationIgnored private var probeTask: Task<Void, Never>?
 
-    private let defaults = SelfTest.requested == "--selftest-settings-sheet"
-        ? SelfTestHarnessDefaults.suite : UserDefaults.standard
+    private let defaults: UserDefaults
 
     private let fileURL: URL
 
-    init(directory: URL? = nil) {
+    init(directory: URL? = nil, userDefaults: UserDefaults? = nil) {
+        self.defaults = userDefaults ?? (SelfTest.requested == "--selftest-settings-sheet"
+            ? SelfTestHarnessDefaults.suite : UserDefaults.standard)
         let root: URL
         if let directory {
             root = directory

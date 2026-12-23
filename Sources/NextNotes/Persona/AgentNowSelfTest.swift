@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-now-block` (P4-01): the clock and the state, in every prompt that should carry
@@ -338,3 +339,4 @@ enum AgentNowSelfTest {
         return formatter.string(from: date)
     }
 }
+#endif

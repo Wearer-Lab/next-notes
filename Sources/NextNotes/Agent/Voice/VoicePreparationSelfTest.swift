@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import NextNotesDictionary
 
@@ -362,3 +363,5 @@ enum VoicePreparationSelfTest {
         }
     }
 }
+
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-voice-latency` (P2-01).
@@ -1277,3 +1278,4 @@ enum MainActorStallProbeSelfTest {
         return problems
     }
 }
+#endif

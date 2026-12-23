@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Diagnostic-only whole-transcript experiment. It changes neither the production
@@ -397,3 +398,4 @@ private final class ExtractiveFixtureProvider: LLMProvider, @unchecked Sendable 
         return try await complete(system: system, user: user, maxTokens: maxTokens)
     }
 }
+#endif

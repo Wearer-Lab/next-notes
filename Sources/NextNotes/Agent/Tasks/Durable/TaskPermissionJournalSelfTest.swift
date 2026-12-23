@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Direct, in-place approval facts. The manager/backend execution-context proof
@@ -122,3 +123,4 @@ enum TaskPermissionJournalSelfTest {
         return condition()
     }
 }
+#endif

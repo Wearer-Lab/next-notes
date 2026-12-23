@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual Manager -> Registry -> ACP -> owned protocol peer.
@@ -311,3 +312,4 @@ enum TaskACPPrimaryAdmissionSelfTest {
                     waiting = None
         """
 }
+#endif

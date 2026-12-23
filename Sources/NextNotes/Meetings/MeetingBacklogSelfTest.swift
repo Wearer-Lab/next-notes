@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import FluidAudio
 import Foundation
 
@@ -254,3 +255,4 @@ enum MeetingBacklogSelfTest {
         }
     }
 }
+#endif

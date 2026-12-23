@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual existing scheduler iteration -> current owned worker observations -> log operand.
@@ -282,3 +283,4 @@ enum TaskACPStaleMonitorSelfTest {
         raise
     """#
 }
+#endif

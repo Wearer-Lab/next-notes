@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Original-compatible actual Store -> fresh Manager privacy regression.
@@ -170,3 +171,4 @@ extension TaskHarnessReadIsolationSelfTest {
         return failures.isEmpty ? 0 : 1
     }
 }
+#endif

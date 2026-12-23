@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// SAME actual Session -> Broker -> Gate -> originating wire on both producer versions.
@@ -293,3 +294,4 @@ enum ACPSessionCurrentClientSelfTest {
                 send({'jsonrpc':'2.0','id':mid,'result':{}})
         """
 }
+#endif

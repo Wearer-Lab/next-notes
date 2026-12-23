@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual temporary SQLite/FTS -> KnowledgeAsker -> ProviderKnowledgeAnswerModel -> provider input.
@@ -122,3 +123,4 @@ private final class WindowRecordingProvider: LLMProvider, @unchecked Sendable {
         return LLMCompletion(text: text, generatedTokens: text.count / 4, duration: 0)
     }
 }
+#endif

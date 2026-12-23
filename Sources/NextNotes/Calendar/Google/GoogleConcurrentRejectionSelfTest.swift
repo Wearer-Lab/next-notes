@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 @MainActor
@@ -78,3 +79,4 @@ enum GoogleConcurrentRejectionSelfTest {
             "R4 rejected expired A cannot cancel an already pending ordinary refresh")
     }
 }
+#endif

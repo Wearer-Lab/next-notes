@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 @MainActor
@@ -44,3 +45,4 @@ enum GoogleProbingScopeSelfTest {
         await tokens.useRequestForTesting(nil); await tokens.useClient(nil); await tokens.invalidate()
     }
 }
+#endif

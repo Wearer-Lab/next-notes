@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 @MainActor
@@ -632,3 +633,5 @@ private struct TypedCalendarProvider: LLMProvider {
         return LLMCompletion(text: value, generatedTokens: value.count, duration: 0)
     }
 }
+
+#endif

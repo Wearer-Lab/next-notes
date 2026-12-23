@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import Foundation
 import SwiftUI
@@ -340,3 +341,4 @@ enum AgentPaneSelfTest {
         return failures.isEmpty
     }
 }
+#endif

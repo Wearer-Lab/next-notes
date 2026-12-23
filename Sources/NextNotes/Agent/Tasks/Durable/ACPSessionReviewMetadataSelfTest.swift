@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual standalone Session -> Broker -> Gate -> owned peer; no Manager ID override or effect.
@@ -239,3 +240,4 @@ enum ACPSessionReviewMetadataSelfTest {
                 raise ValueError('unexpected owned metadata fixture message')
         """#
 }
+#endif

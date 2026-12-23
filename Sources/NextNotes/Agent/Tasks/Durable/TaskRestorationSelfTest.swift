@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 
@@ -174,3 +175,4 @@ enum TaskRestorationSelfTest {
         return failures.isEmpty ? "TASK_RESTORATION_OK: \(cases) cases" : "TASK_RESTORATION_FAILED: \(failures.count) assertions"
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Original Manager → LocalBackend → Executor → runtime receipt → temporary read path.
@@ -142,3 +143,4 @@ enum TaskReceiptSourceSelfTest {
         }
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Existing actual routine -> model -> recorder, with only inference scripted.
@@ -70,3 +71,4 @@ enum ScheduleReaderBudgetSelfTest {
         }
     }
 }
+#endif

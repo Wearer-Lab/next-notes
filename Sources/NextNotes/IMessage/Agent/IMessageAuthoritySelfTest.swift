@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-imessage-authority` — IM-12: a remote turn is the same authority as
@@ -177,3 +178,4 @@ enum IMessageAuthoritySelfTest {
         return lines.joined(separator: "\n")
     }
 }
+#endif

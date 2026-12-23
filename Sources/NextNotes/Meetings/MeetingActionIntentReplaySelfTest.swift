@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Read-only comparison of the existing action extractor with an experimental typed
@@ -168,3 +169,4 @@ enum MeetingActionIntentReplaySelfTest {
         return try? JSONDecoder().decode(Payload.self, from: data)
     }
 }
+#endif

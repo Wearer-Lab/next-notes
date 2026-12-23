@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Extra legs of the existing real Chromium --selftest-cdp fixture. The target is the
@@ -175,3 +176,4 @@ enum BrowserActionValiditySelfTest {
         return String(describing: value)
     }
 }
+#endif

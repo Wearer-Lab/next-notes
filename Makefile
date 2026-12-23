@@ -117,10 +117,11 @@ webrtc-audio:
 
 SWIFT_BUILD_FLAGS ?= --jobs 2 -Xswiftc -no-whole-module-optimization -Xswiftc -enable-batch-mode -Xswiftc -driver-batch-count -Xswiftc 16 -Xswiftc -num-threads -Xswiftc 1
 build: webrtc-audio
+	@# Purge macOS AppleDouble (._*) sidecar files on exFAT/external drives before Clang/SwiftPM scans Sources/.
+	@find Sources Tests Tools Vendor Resources Scripts -name '._*' -delete 2>/dev/null || true
 	# SwiftBuild flattens two binary dependencies' module maps into one output.
 	swift build -c $(CONFIG) --build-system native --scratch-path "$(SCRATCH)" $(SWIFT_BUILD_FLAGS)
 	python3 Tools/package-resource-accessors.py "$(SCRATCH)" "$(CONFIG)"
-	bash Tools/build-mlx-metal.sh "$(SCRATCH)" "$(CONFIG)"
 
 ## Two suites, named explicitly rather than matched by one regex.
 ##
@@ -129,7 +130,7 @@ build: webrtc-audio
 ## SpokenFormsVectorTests would be swept up by "VectorTests" alone and appear to run until
 ## the day somebody renamed it. Each suite gets its own flag; SwiftPM ORs them.
 test:
-	swift test --build-system native --scratch-path "$(TEST_SCRATCH)" --filter VectorTests --filter SpokenFormsTests
+	swift test --build-system native --scratch-path "$(TEST_SCRATCH)" --filter NextNotesCoreTests --filter VectorTests --filter SpokenFormsTests
 
 ## Regenerates AppIcon.icns from Tools/makeicon.swift. Not a dependency of `app` — the
 ## icon rarely changes and rendering 10 PNGs on every build is wasted time.
@@ -352,3 +353,18 @@ bench-models:
 .PHONY: google-oauth-plist
 google-oauth-plist:
 	@python3 -c 'import json,plistlib,pathlib,sys,stat,re; source=pathlib.Path(sys.argv[1]).expanduser(); target=pathlib.Path(sys.argv[2]); stage=pathlib.Path(sys.argv[3]); run=pathlib.Path(sys.argv[4]); expected=run/"Next Notes.app"/"Contents"/"Info.plist"; repo=pathlib.Path.cwd().resolve(); exec("try:\n if not re.fullmatch(\"install-[0-9]+\",run.name) or run.parent.resolve()!=stage.resolve() or stage.resolve().is_relative_to(repo): raise ValueError()\n if target.absolute()!=expected.absolute() or target.absolute()!=target.resolve(): raise ValueError()\n entry=target.lstat()\n if not stat.S_ISREG(entry.st_mode) or entry.st_nlink!=1 or not (expected.parent/\"MacOS\"/\"$(EXEC)\").is_file(): raise ValueError()\n if source.is_file():\n  client=json.loads(source.read_bytes())[\"installed\"]\n  identifier=client[\"client_id\"]; secret=client[\"client_secret\"]\n  if not isinstance(identifier,str) or not identifier.endswith(\".apps.googleusercontent.com\") or not isinstance(secret,str) or not secret: raise ValueError()\n  info=plistlib.loads(target.read_bytes())\n  info[\"NextNotesGoogleClientID\"]=identifier\n  info[\"NextNotesGoogleClientSecret\"]=secret\n  target.write_bytes(plistlib.dumps(info))\nexcept Exception:\n sys.exit(\"Google sign-in could not be added to the built app.\")")' "$(GOOGLE_OAUTH_JSON)" "$(GOOGLE_OAUTH_PLIST)" "$(STAGE)" "$(STAGE_RUN)"
+
+# Self-test release build (opt-in: includes #if DEBUG || NEXTNOTES_SELFTEST suites)
+selftest-app:
+	$(MAKE) app SWIFT_BUILD_FLAGS="$(SWIFT_BUILD_FLAGS) -Xswiftc -DNEXTNOTES_SELFTEST"
+
+# CI merge gate: modular tests, benchmark harness build check, static hygiene checks
+ci:
+	@echo "=== Running CI merge gate ==="
+	$(MAKE) test
+	cd Benchmarks/BenchmarksHarness && swift build --disable-sandbox
+	@echo "Checking RunLoop.main.run ratchet in Sources/NextNotes (max 2 pending Roadmap 03)..."
+	@test $$(grep -rn "RunLoop\.main\.run" Sources/NextNotes --exclude="*SelfTest*" --exclude="*Probe*" --exclude="*Benchmark*" | wc -l) -le 2
+	@echo "Checking that mlx-audio-swift is not linked in Package.swift..."
+	@! grep -q "mlx-audio-swift" Package.swift
+	@echo "=== CI checks passed ==="

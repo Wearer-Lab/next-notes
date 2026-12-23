@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-imessage-class` — NextNotes-iMessage IM-08a.
@@ -993,3 +994,4 @@ extension IMessageLocalNotice {
         }
     }
 }
+#endif

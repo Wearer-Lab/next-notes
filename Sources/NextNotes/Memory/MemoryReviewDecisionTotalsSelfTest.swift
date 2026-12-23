@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Same actual reviewer/writer/state store on authored, isolated data. No provider,
@@ -239,3 +240,4 @@ private final class MemoryReviewEnabledFlag: @unchecked Sendable {
     func get() -> Bool { lock.withLock { enabled } }
     func disable() { lock.withLock { enabled = false } }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Authored facts through the real reviewer, provenance and temporary memory writer.
@@ -85,3 +86,4 @@ enum MemoryReviewEnvironmentSelfTest {
         }
     }
 }
+#endif

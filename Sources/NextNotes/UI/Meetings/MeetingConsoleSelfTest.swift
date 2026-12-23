@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SwiftUI
 
@@ -505,3 +506,4 @@ enum MeetingConsoleSelfTest {
         return out
     }
 }
+#endif

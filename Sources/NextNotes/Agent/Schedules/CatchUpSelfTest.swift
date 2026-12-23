@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AVFoundation
 import FluidAudio
 import Foundation
@@ -1030,15 +1031,12 @@ enum CatchUpSelfTest {
         let pocketOnDisk = present(models.appendingPathComponent("pocket-tts/v2.1/english", isDirectory: true),
                                    ["flowlm_stepv2.mlmodelc", "flow_decoder_fused.mlmodelc", "mimi_decoder.mlmodelc",
                                     "cond_prefill.mlmodelc", "constants_bin"])
-        let kokoroOnDisk = KokoroAgentVoice.isSupportedOS
-            && present(models.appendingPathComponent(Repo.kokoroAne.folderName, isDirectory: true),
-                       Array(ModelNames.KokoroAne.requiredModels))
-        guard pocketOnDisk || kokoroOnDisk else {
-            print("CATCH_UP_REAL_VOICE_ABSENT: no Pocket or Kokoro model files under \(models.path); nothing was downloaded")
+        guard pocketOnDisk else {
+            print("CATCH_UP_REAL_VOICE_ABSENT: no Pocket model files under \(models.path); nothing was downloaded")
             return false
         }
         // The harness has its own defaults, so this never touches the person's choice.
-        Settings.shared.agentVoiceEngine = pocketOnDisk ? "pocket" : "kokoro"
+        Settings.shared.agentVoiceEngine = "pocket"
         let engine = Settings.shared.agentVoiceEngine
 
         let directory = root.appendingPathComponent("real-voice", isDirectory: true)
@@ -1376,3 +1374,4 @@ enum CatchUpSelfTest {
                    taskID: String?, scheduleID: UUID) {}
     }
 }
+#endif

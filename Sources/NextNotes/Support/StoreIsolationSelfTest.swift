@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-store-isolation` (P0-11).
@@ -121,3 +122,4 @@ private struct StoreIsolationTestProvider: LLMProvider {
         }
     }
 }
+#endif

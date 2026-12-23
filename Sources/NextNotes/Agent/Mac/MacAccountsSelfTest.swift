@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 
@@ -874,3 +875,4 @@ enum MacAccountsSelfTest {
         } catch { expect(false, "executor cases ran: \(error)") }
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Identical original nil-scaffold/fixed cases through actual Manager/runtime/read receipts.
@@ -319,3 +320,4 @@ enum TaskReceiptObservationSelfTest {
             "current receipt: harness-refused path obtained current source or created store")
     }
 }
+#endif

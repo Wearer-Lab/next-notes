@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual typed entry → planner stream → presentation → one committed history row.
@@ -124,3 +125,4 @@ private struct PresentationFixtureProvider: LLMProvider {
         await script.open()
     }
 }
+#endif

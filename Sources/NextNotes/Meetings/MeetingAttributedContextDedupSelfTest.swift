@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual synchronous apply/merge on public-authored speech. No ASR/model/store/UI work.
@@ -159,3 +160,4 @@ enum MeetingAttributedContextDedupSelfTest {
         return failures.isEmpty
     }
 }
+#endif

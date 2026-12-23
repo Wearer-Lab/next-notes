@@ -133,11 +133,13 @@ final class TaskBridge {
         manager.retainsTypedOperation(work: work, worker: worker, bridge: self)
     }
 
+#if DEBUG || NEXTNOTES_SELFTEST
     func typedWorkerForTesting(_ id: UUID) -> TypedWorkerTestCapture? {
         guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-duplex-work", permitsHarness else { return nil }
         guard let live = manager.typedWorkerSnapshot(id: id), live.bridge === self else { return nil }
         return TypedWorkerTestCapture(id: live.id, work: live.work, worker: live.worker, task: live.task)
     }
+#endif
 
     private(set) var approvals: [String: SpokenApprovalState] = [:]
     private var revisedApprovalTasks: Set<TaskID> = []

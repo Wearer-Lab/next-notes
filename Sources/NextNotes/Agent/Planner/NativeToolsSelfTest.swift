@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 #if canImport(LlamaFramework)
 import LlamaFramework
@@ -894,3 +895,4 @@ enum NativeToolsSelfTest {
     }
 }
 
+#endif

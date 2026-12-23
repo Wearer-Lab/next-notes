@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import Network
 
@@ -523,3 +524,4 @@ enum PrivateNetworkingSelfTest {
         }
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual typed Manager/Backend/Session peer plus explicitly standalone idle-EOF controls.
@@ -404,3 +405,4 @@ enum TaskACPRuntimeObservationSelfTest {
             raise
         """#
 }
+#endif

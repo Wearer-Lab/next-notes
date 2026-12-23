@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AVFoundation
 import FluidAudio
 import Foundation
@@ -236,3 +237,4 @@ enum MeetingRetentionChoiceSelfTest {
         return false
     }
 }
+#endif

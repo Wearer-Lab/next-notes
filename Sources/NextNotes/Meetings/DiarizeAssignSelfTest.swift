@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-diarize-assign`: short far-end segments inherit the nearest
@@ -250,3 +251,4 @@ enum DiarizeAssignSelfTest {
         ManifestTurn(speaker: "C", start: 39.543, end: 42.074),
     ]
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 
@@ -84,3 +85,4 @@ enum TaskVoicePrimaryConditionSelfTest {
         return (checks, failures)
     }
 }
+#endif

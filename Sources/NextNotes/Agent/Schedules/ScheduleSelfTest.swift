@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-schedule`: next occurrences across DST, weekdays, weekly sets and month ends;
@@ -1810,3 +1811,4 @@ enum ScheduleSelfTest {
 
 
 }
+#endif

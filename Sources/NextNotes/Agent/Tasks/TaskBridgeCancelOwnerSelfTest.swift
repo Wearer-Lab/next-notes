@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 
@@ -299,3 +300,4 @@ private struct BridgeCancelOwnerProvider: LLMProvider {
         return LLMCompletion(text: text, generatedTokens: text.count, duration: 0)
     }
 }
+#endif

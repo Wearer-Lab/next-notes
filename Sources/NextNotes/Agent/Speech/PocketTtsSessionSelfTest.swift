@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import FluidAudio
 
@@ -117,3 +118,4 @@ enum PocketTtsSessionSelfTest {
         }
     }
 }
+#endif

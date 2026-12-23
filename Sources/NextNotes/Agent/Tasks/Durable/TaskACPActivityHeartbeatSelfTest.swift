@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual correct-session ACP progress, not a synthetic journal beat or health probe.
@@ -477,3 +478,4 @@ enum TaskACPActivityHeartbeatSelfTest {
         raise
     """#
 }
+#endif

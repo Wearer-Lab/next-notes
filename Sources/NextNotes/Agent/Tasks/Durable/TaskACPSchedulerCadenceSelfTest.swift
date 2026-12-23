@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Real existing scheduler pass/runner ownership while an owned ACP prompt is pending.
@@ -270,3 +271,4 @@ enum TaskACPSchedulerCadenceSelfTest {
         raise
     """#
 }
+#endif

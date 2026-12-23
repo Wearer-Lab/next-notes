@@ -349,16 +349,111 @@ final class FileIndexStore: @unchecked Sendable {
 
     /// Makes the index hold exactly `records` for one indexed folder, in one transaction.
     ///
-    /// A whole-root replace: the crawl produced the truth, so anything the crawl did not see
-    /// is gone. `capped`/`note` are recorded rather than dropped — a folder that was cut short
-    /// says so in Settings instead of quietly answering half of every search.
+    /// Incremental `(path, metadata)` diff: loads existing rows for `root`, deletes only
+    /// paths no longer present, updates only rows whose metadata changed, and inserts only
+    /// newly discovered paths. Avoids wiping and re-populating the FTS5 index for unchanged
+    /// files on every crawl.
     func replaceRoot(_ rawRoot: String, records: [FileRecord], capped: Bool, note: String?,
                      now: Date = Date()) throws {
         let root = Self.canonical(rawRoot)
         try withConnection { db in
             try KnowledgeStore.transaction(db) {
-                try KnowledgeStore.run(db, "DELETE FROM file WHERE root = ?1", [.text(root)])
-                try Self.insert(db, records: records, root: root)
+                var existing: [String: FileRecord] = [:]
+                let select = try KnowledgeStore.prepare(db, """
+                    SELECT path, parent, name, is_dir, kind, category, size,
+                           created_at, modified_at, accessed_at, depth
+                    FROM file WHERE root = ?1
+                    """)
+                defer { sqlite3_finalize(select) }
+                KnowledgeStore.bind(select, [.text(root)])
+                while sqlite3_step(select) == SQLITE_ROW {
+                    guard let path = KnowledgeStore.text(select, 0) else { continue }
+                    func optInt(_ col: Int32) -> Int64? {
+                        sqlite3_column_type(select, col) == SQLITE_NULL ? nil : sqlite3_column_int64(select, col)
+                    }
+                    let rec = FileRecord(
+                        path: path,
+                        parent: KnowledgeStore.text(select, 1),
+                        name: KnowledgeStore.text(select, 2) ?? "",
+                        isDirectory: sqlite3_column_int(select, 3) == 1,
+                        kind: KnowledgeStore.text(select, 4),
+                        category: FileCategory(rawValue: KnowledgeStore.text(select, 5) ?? "") ?? .other,
+                        size: optInt(6),
+                        createdAt: optInt(7),
+                        modifiedAt: optInt(8),
+                        accessedAt: optInt(9),
+                        depth: Int(sqlite3_column_int(select, 10))
+                    )
+                    existing[path] = rec
+                }
+
+                // Preserve last-write-wins semantics if duplicate paths appear in `records`.
+                var incomingByPath: [String: FileRecord] = [:]
+                incomingByPath.reserveCapacity(records.count)
+                var incomingOrder: [String] = []
+                incomingOrder.reserveCapacity(records.count)
+                for record in records {
+                    if incomingByPath.updateValue(record, forKey: record.path) == nil {
+                        incomingOrder.append(record.path)
+                    }
+                }
+
+                var toInsert: [FileRecord] = []
+                var toUpdate: [FileRecord] = []
+                for path in incomingOrder {
+                    guard let record = incomingByPath[path] else { continue }
+                    if let current = existing[path] {
+                        if current != record {
+                            toUpdate.append(record)
+                        }
+                    } else {
+                        toInsert.append(record)
+                    }
+                }
+
+                let toDelete = existing.keys.filter { incomingByPath[$0] == nil }
+
+                if !toDelete.isEmpty {
+                    let del = try KnowledgeStore.prepare(db, "DELETE FROM file WHERE root = ?1 AND path = ?2")
+                    defer { sqlite3_finalize(del) }
+                    for path in toDelete {
+                        sqlite3_reset(del)
+                        sqlite3_clear_bindings(del)
+                        KnowledgeStore.bind(del, [.text(root), .text(path)])
+                        guard sqlite3_step(del) == SQLITE_DONE else { throw KnowledgeStore.error(db) }
+                    }
+                }
+
+                if !toUpdate.isEmpty {
+                    let upd = try KnowledgeStore.prepare(db, """
+                        UPDATE file
+                        SET parent = ?1, name = ?2, is_dir = ?3, kind = ?4, category = ?5,
+                            size = ?6, created_at = ?7, modified_at = ?8, accessed_at = ?9, depth = ?10
+                        WHERE root = ?11 AND path = ?12
+                        """)
+                    defer { sqlite3_finalize(upd) }
+                    for record in toUpdate {
+                        sqlite3_reset(upd)
+                        sqlite3_clear_bindings(upd)
+                        KnowledgeStore.bind(upd, [
+                            .optionalText(record.parent), .text(record.name),
+                            .int(record.isDirectory ? 1 : 0), .optionalText(record.kind),
+                            .text(record.category.rawValue),
+                            record.size.map { .int($0) } ?? .optionalText(nil),
+                            record.createdAt.map { .int($0) } ?? .optionalText(nil),
+                            record.modifiedAt.map { .int($0) } ?? .optionalText(nil),
+                            record.accessedAt.map { .int($0) } ?? .optionalText(nil),
+                            .int(Int64(record.depth)),
+                            .text(root), .text(record.path),
+                        ])
+                        guard sqlite3_step(upd) == SQLITE_DONE else { throw KnowledgeStore.error(db) }
+                    }
+                }
+
+                if !toInsert.isEmpty {
+                    try Self.insert(db, records: toInsert, root: root)
+                }
+
                 try KnowledgeStore.run(db, """
                     INSERT INTO file_root (root, scanned_at, capped, note) VALUES (?1, ?2, ?3, ?4)
                     ON CONFLICT (root) DO UPDATE SET scanned_at = excluded.scanned_at,

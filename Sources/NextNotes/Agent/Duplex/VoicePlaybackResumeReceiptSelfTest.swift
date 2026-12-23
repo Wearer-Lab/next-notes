@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Proposed original/fixed real Apple regression. No synthetic first-audio callback.
@@ -171,3 +172,4 @@ enum VoicePlaybackResumeReceiptSelfTest {
             : "VOICE_PLAYBACK_RESUME_RECEIPT_FAILED: \(failures.count) assertions"
     }
 }
+#endif

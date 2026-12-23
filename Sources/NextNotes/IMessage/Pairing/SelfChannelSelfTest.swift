@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// IM-07's self-test: `--selftest-imessage-pairing`.
@@ -274,3 +275,4 @@ private actor SendCounter {
     private(set) var count = 0
     func increment() { count += 1 }
 }
+#endif

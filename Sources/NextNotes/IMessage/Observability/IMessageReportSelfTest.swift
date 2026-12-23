@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-imessage-observe` — IM-17e: the canary over decode outcomes.
@@ -245,3 +246,4 @@ enum IMessageReportFormatSelfTest {
         return (wrong: failures, count: caseCount)
     }
 }
+#endif

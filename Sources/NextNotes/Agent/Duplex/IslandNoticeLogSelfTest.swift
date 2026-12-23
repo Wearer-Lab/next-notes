@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Capture exactly the operand produced at the existing public notice-log boundary.
@@ -50,3 +51,4 @@ enum IslandNoticeLogSelfTest {
         return (checks, failures)
     }
 }
+#endif

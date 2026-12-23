@@ -120,10 +120,6 @@ final class AgentSpeechSynthesizer {
     }
     private let pocketBacking = PocketSpeechBacking()
     private let pocketSourceBacking = PocketSourceSpeechBacking()
-    private let kokoroBacking = KokoroSpeechBacking()
-    private let qwenBacking = PocketSourceSpeechBacking(synthesis: { text, consume in
-        try await NativeAgentVoice.qwen.synthesize(text, consume: consume)
-    })
     private let phononBacking = PocketSourceSpeechBacking(synthesis: { text, consume in
         try await NativeAgentVoice.phonon.synthesize(text, consume: consume)
     })
@@ -251,36 +247,18 @@ final class AgentSpeechSynthesizer {
             SelfTest.failed = true
             self.stop()
         }
-        kokoroBacking.onUtteranceFinished = { [weak self] token in
-            self?.didFinishAudio(token: token)
-        }
-        kokoroBacking.onUtteranceStarted = { [weak self] token in
-            self?.didBeginAudio(token: token)
-        }
-        kokoroBacking.onFailure = { [weak self] text, volume, token in
+        phononBacking.onUtteranceStarted = { [weak self] token in self?.didBeginAudio(token: token) }
+        phononBacking.onUtteranceFinished = { [weak self] token in self?.didFinishAudio(token: token) }
+        phononBacking.onFailure = { [weak self] text, _, token in
             self?.fallbackCurrentClause(text: text, token: token)
-        }
-        for optional in [qwenBacking, phononBacking] {
-            optional.onUtteranceStarted = { [weak self] token in self?.didBeginAudio(token: token) }
-            optional.onUtteranceFinished = { [weak self] token in self?.didFinishAudio(token: token) }
-            optional.onFailure = { [weak self] text, _, token in
-                self?.fallbackCurrentClause(text: text, token: token)
-            }
-        }
-        if !SelfTest.isRunning {
-            switch Settings.shared.agentVoiceEngine {
-            case "qwen": Task { await NativeAgentVoice.qwen.prepare() }
-            case "phonon": Task { await NativeAgentVoice.phonon.prepare() }
-            default: break
-            }
         }
         // Scripted speech tests install their backing after construction. Real audio
         // probes explicitly prepare their engine; startup must not load models here.
-        if !SelfTest.isRunning, Settings.shared.agentVoiceEngine == "pocket" {
-            Task { await PocketAgentVoice.shared.prepare() }
-        } else if !SelfTest.isRunning, Settings.shared.agentVoiceEngine == "kokoro" {
-            if KokoroAgentVoice.isSupportedOS {
-                Task { await KokoroAgentVoice.shared.prepare() }
+        if !SelfTest.isRunning {
+            switch Settings.shared.agentVoiceEngine {
+            case "phonon": Task { await NativeAgentVoice.phonon.prepare() }
+            case "pocket": Task { await PocketAgentVoice.shared.prepare() }
+            default: break
             }
         }
     }
@@ -333,7 +311,6 @@ final class AgentSpeechSynthesizer {
         if !testingBacking {
             // Release a previously selected source graph before another output
             // owns the speaker/reference. Keep it alive across the same engine's clauses.
-            if Self.selectedEngine != "qwen" || !NativeAgentVoice.qwen.isReady { qwenBacking.endSession() }
             if Self.selectedEngine != "phonon" || !NativeAgentVoice.phonon.isReady { phononBacking.endSession() }
             if let persistentPlaybackBacking {
                 backing = persistentPlaybackBacking
@@ -342,14 +319,12 @@ final class AgentSpeechSynthesizer {
                 )
             } else {
                 switch Self.selectedEngine {
-                case "pocket" where pocketIsReady:
-                    backing = pocketBacking
-                case "qwen" where NativeAgentVoice.qwen.isReady:
-                    backing = qwenBacking
                 case "phonon" where NativeAgentVoice.phonon.isReady:
                     backing = phononBacking
-                case "kokoro" where KokoroAgentVoice.isSupportedOS:
-                    backing = kokoroBacking
+                case "phonon" where pocketIsReady:
+                    backing = pocketBacking
+                case "pocket" where pocketIsReady:
+                    backing = pocketBacking
                 default:
                     backing = systemBacking
                 }
@@ -537,7 +512,6 @@ final class AgentSpeechSynthesizer {
     /// owner is stopped but not otherwise dismantled; its owner retains the
     /// `prepare/endTest` lifecycle used by the acoustic probe.
     func endPersistentPocketPlayback() {
-        qwenBacking.endSession()
         phononBacking.endSession()
         persistentPlaybackBacking?.stop()
         if persistentPlaybackUsesPocketSource {
@@ -662,7 +636,6 @@ final class AgentSpeechSynthesizer {
               let currentClause, !currentClause.isEmpty,
               currentClause == text || (replyOpen && text.isEmpty) else { return }
         usingSystemFallbackForReply = true
-        if (backing as AnyObject) === qwenBacking { qwenBacking.endSession() }
         if (backing as AnyObject) === phononBacking { phononBacking.endSession() }
         let partialReply = replyOpen && currentClauseRendered
         replyTokens.removeAll()

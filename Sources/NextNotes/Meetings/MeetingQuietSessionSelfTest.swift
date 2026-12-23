@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AVFoundation
 import CryptoKit
 import FluidAudio
@@ -329,3 +330,4 @@ enum MeetingQuietSessionSelfTest {
         func calls() -> [Call] { rows }
     }
 }
+#endif

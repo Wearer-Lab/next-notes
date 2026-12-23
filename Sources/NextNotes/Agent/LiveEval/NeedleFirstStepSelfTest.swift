@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// P1-31: canned Needle responses cross the actual first-step branch and the sole
@@ -218,3 +219,4 @@ private struct NeedleScriptProvider: LLMProvider {
         return LLMCompletion(text: text, generatedTokens: text.count / 4, duration: 0)
     }
 }
+#endif

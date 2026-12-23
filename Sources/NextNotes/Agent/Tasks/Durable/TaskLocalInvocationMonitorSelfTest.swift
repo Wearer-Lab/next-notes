@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Current named local backing-await observation through the actual temporary read.
@@ -345,3 +346,4 @@ enum TaskLocalInvocationMonitorSelfTest {
         }
     }
 }
+#endif

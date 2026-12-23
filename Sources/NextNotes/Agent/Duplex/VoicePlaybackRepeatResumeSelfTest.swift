@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// COMMON positive control only: two pause/resume cycles through the actual pure reducer.
@@ -74,3 +75,4 @@ enum VoicePlaybackRepeatResumeSelfTest {
         }
     }
 }
+#endif

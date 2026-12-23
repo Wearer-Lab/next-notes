@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Mounted voice intake -> SAME generic Manager Task -> real ACP notification -> actual step consumer.
@@ -226,3 +227,4 @@ enum TaskVoiceACPActivityOwnerSelfTest {
         return (checks, failures)
     }
 }
+#endif

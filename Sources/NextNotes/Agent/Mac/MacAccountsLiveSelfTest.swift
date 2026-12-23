@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-mac-accounts-live` — the one check against a real Mac, and it reads **counts and
@@ -83,3 +84,4 @@ enum MacAccountsLiveSelfTest {
         }
     }
 }
+#endif

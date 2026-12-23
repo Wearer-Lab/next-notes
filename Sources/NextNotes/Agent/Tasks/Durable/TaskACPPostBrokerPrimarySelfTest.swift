@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Real admitted Manager/ACPBackend/Session/Broker/grant and an owned stdio peer.
@@ -251,3 +252,4 @@ enum TaskACPPostBrokerPrimarySelfTest {
             elif method=='session/cancel': send({'jsonrpc':'2.0','id':mid,'result':{}})
         """#
 }
+#endif

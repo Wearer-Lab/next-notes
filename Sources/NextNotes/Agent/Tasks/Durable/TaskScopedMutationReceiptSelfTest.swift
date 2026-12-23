@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Real Manager/LocalBackend/Executor, exact card approval, linked receipt and temporary filesystem.
@@ -270,3 +271,4 @@ enum TaskScopedMutationReceiptSelfTest {
         SelfTest.diagnostic("SCOPED_MUTATION_RECEIPT_CHECKS: \(checks) problems=\(problems)")
     }
 }
+#endif

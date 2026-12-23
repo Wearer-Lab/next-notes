@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-toolloop-live` (P1-01): the one number that says whether the Agent got
@@ -1189,3 +1190,5 @@ enum ToolLoopLiveEval {
         }
     }
 }
+
+#endif

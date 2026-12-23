@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-skills`: discovery, de-duplication, frontmatter, path safety, prompt budgeting,
@@ -776,3 +777,4 @@ enum SkillsSelfTest {
         try? Data(text.utf8).write(to: file, options: .atomic)
     }
 }
+#endif

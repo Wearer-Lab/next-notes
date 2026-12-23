@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import Foundation
 
@@ -181,3 +182,4 @@ private final class NativeQuitTrace: @unchecked Sendable {
         lock.withLock { (inFlight, starts, ends, successes, checks, failures, later) }
     }
 }
+#endif

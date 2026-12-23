@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Tiny on-disk fixtures through the real downloader. No model, network or owner store.
@@ -387,3 +388,4 @@ enum ModelArtifactIdentitySelfTest {
     }
 
 }
+#endif

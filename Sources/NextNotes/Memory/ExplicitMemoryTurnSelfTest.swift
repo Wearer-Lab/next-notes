@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// P4-07: actual committed typed/voice entry points, with a scripted answer and
@@ -193,3 +194,4 @@ private final class StatementAnswerProvider: LLMProvider, @unchecked Sendable {
         LLMCompletion(text: "Okay.", generatedTokens: 2, duration: 0)
     }
 }
+#endif

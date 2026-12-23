@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-imessage-decode` — NextNotes-iMessage IM-05.
@@ -2837,3 +2838,4 @@ private struct DecoderFixtureCorpus {
         return stretched
     }
 }
+#endif

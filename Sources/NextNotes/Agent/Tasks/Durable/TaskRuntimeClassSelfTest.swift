@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Producer-derived ownership records exercise the original backend and temporary read.
@@ -258,3 +259,4 @@ enum TaskRuntimeClassSelfTest {
         }
     }
 }
+#endif

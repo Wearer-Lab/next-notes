@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// SAME ScheduledRunner + Live recorder + Manager + real isolated file backing.
@@ -164,3 +165,4 @@ enum TaskScheduledPrimaryAdmissionSelfTest {
         }
     }
 }
+#endif

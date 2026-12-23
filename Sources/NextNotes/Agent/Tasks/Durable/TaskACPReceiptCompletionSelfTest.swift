@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual Manager -> ACP -> owned peer; identical original/fixed completion inputs.
@@ -296,3 +297,4 @@ enum TaskACPReceiptCompletionSelfTest {
             raise
         """#
 }
+#endif

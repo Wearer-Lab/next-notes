@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Real runtime and isolated disk receipts; no attempt or task recovery claim.
@@ -109,3 +110,4 @@ enum ReceiptPersistenceRuntimeSelfTest {
             : "RECEIPT_RUNTIME_FAILED: \(failures.count) assertions"
     }
 }
+#endif

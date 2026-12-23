@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// P6-05h original nil-scaffold/fixed identical fixture through actual task/runtime producers.
@@ -194,3 +195,4 @@ enum TaskReceiptQualitySelfTest {
             "receipt quality: isolated actual runtime changed owner stores/defaults")
     }
 }
+#endif

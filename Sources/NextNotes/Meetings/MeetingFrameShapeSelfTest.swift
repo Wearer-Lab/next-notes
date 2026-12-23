@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AVFoundation
 import Foundation
 
@@ -305,3 +306,4 @@ enum MeetingFrameShapeSelfTest {
         }
     }
 }
+#endif

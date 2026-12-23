@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// A genuine admitted worker and question exercise the existing update/recorder.
@@ -209,3 +210,4 @@ private final class NonterminalTransitionProbe {
         return question ? Self.questionText : "The owned transition document is ready."
     }
 }
+#endif

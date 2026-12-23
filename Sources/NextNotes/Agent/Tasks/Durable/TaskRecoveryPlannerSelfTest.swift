@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 enum TaskRecoveryPlannerSelfTest {
@@ -94,3 +95,4 @@ enum TaskRecoveryPlannerSelfTest {
         return (cases, failures)
     }
 }
+#endif

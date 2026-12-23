@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AVFoundation
 import Foundation
 
@@ -248,3 +249,4 @@ enum ApplePlaybackTimelineSelfTest {
             : "APPLE_PLAYBACK_TIMELINE_FAILED: \(failures.count) assertions"
     }
 }
+#endif

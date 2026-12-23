@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual managed voice intake -> SAME worker Task -> existing declared-risk
@@ -186,3 +187,4 @@ enum SpokenApprovalManagedRiskSelfTest {
         }
     }
 }
+#endif

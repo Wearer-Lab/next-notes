@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-model-unopenable` (P0-13, extended by P0-02 and P0-14).
@@ -814,3 +815,4 @@ private struct P014AnswerProvider: LLMProvider {
         }
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import os
 
@@ -352,3 +353,4 @@ enum MeetingNotesReplaySelfTest {
         }
     }
 }
+#endif

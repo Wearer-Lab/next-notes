@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-usage-log`: the usage log's writer, reader, rotation, age compaction,
@@ -1780,3 +1781,4 @@ enum UsageLogSelfTest {
         return write(lines.joined(separator: "\n") + "\n", to: url)
     }
 }
+#endif

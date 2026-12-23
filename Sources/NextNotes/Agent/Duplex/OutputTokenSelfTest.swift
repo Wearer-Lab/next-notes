@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// SAME real audio/buffer/playback/history consumers with an existing recording
@@ -171,3 +172,4 @@ enum OutputTokenSelfTest {
         return failures
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import CoreGraphics
 import Foundation
 import SQLite3
@@ -257,3 +258,4 @@ enum GraphLayoutSelfTest {
         return false
     }
 }
+#endif

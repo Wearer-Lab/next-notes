@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-memory`: save, supersede, overflow rejection, forget, injection block,
@@ -975,3 +976,4 @@ enum MemorySelfTest {
         func advance(_ seconds: TimeInterval = 60) { current += seconds }
     }
 }
+#endif

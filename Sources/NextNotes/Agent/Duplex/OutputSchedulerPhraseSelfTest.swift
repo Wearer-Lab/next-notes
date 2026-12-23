@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual source-owned row -> same queue -> existing frontend API -> existing audio.
@@ -470,3 +471,4 @@ private final class DeliveryGenerationRaceProbe: @unchecked Sendable {
         }
     }
 }
+#endif

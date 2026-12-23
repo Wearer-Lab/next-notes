@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-meeting-scratchpad` — the lines a person typed themselves during a
@@ -405,3 +406,4 @@ enum MeetingScratchpadSelfTest {
         return failures.isEmpty
     }
 }
+#endif

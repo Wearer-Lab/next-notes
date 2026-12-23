@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-onboarding` — the first-run state machine, with nothing on screen.
@@ -418,3 +419,4 @@ enum OnboardingSelfTest {
         return false
     }
 }
+#endif

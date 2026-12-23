@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-portrait`: the P2-1 pass and the P2-2 grouping, scripted end to end — a fake
@@ -209,3 +210,4 @@ enum PortraitSelfTest {
         return failures.isEmpty
     }
 }
+#endif

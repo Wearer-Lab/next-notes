@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import CryptoKit
 import Foundation
@@ -318,3 +319,4 @@ enum DictationHygieneSelfTest {
         return "\(size)|\(modified)|\(digest)"
     }
 }
+#endif

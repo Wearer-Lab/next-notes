@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Existing primary voice completion → queue admission → SAME audio receipts.
@@ -168,3 +169,4 @@ enum OutputSchedulerParentSelfTest {
         print("OUTPUT_SCHEDULER_PARENT_DRAIN phase=after ended=\(ended) hasClause=\(speech.voiceLifecycleSnapshot.hasClause) queued=\(speech.pendingClauseCount) synthSpeaking=\(speech.isSpeaking) backingSpeaking=\(recorder.isSpeaking)")
     }
 }
+#endif

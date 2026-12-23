@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Task elapsed origin versus real successor attempt start. No question or task row is seeded.
@@ -180,3 +181,4 @@ enum TaskRecordStartTimeSelfTest {
         return (checks, failures)
     }
 }
+#endif

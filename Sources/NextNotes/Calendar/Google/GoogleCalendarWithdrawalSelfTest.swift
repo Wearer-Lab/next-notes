@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 @MainActor
@@ -278,3 +279,4 @@ enum GoogleCalendarWithdrawalSelfTest {
     }
 
 }
+#endif

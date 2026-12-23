@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
 
@@ -105,3 +106,4 @@ enum TaskEventCompactionParitySelfTest {
         SelfTest.diagnostic("EVENT_COMPACTION_PARITY_TRACE: modes=\(inputs.count) checks=\(checks) expectedChecks=45")
     }
 }
+#endif

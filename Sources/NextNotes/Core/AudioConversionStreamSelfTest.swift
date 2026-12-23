@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AVFoundation
 import Foundation
 
@@ -176,3 +177,4 @@ enum AudioConversionStreamSelfTest {
         return buffer
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-function-calls [engine-directory]`
@@ -1422,3 +1423,4 @@ enum FunctionCallSelfTest {
         return failures
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-embed [text] [--model potion|embeddinggemma]`: does an embedder return a unit
@@ -522,3 +523,4 @@ private actor NotesBusyProbe {
         busy = value
     }
 }
+#endif

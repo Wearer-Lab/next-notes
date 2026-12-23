@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// An explicit resolved-window snapshot reaches the actual provider wrapper, SQLite
@@ -147,3 +148,4 @@ private final class ResolvedWindowProvider: LLMProvider, @unchecked Sendable {
         return LLMCompletion(text: text, generatedTokens: text.count / 4, duration: 0)
     }
 }
+#endif

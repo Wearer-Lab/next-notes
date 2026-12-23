@@ -105,6 +105,7 @@ import Foundation
         if case .sessionClosed = event { reservedTurn = nil; bareBarrierFloor = false }
         if case .inputWithdrawn = event { reservedTurn = nil; bareBarrierFloor = false }
         for observer in observers.values { observer.yield(event) }
+#if DEBUG || NEXTNOTES_SELFTEST
         if let recorder {
             do {
                 var data = try JSONEncoder().encode(VoiceSessionReducerSelfTest.RecordedFrame(at: now.milliseconds, event: event))
@@ -112,6 +113,7 @@ import Foundation
                 try recorder.write(contentsOf: data)
             } catch { print("VOICE_SESSION_TRACE_FAILED: \(error.localizedDescription)"); SelfTest.failed = true }
         }
+#endif
         // Only presentation adopts the existing reducer command. Audio, effect,
         // timer and response commands remain diagnostics; their owners are unchanged.
         if IslandOwnership.isEnabled || islandProjectionForTesting { for command in commands {

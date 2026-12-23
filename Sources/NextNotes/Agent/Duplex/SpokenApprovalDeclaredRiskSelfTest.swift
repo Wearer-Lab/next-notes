@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual lower Executor/Orchestrator -> real Review/Gate declared-risk controls.
@@ -190,3 +191,4 @@ enum SpokenApprovalDeclaredRiskSelfTest {
         return (checks, failures)
     }
 }
+#endif

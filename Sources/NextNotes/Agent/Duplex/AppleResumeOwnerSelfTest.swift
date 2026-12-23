@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AVFoundation
 import Foundation
 
@@ -328,3 +329,4 @@ enum AppleResumeOwnerSelfTest {
             : "APPLE_RESUME_OWNER_FAILED: \(failures.count) assertions"
     }
 }
+#endif

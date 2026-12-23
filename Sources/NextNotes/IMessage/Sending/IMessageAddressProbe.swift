@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--imessage-address-probe`: learns which participant reference form Messages.app
@@ -91,3 +92,4 @@ enum IMessageAddressProbe {
         return (descriptor?.booleanValue, 0)
     }
 }
+#endif

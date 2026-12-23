@@ -101,7 +101,7 @@ actor EmbeddingRuntime: KnowledgeEmbedder {
 
     init(
         modelURL: URL?, displayName: String, tag: String, dimensions: Int = EmbeddingMath.storedDimensions,
-        gpuLayers: Int32 = 0, notesModelBusy: @escaping @Sendable () async -> Bool,
+        gpuLayers: Int32 = 99, notesModelBusy: @escaping @Sendable () async -> Bool,
         mayLoad: @escaping @Sendable (EmbeddingPurpose) async -> Bool = { _ in true }
     ) {
         self.modelURL = modelURL
@@ -223,8 +223,9 @@ actor EmbeddingRuntime: KnowledgeEmbedder {
         guard epoch == shutdowns else { throw KnowledgeEmbeddingError.notesModelResident }
         if llamaModel != nil, context != nil { return }
 
+        let effectiveGPULayers: Int32 = ModelResidencyPolicy.pressureSnapshot.allowsOptionalWork ? gpuLayers : 0
         var modelParameters = llama_model_default_params()
-        modelParameters.n_gpu_layers = gpuLayers
+        modelParameters.n_gpu_layers = effectiveGPULayers
         modelParameters.load_mode = LLAMA_LOAD_MODE_MMAP
         modelParameters.use_extra_bufts = false
         guard let loaded = llama_model_load_from_file(modelURL.path, modelParameters) else {
@@ -248,7 +249,7 @@ actor EmbeddingRuntime: KnowledgeEmbedder {
         parameters.n_seq_max = 1
         parameters.embeddings = true
         parameters.pooling_type = LLAMA_POOLING_TYPE_MEAN
-        if gpuLayers == 0 {
+        if effectiveGPULayers == 0 {
             // No layers on Metal is not enough: by default llama.cpp still offloads large
             // host ops and the KV ops to any GPU device it has.
             parameters.op_offload = false
@@ -269,7 +270,8 @@ actor EmbeddingRuntime: KnowledgeEmbedder {
         outputWidth = width
         lastUse = Date()
         scheduleIdleUnload()
-        Log.llm.info("\(self.displayName, privacy: .public) loaded on CPU for embeddings (\(width) dims)")
+        let backendLabel = effectiveGPULayers > 0 ? "GPU" : "CPU"
+        Log.llm.info("\(self.displayName, privacy: .public) loaded on \(backendLabel, privacy: .public) for embeddings (\(width) dims)")
     }
 
     private func scheduleIdleUnload() {

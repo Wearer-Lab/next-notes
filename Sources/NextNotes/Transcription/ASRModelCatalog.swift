@@ -52,7 +52,7 @@ extension SpeechEngineChoice {
     var usageProvider: UsageProvider {
         switch self {
         case .apple: .appleSpeech
-        case .parakeet, .redux, .ultra: .parakeet
+        case .parakeet, .ultra: .parakeet
         default: .localSpeech
         }
     }

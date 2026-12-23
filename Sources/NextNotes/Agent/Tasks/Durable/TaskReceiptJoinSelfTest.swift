@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual task/backend/executor/receipt store and original temporary-file backing.
@@ -269,3 +270,4 @@ enum TaskReceiptJoinSelfTest {
         }
     }
 }
+#endif

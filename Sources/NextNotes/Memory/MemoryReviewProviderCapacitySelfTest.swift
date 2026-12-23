@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual cached wrapper -> existing reviewer -> real writer prompt consumer.
@@ -103,3 +104,4 @@ enum MemoryReviewProviderCapacitySelfTest {
         }
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import llama
 
@@ -436,3 +437,4 @@ enum ChatTemplateSelfTest {
         "“\(text)”"
     }
 }
+#endif

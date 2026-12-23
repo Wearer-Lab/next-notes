@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Real isolated context Store/ingest/bus-consumer/cadence/reader/save flow. No model.
@@ -146,3 +147,4 @@ import Foundation
         return wrong == 0
     }
 }
+#endif

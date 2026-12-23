@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Model-backed latency and independence probe. The final verdict must fail if either
@@ -724,3 +725,4 @@ private actor ProbeTiming {
     private(set) var acquiredAt: ContinuousClock.Instant?
     func markAcquired() { acquiredAt = .now }
 }
+#endif

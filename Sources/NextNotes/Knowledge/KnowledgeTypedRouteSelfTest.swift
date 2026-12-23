@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import Observation
 
@@ -278,3 +279,4 @@ enum KnowledgeTypedRouteSelfTest {
     }
 
 }
+#endif

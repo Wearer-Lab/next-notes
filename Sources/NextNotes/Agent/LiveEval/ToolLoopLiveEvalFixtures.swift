@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// One tool call the fixture log saw. `turn` is the zero-based turn of the case that made
@@ -520,3 +521,4 @@ final class LiveEvalFixtures: @unchecked Sendable {
             + "the pricing page. Sarah said the budget needs a 10% buffer for ads."
     }
 }
+#endif

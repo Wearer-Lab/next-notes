@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-persona`: the assembled prompt for every Agent path, with persona and memory
@@ -285,3 +286,4 @@ enum PersonaSelfTest {
         return override.upperBound <= found.lowerBound
     }
 }
+#endif

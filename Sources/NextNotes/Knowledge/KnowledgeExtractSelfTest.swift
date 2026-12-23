@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-extract [notes.json]`: Part 4, Phase C on fixture meetings, with a scripted
@@ -784,3 +785,4 @@ final class ScriptedExtractionModel: KnowledgeExtractionModel, @unchecked Sendab
         return encoded
     }
 }
+#endif

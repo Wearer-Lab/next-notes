@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-tool-review`: the approval card cannot present an invented value as fact,
@@ -965,3 +966,4 @@ enum ToolCallReviewSelfTest {
         return failures
     }
 }
+#endif

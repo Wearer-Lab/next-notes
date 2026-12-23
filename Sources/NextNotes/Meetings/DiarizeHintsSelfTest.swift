@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-diarize-hints`: speaker-count hints, the voice-print cluster merge,
@@ -420,3 +421,4 @@ enum DiarizeHintsSelfTest {
         }
     }
 }
+#endif

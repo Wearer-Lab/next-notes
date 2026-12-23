@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 #if !TASK_DURABILITY_STANDALONE
@@ -219,4 +220,5 @@ private struct RecoveredRevisionProvider: LLMProvider {
         return LLMCompletion(text: text, generatedTokens: text.count, duration: 0)
     }
 }
+#endif
 #endif

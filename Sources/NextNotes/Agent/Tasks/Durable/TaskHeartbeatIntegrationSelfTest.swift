@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Called at the unchanged actual owned ACP fixture checkpoints, never a fake worker.
@@ -43,3 +44,4 @@ enum TaskHeartbeatIntegrationSelfTest {
             "Heartbeat integration: unrelated worker manufactured current observation")
     }
 }
+#endif

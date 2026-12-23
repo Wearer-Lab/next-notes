@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import Network
 
@@ -1726,3 +1727,4 @@ private final class MovableClock: @unchecked Sendable {
     var now: Date
     init(_ start: Date) { now = start }
 }
+#endif

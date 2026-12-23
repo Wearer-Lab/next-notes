@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import FluidAudio
 import Foundation
 
@@ -93,3 +94,4 @@ enum MeetingPauseBoundarySelfTest {
                   processingTime: 0, tokenTimings: nil)
     }
 }
+#endif

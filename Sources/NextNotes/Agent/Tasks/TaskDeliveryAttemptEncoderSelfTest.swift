@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Supplementary actual Store canonicalization boundary, not output-delivery authority.
@@ -58,3 +59,4 @@ enum TaskDeliveryAttemptEncoderSelfTest {
         return (checks, failures)
     }
 }
+#endif

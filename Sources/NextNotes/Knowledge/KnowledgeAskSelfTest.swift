@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-ask [question]`: Phase E end to end on the fixture library, with a scripted
@@ -670,3 +671,4 @@ private final class FakeKnowledgeGraph: KnowledgeGraphReading, @unchecked Sendab
                                        label: "Ship the pricing page", sourceChunk: 42)]
     }
 }
+#endif

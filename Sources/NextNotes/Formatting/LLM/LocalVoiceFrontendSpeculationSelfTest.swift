@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Fake backend gate for exact committed reuse, live replay, and invalidation.
@@ -323,3 +324,4 @@ enum LocalVoiceFrontendSpeculationSelfTest {
         }
     }
 }
+#endif

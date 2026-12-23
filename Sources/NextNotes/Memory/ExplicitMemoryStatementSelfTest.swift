@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Groundwork for the existing scripted memory-review flag. Until its caller and the
@@ -137,3 +138,4 @@ enum ExplicitMemoryStatementSelfTest {
         return failures
     }
 }
+#endif

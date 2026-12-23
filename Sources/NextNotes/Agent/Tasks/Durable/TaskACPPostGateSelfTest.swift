@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual Manager -> ACPBackend -> Session -> owned peer, same original/fixed inputs.
@@ -546,3 +547,4 @@ enum TaskACPPostGateSelfTest {
             raise
         """#
 }
+#endif

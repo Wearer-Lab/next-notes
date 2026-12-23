@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// One case's verdict, first match wins in the order below (P1-01 step 10). Raw values are
@@ -1768,3 +1769,4 @@ enum LiveEvalGrader {
         LiveEvalLoggedCall(turn: turn, toolID: toolID, arguments: arguments, risk: risk)
     }
 }
+#endif

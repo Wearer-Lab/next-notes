@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Runs the actual committed diarization -> saved context consumer with temporary
@@ -367,3 +368,4 @@ enum MeetingSpeakerProjectionSelfTest {
         return failures.isEmpty
     }
 }
+#endif

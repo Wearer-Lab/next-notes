@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-notes-context`: the Related-context brief, end to end and without a model.
@@ -588,3 +589,4 @@ private final class RecordingNotesProvider: LLMProvider, @unchecked Sendable {
         return LLMCompletion(text: markdown, generatedTokens: 40, duration: 0)
     }
 }
+#endif

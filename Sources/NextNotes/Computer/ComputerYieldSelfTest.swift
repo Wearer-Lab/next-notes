@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// P1-23: the person's hand always wins.
@@ -263,3 +264,4 @@ enum ComputerYieldSelfTest {
         print(failures.isEmpty ? marker : "COMPUTER_YIELD_FAILED: \(failures.count) problem(s)")
     }
 }
+#endif

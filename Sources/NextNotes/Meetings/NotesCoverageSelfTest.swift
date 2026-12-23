@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-notes-coverage`: the notes input's coverage limits are frozen once, before
@@ -461,3 +462,4 @@ enum NotesCoverageSelfTest {
         return String(hash, radix: 16)
     }
 }
+#endif

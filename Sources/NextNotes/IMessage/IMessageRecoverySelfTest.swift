@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// `--selftest-imessage-recovery` — NextNotes-iMessage IM-16: bounded recovery scaffold.
@@ -373,3 +374,4 @@ enum IMessageRecoveryGapSentence {
         return sentence
     }
 }
+#endif

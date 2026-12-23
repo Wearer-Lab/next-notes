@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual Manager question producer supplies a fresh request; the SAME authoritative
@@ -95,3 +96,4 @@ enum TaskVoicePrimaryAPIConditionSelfTest {
         return (checks, failures)
     }
 }
+#endif

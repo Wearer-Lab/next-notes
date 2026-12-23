@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Existing actual Manager -> LocalBackend -> Executor ->
@@ -242,3 +243,4 @@ enum TaskWorkerBindingSelfTest {
         }
     }
 }
+#endif
