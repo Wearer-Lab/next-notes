@@ -1,5 +1,6 @@
 import Foundation
 import LocalAuthentication
+import NextNotesCore
 import Observation
 import Security
 
@@ -774,8 +775,13 @@ struct OpenRouterLLMProvider: LLMProvider {
         try JSONEncoder().encode(ChatRequest(
             model: model,
             messages: messages.map { message in
-                ChatRequest.Message(
-                    role: message.role.rawValue, content: message.content,
+                let cachedBlocks = message.role == .system
+                    ? OpenRouterCacheControl.systemContentBlocks(for: message.content, modelID: model)
+                    : nil
+                return ChatRequest.Message(
+                    role: message.role.rawValue,
+                    content: message.content,
+                    cachedBlocks: cachedBlocks,
                     tool_calls: message.toolCalls.isEmpty ? nil : message.toolCalls.map {
                         ChatRequest.MessageToolCall(
                             id: $0.id,
@@ -848,6 +854,7 @@ struct OpenRouterLLMProvider: LLMProvider {
         struct Message: Encodable, Sendable {
             let role: String
             let content: String
+            let cachedBlocks: [OpenRouterContentBlock]?
             /// P1-05 step 5c: the previous round's calls go back as an assistant turn that
             /// carried them, and their results as `role: "tool"` turns keyed by id — not
             /// pasted into the user's text, which is how a tool result used to become
@@ -855,12 +862,30 @@ struct OpenRouterLLMProvider: LLMProvider {
             var tool_calls: [MessageToolCall]?
             var tool_call_id: String?
 
+            private enum CodingKeys: String, CodingKey {
+                case role, content, tool_calls, tool_call_id
+            }
+
             init(role: String, content: String,
+                 cachedBlocks: [OpenRouterContentBlock]? = nil,
                  tool_calls: [MessageToolCall]? = nil, tool_call_id: String? = nil) {
                 self.role = role
                 self.content = content
+                self.cachedBlocks = cachedBlocks
                 self.tool_calls = tool_calls
                 self.tool_call_id = tool_call_id
+            }
+
+            func encode(to encoder: Encoder) throws {
+                var container = encoder.container(keyedBy: CodingKeys.self)
+                try container.encode(role, forKey: .role)
+                if let cachedBlocks, !cachedBlocks.isEmpty {
+                    try container.encode(cachedBlocks, forKey: .content)
+                } else {
+                    try container.encode(content, forKey: .content)
+                }
+                try container.encodeIfPresent(tool_calls, forKey: .tool_calls)
+                try container.encodeIfPresent(tool_call_id, forKey: .tool_call_id)
             }
         }
         struct MessageToolCall: Encodable, Sendable {
@@ -876,6 +901,7 @@ struct OpenRouterLLMProvider: LLMProvider {
         struct Tool: Encodable, Sendable {
             let type = "function"
             let function: Function
+            let cache_control: EphemeralCacheControl?
             struct Function: Encodable, Sendable {
                 let name: String
                 let description: String
@@ -907,11 +933,17 @@ struct OpenRouterLLMProvider: LLMProvider {
             self.max_tokens = max_tokens
             self.stream = stream
             self.reasoning = reasoning
-            let encoded = (tools ?? []).compactMap { definition -> Tool? in
-                guard definition.envelope() != nil else { return nil }
+            let rawTools = (tools ?? []).compactMap { definition -> ToolWireDefinition? in
+                definition.envelope() != nil ? definition : nil
+            }
+            let cacheTools = OpenRouterCacheControl.supportsExplicitCacheControl(modelID: model)
+            let encoded = rawTools.enumerated().map { index, definition -> Tool in
                 let parts = definition.encoded
-                return Tool(function: .init(
-                    name: parts.name, description: parts.description, parameters: parts.parameters))
+                let isLast = index == rawTools.count - 1
+                return Tool(
+                    function: .init(
+                        name: parts.name, description: parts.description, parameters: parts.parameters),
+                    cache_control: (cacheTools && isLast) ? .ephemeral : nil)
             }
             self.tools = encoded.isEmpty ? nil : encoded
             self.tool_choice = encoded.isEmpty ? nil : "auto"
@@ -1009,9 +1041,10 @@ extension OpenRouterLLMProvider {
         } else {
             userMessage = ["role": "user", "content": [["type": "text", "text": user]] + parts]
         }
+        let systemMessage = OpenRouterCacheControl.systemMessageObject(system: system, modelID: model)
         var body: [String: Any] = [
             "model": model,
-            "messages": [["role": "system", "content": system], userMessage],
+            "messages": [systemMessage, userMessage],
             "max_tokens": maxTokens + policy.allowance,
             "stream": stream,
         ]
@@ -1024,7 +1057,8 @@ extension OpenRouterLLMProvider {
         if let tools {
             let envelopes = tools.compactMap { $0.envelope() }
             if !envelopes.isEmpty {
-                body["tools"] = envelopes
+                body["tools"] = OpenRouterCacheControl.stampToolsCacheBreakpoint(
+                    envelopes, modelID: model)
                 body["tool_choice"] = "auto"
             }
         }

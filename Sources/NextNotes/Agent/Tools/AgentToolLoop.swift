@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesCore
 
 /// Multi-round tool use for a voice turn. MeetingAgent already had this shape; the
 /// realtime path was one completion and the first call. Both providers take one system
@@ -573,6 +574,8 @@ enum AgentToolLoop {
         maxRounds: Int = defaultMaxRounds,
         maxCalls: Int = defaultMaxCalls,
         maxWallTime: Duration = defaultMaxWallTime,
+        turnID: String = UUID().uuidString,
+        antiResendGuard: AntiResendGuard = AntiResendGuard(),
         complete: @escaping (String) async throws -> String,
         execute: @escaping (AgentToolCall) async -> String
     ) async throws -> Outcome {
@@ -624,21 +627,64 @@ enum AgentToolLoop {
             }
 
             var roundTimedOut = false
-            for call in calls {
-                let callRemaining = clock.now.duration(to: deadline)
-                if callCount >= maxCalls || callRemaining <= .zero {
-                    roundTimedOut = callRemaining <= .zero
-                    break
-                }
-                let call = grounded(call)
-                guard let output = await withBoundedWait(callRemaining, {
-                    await executeBox.value(call)
-                }) else {
+            let remainingBudget = max(0, maxCalls - callCount)
+            let batch = Array(calls.prefix(remainingBudget)).map { grounded($0) }
+            let allReadOnly = batch.count > 1 && batch.allSatisfy { call in
+                let risk = AgentToolRegistry.shared.tool(named: call.name)?.risk
+                return risk != nil && risk! <= .read && !AntiResendGuard.isSendTool(call.name)
+            }
+
+            if allReadOnly {
+                let batchRemaining = clock.now.duration(to: deadline)
+                if batchRemaining <= .zero {
                     roundTimedOut = true
-                    break
+                } else if let outputs: [(Int, String, String)] = await withBoundedWait(batchRemaining, { [batch] in
+                    await withTaskGroup(of: (Int, String, String).self) { group in
+                        for (idx, call) in batch.enumerated() {
+                            group.addTask {
+                                let output = await executeBox.value(call)
+                                return (idx, call.name, output)
+                            }
+                        }
+                        var collected: [(Int, String, String)] = []
+                        for await item in group { collected.append(item) }
+                        return collected.sorted { $0.0 < $1.0 }
+                    }
+                }) {
+                    for (_, name, output) in outputs {
+                        results.append(AgentPrompts.toolResult(name: name, output: output))
+                        callCount += 1
+                    }
+                } else {
+                    roundTimedOut = true
                 }
-                results.append(AgentPrompts.toolResult(name: call.name, output: output))
-                callCount += 1
+            } else {
+                for call in batch {
+                    let callRemaining = clock.now.duration(to: deadline)
+                    if callCount >= maxCalls || callRemaining <= .zero {
+                        roundTimedOut = callRemaining <= .zero
+                        break
+                    }
+                    if case .blockedDuplicate = antiResendGuard.check(
+                        turnID: turnID, toolID: call.name, arguments: call.arguments
+                    ) {
+                        results.append(AgentPrompts.toolResult(
+                            name: call.name,
+                            output: "Blocked duplicate send: this exact action already completed in this turn."
+                        ))
+                        callCount += 1
+                        continue
+                    }
+                    guard let output = await withBoundedWait(callRemaining, {
+                        await executeBox.value(call)
+                    }) else {
+                        roundTimedOut = true
+                        break
+                    }
+                    antiResendGuard.recordCompleted(turnID: turnID, toolID: call.name, arguments: call.arguments)
+                    results.append(AgentPrompts.toolResult(name: call.name, output: output))
+                    callCount += 1
+                }
             }
             // A model response is only a completed round once its proposed tool calls
             // have returned. Do not report a full round when the deadline abandoned an

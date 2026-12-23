@@ -248,7 +248,9 @@ extension AgentTaskManager {
                   held.task == nil else { return false }
         }
         worker.voiceTaskBridge = bridge
+        PowerAssertionGuard.shared.acquire(for: id, reason: "Next Notes voice agent task")
         let operation = Task { @MainActor [weak self, weak coordinator] in
+            defer { PowerAssertionGuard.shared.release(for: id) }
             guard let self, let admitted = self.voiceWorkerSnapshot(id: work.id),
                   admitted.work === work, admitted.worker === worker, admitted.bridge === bridge,
                   let operationOwner = admitted.task else { return }
@@ -418,6 +420,7 @@ extension AgentTaskManager {
         // Retain the SAME cancelled operation until its actual return, even if
         // this primary commit fails; no worker may resume from the retained row.
         let saved = cancelVoiceObjective(id: id)
+        PowerAssertionGuard.shared.release(for: id.uuidString)
         if case .input(let request)? = question { VoicePlaybackDelivery.shared.withdrawQuestion(TaskID(id), requestID: request.id) }
         if voiceWorkerSnapshot(id: id)?.task == nil { running[id.uuidString] = nil }
         VoiceSession.shared.send(.task(.cancelled(TaskID(id))))
@@ -585,6 +588,7 @@ extension AgentTaskManager {
         }
         guard admitted.primaryCommitted else { return }
         running[id]?.handle.cancel()
+        PowerAssertionGuard.shared.release(for: id)
         if !retainingCancelledOwner { running[id] = nil }
         approvedCompatibilityTaskIDs.remove(id)
         approvedTaskIDs.remove(id)
