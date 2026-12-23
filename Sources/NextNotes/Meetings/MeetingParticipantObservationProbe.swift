@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import ApplicationServices
 import Foundation
@@ -255,3 +256,11 @@ enum MeetingParticipantObservationProbe {
             : "MEETING_PARTICIPANT_OBSERVATION_FAILED: contracts failures=\(failures) checks=\(checks)"
     }
 }
+#else
+import Foundation
+enum MeetingParticipantObservationProbe {
+    enum MeetSelection { case none; case selected(Int) }
+    static let isRequested = false
+    static func meetSelection<T>(_ targets: [T]) -> MeetSelection { .none }
+}
+#endif

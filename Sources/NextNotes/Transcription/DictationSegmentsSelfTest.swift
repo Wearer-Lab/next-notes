@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AVFoundation
 import FluidAudio
 import Foundation
@@ -487,3 +488,9 @@ enum DictationSegmentsSelfTest {
         return Double(previous[hyp.count]) / Double(ref.count)
     }
 }
+#else
+import Foundation
+enum DictationSegmentsSelfTest {
+    static func wordErrorRate(reference: String, hypothesis: String) -> Double { 0 }
+}
+#endif

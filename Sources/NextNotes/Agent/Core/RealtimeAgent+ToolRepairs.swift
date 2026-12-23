@@ -110,62 +110,12 @@ extension RealtimeAgent {
         // effect validity, executes the guards and records only successful completions.
         if !hasRecoveredReadSeed, !prompt.hasPrefix(PendingAction.confirmedPrefix),
            work?.followUps.isEmpty ?? true,
-           let call = AgentDirectIntent.memorySaveCall(prompt) ?? CatchUpTemplate.setupCall(prompt) {
-            let failureReply = call.name == "schedule.create" ? "I couldn’t set up that catch-up." : "I couldn't save that memory."
-            guard manifest.allowedIDs.contains(call.name) else {
-                return PlannedTurnResult(taskOutcome: .failed(failureReply),
-                                         reply: failureReply, usedTools: false, calledToolIDs: [])
-            }
-            if !isVoiceWorker { await waitForVoiceInput() }
-            guard isCurrent(owner) else {
-                return PlannedTurnResult(taskOutcome: .failed("I stopped that."), reply: "I stopped that.", usedTools: false, calledToolIDs: [])
-            }
-            speech?.cancel()
-            let began = clock.now
-            let saveRevision = work?.revision ?? 0
-            let step = await runner.execute(call)
-            UsageLog.shared.record(UsageRecord(
-                id: UUID(), ts: Date(),
-                feature: ((background || isVoiceWorker) ? UsageFeature.agentWorker : .agentTyped).rawValue,
-                pass: call.name == "schedule.create" ? "explicit-catch-up-setup" : "explicit-memory-save", provider: UsageProvider.rules.rawValue,
-                modelID: "direct-intent", locality: "local",
-                totalMs: max(0, ModelPassRecorder.milliseconds(began.duration(to: clock.now))
-                                - (step.usage?.ms ?? 0)),
-                finishReason: runner.completedToolIDs.isEmpty ? "error" : "stop",
-                toolsProposed: [call.name], toolsExecuted: step.usage.map { [$0] },
-                turnID: currentTurnID, conversationID: AgentSession.shared.sessionID,
-                workID: work?.id, revision: work?.revision))
-            guard isCurrent(owner) else {
-                return PlannedTurnResult(taskOutcome: .failed("I stopped that."), reply: "I stopped that.", usedTools: false, calledToolIDs: [])
-            }
-            if let output = step.output {
-                AgentSession.shared.noteToolOutput(output)
-                speech?.recordVerifiedResult(toolID: step.canonicalID, output: output)
-                if saveRevision != (work?.revision ?? 0) {
-                    results.append(carried(step.canonicalID, output))
-                }
-            }
-            if saveRevision == (work?.revision ?? 0) {
-                let reply: String
-                switch step.disposition {
-                case .completed(let output):
-                    reply = output
-                case .endTurn(let end):
-                    switch end {
-                    case .notReady(let sentence), .stopped(let sentence): reply = sentence
-                    case .denied(let sentence): reply = AgentReplyRenderer.render(.denied(sentence), voice: voice)
-                    case .infrastructure(let sentence):
-                        reply = AgentReplyRenderer.render(.infrastructure(sentence), voice: voice)
-                    }
-                case .repaired, .skipped, .answerNow, .outOfTime:
-                    // No model rewrite/retry of a rejected fact, and no success acknowledgment.
-                    reply = failureReply
-                }
-                let taskOutcome: AgentTaskOutcome?
-                if case .completed = step.disposition { taskOutcome = nil } else { taskOutcome = .failed(reply) }
-                return PlannedTurnResult(taskOutcome: taskOutcome, reply: reply,
-                    usedTools: !runner.completedToolIDs.isEmpty, calledToolIDs: runner.completedToolIDs)
-            }
+           let call = AgentDirectIntent.memorySaveCall(prompt) ?? CatchUpTemplate.setupCall(prompt),
+           let directResult = await executeDirectIntentFastPath(
+               call: call, manifest: manifest, owner: owner, voice: voice,
+               background: background, work: work, clock: clock, speech: speech,
+               runner: runner, results: &results, window: window) {
+            return directResult
         }
         // P1-05: which backend this turn's reader gets, decided once before the first round
         // from the provider the turn already resolved and the manifest it was given.
@@ -253,35 +203,11 @@ extension RealtimeAgent {
             original: String, earlierConversation: String?, carriedResults: [String],
             system: String, promptProvider: any LLMProvider, suffix: String = ""
         ) async -> (user: String, tokens: Int) {
-            var fitOriginal = original
-            var fitResults = carriedResults
-            func fittedPrompt() async -> (user: String, tokens: Int) {
-                let message = AgentToolLoop.userMessage(
-                    original: fitOriginal, results: fitResults,
-                    readerContextTokens: window, foldOlderResults: false) + suffix
-                let counted = (try? await promptProvider.countTokens(system + "\n" + message))
-                    ?? (system.count + message.count) / 4
-                return (message, counted)
-            }
-            var (fittedUser, promptTokens) = await fittedPrompt()
-            var droppedConversation = false, foldedResults = false, cappedResults = false
-            while promptTokens > promptRoom {
-                if !droppedConversation, let earlierConversation,
-                   fitOriginal.hasPrefix(earlierConversation + "\n\n") {
-                    fitOriginal.removeFirst((earlierConversation + "\n\n").count)
-                    droppedConversation = true
-                } else if !foldedResults {
-                    fitResults = ToolResultBudget.fold(fitResults, keepFull: 1)
-                    foldedResults = true
-                } else if !cappedResults {
-                    fitResults = fitResults.map { ToolResultBudget.cap($0, to: 400) }
-                    cappedResults = true
-                } else {
-                    break
-                }
-                (fittedUser, promptTokens) = await fittedPrompt()
-            }
-            return (fittedUser, promptTokens)
+            await fitToolLoopPrompt(
+                original: original, earlierConversation: earlierConversation,
+                carriedResults: carriedResults, system: system,
+                promptProvider: promptProvider, window: window,
+                promptRoom: promptRoom, suffix: suffix)
         }
         // ONE model call with no tools: the plan's own results, answered in plain language. It
         // is the only thing standing between "ran out of rounds" and a person reading a
@@ -783,46 +709,12 @@ extension RealtimeAgent {
             })
             speech?.finish(hasToolCalls: !parsedCalls.isEmpty)
             if parsedCalls.isEmpty, !round.malformed.isEmpty {
-                // The model reached for a tool and the call could not be read. The excerpt
-                // goes to the model and to the log; the person is told nothing about it now,
-                // because on the next round there is either a call or an answer.
-                for malformed in round.malformed {
-                    Log.agent.info("""
-                        tool planner call unreadable: kind=\(malformed.kind.rawValue, privacy: .public) \
-                        name=\(malformed.nameGuess ?? "-", privacy: .public) \
-                        text=\(String(malformed.excerpt.prefix(200)), privacy: .public)
-                        """)
-                }
                 guard runner.canRunAnother else {
-                    return failed(stopped(
-                        "I couldn't read that request, so I stopped there."))
+                    return failed(stopped("I couldn't read that request, so I stopped there."))
                 }
-                var repairsSpent = 0
-                results.append(contentsOf: round.malformed.map { malformed in
-                    // A name the model wrote for a tool this turn does not have is a
-                    // different repair from an unreadable one, and the useful one: the
-                    // resolver says what does exist.
-                    if let guess = malformed.nameGuess,
-                       case .unknown(let suggestions) = ToolCallNameResolver.resolve(
-                        guess, allowed: manifest.allowed) {
-                        return carried(guess, ToolRepair(
-                            kind: .unknownTool,
-                            message: "There is no tool called \(guess).",
-                            options: suggestions).modelText)
-                    }
-                    repairsSpent += 1
-                    return carried("tool", ToolRepair(
-                        kind: malformed.kind == .truncated ? .truncatedCall : .malformedCall,
-                        message: (malformed.kind == .truncated
-                            ? "Your last request was cut off: "
-                            : "Your last request could not be read: ")
-                            + malformed.excerpt
-                            + " Send it again, complete, as one request."
-                    ).modelText)
-                })
-                // The repair budget is the runner's, so a round that could not be read and a
-                // call that could not be executed are charged the same way. One `execute` of a
-                // call nothing can resolve is how the two stay one number.
+                let (repairEntries, repairsSpent) = Self.buildMalformedCallRepairs(
+                    round.malformed, manifest: manifest, window: window)
+                results.append(contentsOf: repairEntries)
                 runner.chargeRepairs(repairsSpent)
                 continue
             }

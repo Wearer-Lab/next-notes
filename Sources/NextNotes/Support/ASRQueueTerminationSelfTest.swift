@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import FluidAudio
 import Foundation
@@ -180,3 +181,15 @@ final class ASRQueueTerminationTrace: @unchecked Sendable {
         }
     }
 }
+#else
+import Foundation
+enum ASRQueueTerminationSelfTest {
+    static let isRequested = false
+}
+final class ASRQueueTerminationTrace: @unchecked Sendable {
+    func workAssigned() {}
+    func workEnded() {}
+    func nativeEntered() {}
+    func nativeReturned(succeeded: Bool) {}
+}
+#endif

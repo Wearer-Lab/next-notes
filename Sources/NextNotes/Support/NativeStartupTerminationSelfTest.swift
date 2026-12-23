@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import FluidAudio
 import Foundation
@@ -268,3 +269,19 @@ final class StartupTerminationTrace: @unchecked Sendable {
         }
     }
 }
+#else
+import Foundation
+enum NativeStartupTerminationSelfTest {
+    static let isRequested = false
+    static func validateAssets(_ url: URL, pocket: Bool) throws -> URL { url }
+}
+final class StartupTerminationTrace: @unchecked Sendable {
+    init(autoQuit: Bool = false) {}
+    func taskEnded() {}
+    func loadEntered(pocket: Bool) {}
+    func loadReturned() {}
+    func assigned() {}
+    func readyPublished() {}
+    func warmEntered() {}
+}
+#endif

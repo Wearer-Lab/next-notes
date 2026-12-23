@@ -11,33 +11,33 @@ import SwiftUI
 /// speech and acceleration sections that follow are unchanged; they are about the same
 /// files, and splitting them into a second tab would only hide them.
 struct ModelsSettingsTab: View {
-    @State private var settings = Settings.shared
-    @State private var models = LocalModelStore.shared
-    @State private var library = ModelLibraryStore.shared
-    @State private var installed = InstalledModelLibrary.shared
-    @State private var roles = ModelRoleStore.shared
-    @State private var loadNotice = ModelLoadNotice.shared
-    @State private var pocket = PocketAgentVoice.shared
-    @State private var phononVoice = NativeAgentVoice.phonon
-    @State private var functionCalls = FunctionCallStore.shared
-    @State private var isSelectingVoice = false
-    @State private var showingVoiceBenchmarks = false
-    @State private var isPreviewing = false
-    @State private var previewTask: Task<Void, Never>?
-    @State private var previewOutput: OutputHandle?
-    @State private var catalog = OpenRouterCatalog.shared
-    @State private var openRouterKeyInput = ""
-    @State private var openRouterKeyStatus: String?
-    @State private var hasOpenRouterKey = false
-    @State private var isCheckingOpenRouterKey = true
-    @State private var isChangingOpenRouterKey = false
-    @State private var showingSpaceManager = false
+    @State var settings = Settings.shared
+    @State var models = LocalModelStore.shared
+    @State var library = ModelLibraryStore.shared
+    @State var installed = InstalledModelLibrary.shared
+    @State var roles = ModelRoleStore.shared
+    @State var loadNotice = ModelLoadNotice.shared
+    @State var pocket = PocketAgentVoice.shared
+    @State var phononVoice = NativeAgentVoice.phonon
+    @State var functionCalls = FunctionCallStore.shared
+    @State var isSelectingVoice = false
+    @State var showingVoiceBenchmarks = false
+    @State var isPreviewing = false
+    @State var previewTask: Task<Void, Never>?
+    @State var previewOutput: OutputHandle?
+    @State var catalog = OpenRouterCatalog.shared
+    @State var openRouterKeyInput = ""
+    @State var openRouterKeyStatus: String?
+    @State var hasOpenRouterKey = false
+    @State var isCheckingOpenRouterKey = true
+    @State var isChangingOpenRouterKey = false
+    @State var showingSpaceManager = false
     /// A model just made the runtime's file, waiting on the role question: the file alone
     /// does not change what answers, so "Use this one" must ask before it can promise.
-    @State private var rolePromptModel: InstalledLocalModel?
+    @State var rolePromptModel: InstalledLocalModel?
     /// The model a trial is running on right now, so the row can show progress and a
     /// second press cannot start a second multi-gigabyte load.
-    @State private var checkingModelID: String?
+    @State var checkingModelID: String?
 
     var body: some View {
         Form {
@@ -174,7 +174,7 @@ struct ModelsSettingsTab: View {
         }
     }
 
-    private var accessSheetBinding: Binding<Bool> {
+    var accessSheetBinding: Binding<Bool> {
         Binding(
             get: { library.accessRequest != nil },
             set: { if !$0 { library.accessRequest = nil } }
@@ -183,7 +183,7 @@ struct ModelsSettingsTab: View {
 
     // MARK: - Your Mac
 
-    private var yourMac: some View {
+    var yourMac: some View {
         Section {
             YourMacCard(hardware: library.hardware)
             if let message = loadNotice.message {
@@ -213,7 +213,7 @@ struct ModelsSettingsTab: View {
     /// embeddings, the wake phrase, the fast-listening engine) and FluidAudio's shared model
     /// cache (Parakeet, speaker models, and the two TTS voices), which several FluidAudio
     /// features on this Mac draw from.
-    private var diskUsage: some View {
+    var diskUsage: some View {
         Section {
             LabeledContent("Models are using") {
                 Text(diskUsageSentence)
@@ -227,23 +227,23 @@ struct ModelsSettingsTab: View {
         }
     }
 
-    private var diskUsageSentence: String {
+    var diskUsageSentence: String {
         let used = Self.directorySize(ModelSpec.directory) + Self.directorySize(Self.fluidAudioModelsRoot)
         let free = ModelDownloader.availableDiskBytes()
         guard used > 0 else { return "Nothing yet · \(Self.bytesText(free)) free on this Mac" }
         return "\(Self.bytesText(used)) · \(Self.bytesText(free)) free on this Mac"
     }
 
-    private static func bytesText(_ bytes: Int64) -> String {
+    static func bytesText(_ bytes: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: max(0, bytes), countStyle: .file)
     }
 
-    private static var fluidAudioModelsRoot: URL {
+    static var fluidAudioModelsRoot: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("FluidAudio/Models", isDirectory: true)
     }
 
-    private static func directorySize(_ url: URL) -> Int64 {
+    static func directorySize(_ url: URL) -> Int64 {
         guard let enumerator = FileManager.default.enumerator(
             at: url, includingPropertiesForKeys: [.fileSizeKey], options: [.skipsHiddenFiles]
         ) else { return 0 }
@@ -258,7 +258,7 @@ struct ModelsSettingsTab: View {
 
     // MARK: - Installed
 
-    private var installedModels: some View {
+    var installedModels: some View {
         Section {
             // Owner decision 2026-10-04: with MiniCPM installed it is the brain every role
             // defaults to, so the other built-in file is not offered as the next download.
@@ -396,73 +396,20 @@ struct ModelsSettingsTab: View {
     /// Reads the live row rather than the copy the caller holds: the role dialog opens
     /// with a snapshot taken before "Check it works" ran, and that snapshot still says
     /// "never tried".
-    private func canAnswer(_ model: InstalledLocalModel) -> Bool {
+    func canAnswer(_ model: InstalledLocalModel) -> Bool {
         if model.isBuiltIn { return true }
         let current = installed.model(withID: model.id) ?? model
         return (current.lastTrial?.answeredTokens ?? 0) > 0
     }
 
-    /// A runnable file whose own trial has not generated a token, and which is not already
-    /// answering turns. Choosing a model is a promise it answers, and only a trial can
-    /// make that promise.
-    private func needsCheck(_ model: InstalledLocalModel, answersTurns: Bool) -> Bool {
-        guard !model.isBuiltIn, model.isRunnable, !answersTurns else { return false }
-        return (model.lastTrial?.answeredTokens ?? 0) == 0
-    }
 
-    /// The "Check it works" affordance under an untried row, with the progress that keeps
-    /// the multi-gigabyte load honest.
-    private func checkRow(_ model: InstalledLocalModel) -> some View {
-        HStack(spacing: DS.Space.s) {
-            if checkingModelID == model.id {
-                ProgressView()
-                    .controlSize(.small)
-                Text("Checking \(model.displayName) works…")
-                    .font(DS.Font.caption)
-                    .foregroundStyle(DS.Color.textSecondary)
-            } else {
-                Button("Check it works") { check(model) }
-                    .font(DS.Font.caption)
-                Text("One real answer, before anything switches to it.")
-                    .font(DS.Font.caption)
-                    .foregroundStyle(DS.Color.textSecondary)
-            }
-        }
-    }
 
-    /// "Use this one" runs the trial first when the file has never answered, then makes it
-    /// active and asks about the role only if it did.
-    private func use(_ model: InstalledLocalModel) {
-        if canAnswer(model) {
-            library.makeActive(model)
-            rolePromptModel = model
-            return
-        }
-        guard checkingModelID == nil else { return }
-        checkingModelID = model.id
-        Task {
-            await library.checkModel(model)
-            checkingModelID = nil
-            if canAnswer(model) {
-                library.makeActive(model)
-                rolePromptModel = model
-            }
-        }
-    }
 
-    private func check(_ model: InstalledLocalModel) {
-        guard checkingModelID == nil else { return }
-        checkingModelID = model.id
-        Task {
-            await library.checkModel(model)
-            checkingModelID = nil
-        }
-    }
 
     /// Anything left half-fetched — the app was quit, the network dropped, Stop was pressed —
     /// shown as real disk usage with a way to get it back, since a `.part` file is otherwise
     /// invisible to everyone but Finder.
-    @ViewBuilder private var partialDownloadsList: some View {
+    @ViewBuilder var partialDownloadsList: some View {
         let partials = library.partialDownloads()
         if !partials.isEmpty {
             ForEach(partials) { partial in
@@ -480,25 +427,10 @@ struct ModelsSettingsTab: View {
         }
     }
 
-    /// Strips a file's own path down to the repository or release page it came from, for the
-    /// "Model card" link in a technical-details disclosure. Works for both the Hugging Face
-    /// `/resolve/<ref>/<path>` shape and GitHub's `/releases/download/<tag>/<file>` shape,
-    /// which is every model this tab downloads.
-    static func modelCardURL(for url: URL) -> URL {
-        let text = url.absoluteString
-        for marker in ["/resolve/", "/releases/"] {
-            if let range = text.range(of: marker) {
-                if let trimmed = URL(string: String(text[text.startIndex..<range.lowerBound])) {
-                    return trimmed
-                }
-            }
-        }
-        return url
-    }
 
     // MARK: - Recommended
 
-    private var recommendedModels: some View {
+    var recommendedModels: some View {
         Section {
             if library.isLoadingRecommended && library.recommended.isEmpty {
                 ProgressView("Looking for models that suit this Mac…")
@@ -524,7 +456,7 @@ struct ModelsSettingsTab: View {
 
     // MARK: - Search
 
-    private var findAModel: some View {
+    var findAModel: some View {
         Section {
             HStack(spacing: DS.Space.s) {
                 TextField("Search for a model by name", text: $library.searchText)
@@ -563,21 +495,10 @@ struct ModelsSettingsTab: View {
         }
     }
 
-    private func browseRow(_ listing: ModelListing) -> some View {
-        ModelBrowseRow(
-            listing: listing,
-            downloadState: library.state(for: listing.model.id),
-            // "On this Mac" means a model from this repo is installed — a projector or a
-            // draft head is not one, and must not hide the Download button.
-            isInstalled: installed.usableModels.contains { $0.id.hasPrefix(listing.model.id + "/") },
-            onDownload: { library.startDownload(listing.model) },
-            onCancel: { library.cancelDownload(listing.model.id) }
-        )
-    }
 
     // MARK: - Hearing you
 
-    private var hearingYou: some View {
+    var hearingYou: some View {
         Section {
             ModelStatusRow(
                 title: "Understanding speech",
@@ -634,7 +555,7 @@ struct ModelsSettingsTab: View {
 
     // MARK: - Tidying your words
 
-    private var tidyingYourWords: some View {
+    var tidyingYourWords: some View {
         Section {
             ModelStatusRow(
                 title: "S1-mini",
@@ -661,7 +582,7 @@ struct ModelsSettingsTab: View {
 
     // MARK: - Finding things (semantic search)
 
-    private var findingThings: some View {
+    var findingThings: some View {
         Section {
             Picker("Search by meaning", selection: embedderChoice) {
                 ForEach(KnowledgeEmbedderChoice.allCases) { choice in
@@ -708,11 +629,11 @@ struct ModelsSettingsTab: View {
         }
     }
 
-    private var selectedEmbedder: KnowledgeEmbedderChoice {
+    var selectedEmbedder: KnowledgeEmbedderChoice {
         KnowledgeEmbedderChoice(rawValue: settings.knowledgeEmbedder) ?? .none
     }
 
-    private var embedderChoice: Binding<KnowledgeEmbedderChoice> {
+    var embedderChoice: Binding<KnowledgeEmbedderChoice> {
         Binding(
             get: { selectedEmbedder },
             set: { choice in
@@ -722,25 +643,16 @@ struct ModelsSettingsTab: View {
         )
     }
 
-    private var embeddingRowState: LocalModelStore.State {
+    var embeddingRowState: LocalModelStore.State {
         models.embeddingModelChoice == selectedEmbedder
             ? models.embeddingModelState
             : (EmbeddingModels.isDownloaded(selectedEmbedder) ? .ready : .notDownloaded)
     }
 
-    /// Plain names for the two real choices. `KnowledgeEmbedderChoice.title` stays technical
-    /// (it names the model) for the disclosure and for places outside this tab.
-    private func plainEmbedderName(_ choice: KnowledgeEmbedderChoice) -> String {
-        switch choice {
-        case .none: "Off"
-        case .potion: "Fast search by meaning"
-        case .embeddinggemma: "Best search by meaning"
-        }
-    }
 
     // MARK: - Noticing things (fast listening)
 
-    private var noticingThings: some View {
+    var noticingThings: some View {
         Section {
             ModelStatusRow(
                 title: "Fast listening engine",
@@ -772,7 +684,7 @@ struct ModelsSettingsTab: View {
     /// reuse the same `ModelStatusRow` every other download uses. `FunctionCallStore` keeps
     /// its own richer status (it also has to describe "ready without the download, using the
     /// notes model instead"), which is why the translation lives here rather than there.
-    private var fastListeningState: LocalModelStore.State {
+    var fastListeningState: LocalModelStore.State {
         switch functionCalls.status {
         case .downloading(let fraction):
             .preparing("Downloading… \(Int(fraction * 100))%")
@@ -785,7 +697,7 @@ struct ModelsSettingsTab: View {
         }
     }
 
-    private enum VoiceEngine: String, CaseIterable, Identifiable {
+    enum VoiceEngine: String, CaseIterable, Identifiable {
         case phonon, pocket, apple
         var id: String { rawValue }
         var name: String {
@@ -803,7 +715,7 @@ struct ModelsSettingsTab: View {
         }
     }
 
-    private var speechSynthesis: some View {
+    var speechSynthesis: some View {
         Section {
             ForEach(VoiceEngine.allCases) { engine in
                 engineChoice(engine)
@@ -882,90 +794,16 @@ struct ModelsSettingsTab: View {
         }
     }
 
-    private func engineChoice(_ engine: VoiceEngine) -> some View {
-        let selected = settings.agentVoiceEngine == engine.rawValue
-        return Button {
-            select(engine)
-        } label: {
-            HStack(spacing: DS.Space.m) {
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(selected ? DS.Color.accent : DS.Color.textSecondary)
-                VStack(alignment: .leading, spacing: DS.Space.xxs) {
-                    Text(engine.name).font(DS.Font.callout)
-                    Text(engineStatus(engine)).font(DS.Font.caption)
-                        .foregroundStyle(DS.Color.textSecondary)
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: DS.Space.xxs) {
-                    Text(generationComparison(engine)).font(DS.Font.caption)
-                    Text(spaceComparison(engine)).font(DS.Font.caption)
-                        .foregroundStyle(DS.Color.textSecondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(DS.Space.s)
-            .background(DS.Color.groupedFill, in: RoundedRectangle(cornerRadius: DS.Radius.card))
-            .overlay {
-                RoundedRectangle(cornerRadius: DS.Radius.card)
-                    .strokeBorder(selected ? DS.Color.accent : DS.Color.separator,
-                                  lineWidth: DS.Size.voiceChoiceBorder)
-            }
-        }
-        .buttonStyle(.plain)
-        .disabled(voicePreparationInProgress)
-        .help("Use \(engine.name) for Agent speech")
-    }
 
-    private func engineStatus(_ engine: VoiceEngine) -> String {
-        switch engine {
-        case .phonon: phononVoice.isReady ? "Ready" : "137 MB download"
-        case .pocket: pocket.isReady ? "4 voices · ready" : "4 voices · download"
-        case .apple: "Built in fallback"
-        }
-    }
 
-    private var voicePreparationInProgress: Bool {
+    var voicePreparationInProgress: Bool {
         isSelectingVoice || pocket.isPreparing || phononVoice.isPreparing
     }
 
-    private func generationComparison(_ engine: VoiceEngine) -> String {
-        let wait: Double = switch engine {
-        case .phonon: 7.8
-        case .pocket: 59.0
-        case .apple: 9.0
-        }
-        return String(format: "First audio: %.0f ms", wait)
-    }
 
-    private func spaceComparison(_ engine: VoiceEngine) -> String {
-        let bytes: Double = switch engine {
-        case .phonon: 323_569_035
-        case .pocket: 454_246_490
-        case .apple: 0
-        }
-        if bytes == 0 { return "Built in" }
-        return String(format: "≈%.0f MB", bytes / 1_000_000)
-    }
 
-    private func select(_ engine: VoiceEngine) {
-        guard !voicePreparationInProgress else { return }
-        stopPreview()
-        isSelectingVoice = true
-        Task { @MainActor in
-            defer { isSelectingVoice = false }
-            switch engine {
-            case .apple: settings.agentVoiceEngine = engine.rawValue
-            case .pocket:
-                await pocket.prepare()
-                if pocket.isReady { settings.agentVoiceEngine = engine.rawValue }
-            case .phonon:
-                await phononVoice.prepare(download: true)
-                if phononVoice.isReady { settings.agentVoiceEngine = engine.rawValue }
-            }
-        }
-    }
 
-    private var activeVoiceDescription: String {
+    var activeVoiceDescription: String {
         switch settings.agentVoiceEngine {
         case "pocket": settings.agentPocketVoice.capitalized
         case "phonon": "Phonon · " + phononVoice.voiceName
@@ -975,25 +813,12 @@ struct ModelsSettingsTab: View {
         }
     }
 
-    private var voiceExplanation: String {
+    var voiceExplanation: String {
         "Phonon is the default local neural voice (7.8 ms first PCM). If not yet downloaded, Next Notes automatically falls back to Pocket TTS or macOS system speech."
     }
 
-    private func startPreview() {
-        guard canPreviewVoice else { return }
-        let synthesizer = AgentSpeechSynthesizer.shared
-        previewOutput = OutputScheduler.shared.speakSessionless("Hi, I'm Next. I can check your calendar and help with your notes.")
-        isPreviewing = true
-        previewTask?.cancel()
-        previewTask = Task { @MainActor in
-            while !Task.isCancelled && synthesizer.isSpeaking {
-                try? await Task.sleep(for: .milliseconds(100))
-            }
-            if !Task.isCancelled { isPreviewing = false }
-        }
-    }
 
-    private var canPreviewVoice: Bool {
+    var canPreviewVoice: Bool {
         switch settings.agentVoiceEngine {
         case "pocket": pocket.isReady && !pocket.isPreparing
         case "phonon": phononVoice.isReady && !phononVoice.isPreparing
@@ -1001,15 +826,8 @@ struct ModelsSettingsTab: View {
         }
     }
 
-    private func stopPreview() {
-        previewTask?.cancel()
-        previewTask = nil
-        if isPreviewing { previewOutput?.cancel() }
-        previewOutput = nil
-        isPreviewing = false
-    }
 
-    private var availableVoices: [AVSpeechSynthesisVoice] {
+    var availableVoices: [AVSpeechSynthesisVoice] {
         AVSpeechSynthesisVoice.speechVoices()
             .filter { $0.language.hasPrefix("en-") }
             .sorted { lhs, rhs in
@@ -1018,13 +836,6 @@ struct ModelsSettingsTab: View {
             }
     }
 
-    private func qualityLabel(_ voice: AVSpeechSynthesisVoice) -> String {
-        switch voice.quality {
-        case .premium: " · Premium"
-        case .enhanced: " · Enhanced"
-        default: ""
-        }
-    }
 
 }
 
@@ -1034,7 +845,7 @@ struct ModelsSettingsTab: View {
 /// refuses — but Cancel is the primary button, because nothing useful happens if they
 /// continue. Deliberately separate from `ModelDownloadConfirmSheet`: that sheet is about how
 /// a model will feel once it runs, and this one is about the fact that it will not.
-private struct UnsupportedModelDownloadSheet: View {
+struct UnsupportedModelDownloadSheet: View {
     let pending: ModelLibraryStore.PendingDownload
     let refusal: ModelSupportRefusal
     let onDownloadAnyway: () -> Void
@@ -1072,13 +883,13 @@ private struct UnsupportedModelDownloadSheet: View {
 /// link to read more. Collapsed by default, same idiom as `ModelBrowseRow`'s own "Technical
 /// details" in the Hugging Face browse list, so a person who never opens it sees one plain
 /// row and a person who does gets the same shape everywhere.
-private struct ModelTechnicalDetails: View {
+struct ModelTechnicalDetails: View {
     let modelID: String
     let licenceName: String
     let licenceURL: URL?
     let modelCardURL: URL
 
-    @State private var isExpanded = false
+    @State var isExpanded = false
 
     var body: some View {
         DisclosureGroup("Technical details", isExpanded: $isExpanded) {

@@ -48,7 +48,7 @@ final class LongFormRenderer {
     }
 
     /// One synthesized clause. The sample rate is the engine's own — 24 kHz for both
-    /// Pocket and Kokoro — and must not change mid-script.
+    /// Phonon31m and PocketTTS — and must not change mid-script.
     struct Audio: Sendable, Equatable {
         var samples: [Float]
         var sampleRate: Double
@@ -423,7 +423,7 @@ enum LongFormSynthesisFactory {
     /// The production synthesis closure.
     ///
     /// Engine choice, in order: what the user set in Settings, then — when the setting
-    /// is Apple's voice, which cannot render offline — whichever of Pocket or Kokoro is
+    /// is Apple's voice, which cannot render offline — whichever of Phonon31m or PocketTTS is
     /// already loaded in this process. If neither is, this throws `.voiceUnavailable`
     /// rather than asking FluidAudio's manager to fetch a model nobody chose at 06:00.
     static func live() -> LongFormRenderer.Synthesis {

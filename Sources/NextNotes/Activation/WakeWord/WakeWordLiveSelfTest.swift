@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import FluidAudio
 
@@ -469,3 +470,14 @@ enum WakeWordLiveSelfTest {
         return manifest.phrase
     }
 }
+#else
+enum WakeWordLiveSelfTest {
+    static var liveFixturesDirectory: URL {
+        AppIdentity.applicationSupportDirectory
+            .appendingPathComponent("WakeWord/LiveFixtures", isDirectory: true)
+    }
+    static let captureFileExtensions: Set<String> = ["wav", "aiff", "caf"]
+    @MainActor
+    static func currentManifestPhrase() -> String? { nil }
+}
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import Dispatch
 
@@ -109,6 +110,14 @@ final class MemoryPressureFlag: @unchecked Sendable {
 /// 0 → 1.0 after a `cat`, and back to 0 within two minutes under the owner's pressure).
 /// Sampling keeps it off the clock: 512 single-page calls measured 0.49 ms on the 1.56 GB file,
 /// against 34 ms for every page.
+#else
+import Foundation
+enum CleanupPressureProbe {
+    static func sample() async {}
+    static func sample<T>(scheduler: T) async -> String { "" }
+}
+#endif
+
 enum WeightPageResidency {
     static let defaultSamples = 512
 

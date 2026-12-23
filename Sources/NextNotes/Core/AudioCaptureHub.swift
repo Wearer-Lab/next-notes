@@ -23,10 +23,10 @@ final class AudioCaptureHub {
     }
 
     /// True while the shared input engine is running.
-    private(set) var isRunning = false
+    var isRunning = false
     /// How many times the input engine has been started. Overlapping subscribers
     /// must not increment this above one until a full stop.
-    private(set) var inputEngineStarts = 0
+    var inputEngineStarts = 0
 
     /// AEC mode for live microphone capture (Roadmap 02 V2.3).
     /// Software SpeexEcho remains the multi-consumer default; hardware
@@ -44,25 +44,25 @@ final class AudioCaptureHub {
     /// without treating resampler output as if it began at the same sample.
     var nativeInputFormatForDiagnostics: AVAudioFormat { engine.inputNode.outputFormat(forBus: 0) }
 
-    private var engine = AVAudioEngine()
-    private var sinkNode: AVAudioSinkNode?
-    private var sinkRing: AudioSinkCaptureRing?
-    private var configurationObserver: NSObjectProtocol?
-    private var configurationGeneration = 0
-    private let lock = NSLock()
+    var engine = AVAudioEngine()
+    var sinkNode: AVAudioSinkNode?
+    var sinkRing: AudioSinkCaptureRing?
+    var configurationObserver: NSObjectProtocol?
+    var configurationGeneration = 0
+    let lock = NSLock()
     /// Read from the audio thread under `lock`; mutated only from MainActor under `lock`.
-    private nonisolated(unsafe) var slots: [Consumer: Slot] = [:]
+    nonisolated(unsafe) var slots: [Consumer: Slot] = [:]
     /// When true, engine start/stop is bookkeeping only — used by `runSelfTest`.
-    private let probe: Bool
+    let probe: Bool
     /// Opt-in hardware-sized microphone callbacks. The existing input tap
     /// remains the default until microphone, dictation, and rapid-turn probes
     /// validate this graph on the machine's actual input route.
-    private var sinkSelected: Bool {
+    var sinkSelected: Bool {
         !probe && (CommandLine.arguments.contains("--capture-sink")
             || CommandLine.arguments.contains("--selftest-microphone-sink"))
     }
 
-    private struct Slot {
+    struct Slot {
         let outputFormat: AVAudioFormat
         let onBuffer: @Sendable (AudioChunk) -> Void
         let onLevel: @Sendable (Float) -> Void
@@ -87,7 +87,7 @@ final class AudioCaptureHub {
         micFrameShape.recordCaptureStarted(captureStartedHostTime)
     }
 
-    private func observeEngineConfiguration() {
+    func observeEngineConfiguration() {
         if let configurationObserver {
             NotificationCenter.default.removeObserver(configurationObserver)
         }
@@ -107,7 +107,7 @@ final class AudioCaptureHub {
         }
     }
 
-    private func recoverAfterConfigurationChange() {
+    func recoverAfterConfigurationChange() {
         let subscribers = activeConsumers.count
         Log.audio.info("capture hub configuration changed — rebuilding for \(subscribers) consumer(s)")
         if !probe {
@@ -128,7 +128,7 @@ final class AudioCaptureHub {
         restartSubscribers()
     }
 
-    private func restartSubscribers() {
+    func restartSubscribers() {
         do {
             try rebuildWorkers()
             try startEngine()
@@ -152,7 +152,7 @@ final class AudioCaptureHub {
         }
     }
 
-    private func makeWorker(
+    func makeWorker(
         for consumer: Consumer,
         outputFormat: AVAudioFormat,
         onBuffer: @escaping @Sendable (AudioChunk) -> Void,
@@ -187,7 +187,7 @@ final class AudioCaptureHub {
         )
     }
 
-    private func rebuildWorkers() throws {
+    func rebuildWorkers() throws {
         lock.lock()
         let previous = slots
         lock.unlock()
@@ -283,7 +283,7 @@ final class AudioCaptureHub {
         }
     }
 
-    private func takeSlot(_ consumer: Consumer) -> (Slot?, Bool) {
+    func takeSlot(_ consumer: Consumer) -> (Slot?, Bool) {
         lock.lock()
         let slot = slots.removeValue(forKey: consumer)
         let shouldStop = slots.isEmpty && isRunning
@@ -316,7 +316,7 @@ final class AudioCaptureHub {
 
     // MARK: - Engine
 
-    private func startEngine() throws {
+    func startEngine() throws {
         guard !isRunning || (!probe && !engine.isRunning) else { return }
         inputEngineStarts += 1
         if probe {
@@ -371,7 +371,7 @@ final class AudioCaptureHub {
         Log.audio.info("capture hub started — native \(native.sampleRate)Hz · \(self.sinkSelected ? "sink" : "tap") shared input")
     }
 
-    private func stopEngine() {
+    func stopEngine() {
         guard isRunning else { return }
         if !probe {
             engine.inputNode.removeTap(onBus: 0)
@@ -390,7 +390,7 @@ final class AudioCaptureHub {
     /// Construct the callback outside MainActor isolation. `installTap` invokes it on
     /// Core Audio's realtime queue; a closure formed in `startEngine()` inherits
     /// MainActor and traps there in release builds before `fanOut` can run.
-    nonisolated private static func makeTapCallback(
+    nonisolated static func makeTapCallback(
         for hub: AudioCaptureHub
     ) -> @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void {
         { [weak hub] buffer, time in
@@ -400,7 +400,7 @@ final class AudioCaptureHub {
 
     /// AVAudioSinkNode calls this on Core Audio's realtime queue. Forming the
     /// closure in startEngine() would inherit MainActor isolation and trap.
-    nonisolated private static func makeSinkCallback(
+    nonisolated static func makeSinkCallback(
         for ring: AudioSinkCaptureRing
     ) -> AVAudioSinkNodeReceiverBlock {
         { timestamp, frames, inputData in
@@ -409,7 +409,7 @@ final class AudioCaptureHub {
         }
     }
 
-    nonisolated private static func makeSinkDelivery(
+    nonisolated static func makeSinkDelivery(
         for hub: AudioCaptureHub
     ) -> @Sendable (AVAudioPCMBuffer, UInt64?) -> Void {
         { [weak hub] buffer, hostTime in
@@ -417,7 +417,7 @@ final class AudioCaptureHub {
         }
     }
 
-    nonisolated private static func makeSinkOverflow(
+    nonisolated static func makeSinkOverflow(
         for hub: AudioCaptureHub
     ) -> @Sendable (Int) -> Void {
         { [weak hub] count in hub?.reportSourceOverflow(count) }
@@ -432,7 +432,7 @@ final class AudioCaptureHub {
         fanOut(buffer, captureHostTime: captureHostTime)
     }
 
-    nonisolated private func fanOut(_ buffer: AVAudioPCMBuffer, captureHostTime: UInt64? = nil) {
+    nonisolated func fanOut(_ buffer: AVAudioPCMBuffer, captureHostTime: UInt64? = nil) {
         lock.lock()
         let snapshot = Array(slots.values)
         lock.unlock()
@@ -449,7 +449,7 @@ final class AudioCaptureHub {
         }
     }
 
-    nonisolated private func reportSourceOverflow(_ count: Int) {
+    nonisolated func reportSourceOverflow(_ count: Int) {
         lock.lock()
         let callbacks = slots.values.map(\.onOverflow)
         lock.unlock()
@@ -466,39 +466,39 @@ final class AudioCaptureHub {
 /// gets a larger lane because a missed packet would be absent from both live ASR and
 /// `audio.caf`; wake and dictation retain the short-latency eight-packet lane. Overflow
 /// is coalesced and reported on a utility queue; the expensive work remains on the lane.
-private final class AudioCaptureDeliveryWorker: @unchecked Sendable {
+final class AudioCaptureDeliveryWorker: @unchecked Sendable {
     /// The normal lane has eight packets. The meeting lane has 256 native tap packets,
     /// about twelve seconds at 2048 frames/44.1 kHz, bounded to a few MB of audio.
     /// Sustained overload is still reported instead of silently corrupting a recording.
-    private let maxPending: Int
+    let maxPending: Int
 
-    private struct Item: @unchecked Sendable {
+    struct Item: @unchecked Sendable {
         let source: AVAudioPCMBuffer
         let level: Float
         let captureHostTime: UInt64?
     }
 
-    private let queue = DispatchQueue(
+    let queue = DispatchQueue(
         label: "ai.pivotstudio.nextnotes.audio-delivery",
         qos: .userInitiated
     )
-    private let lock = NSLock()
-    private let outputFormat: AVAudioFormat
-    private let converter: AudioConversionStream?
+    let lock = NSLock()
+    let outputFormat: AVAudioFormat
+    let converter: AudioConversionStream?
     /// Frame-shape facts for the meeting consumer; nil for every other
     /// subscriber, so wake and dictation record nothing extra.
-    private let frameShape: MeetingFrameShapeAccumulator?
-    private let onBuffer: @Sendable (AudioChunk) -> Void
-    private let onLevel: @Sendable (Float) -> Void
-    private let onOverflow: @Sendable (Int) -> Void
-    private var pending = 0
-    private var isAccepting = true
-    private var isActive = true
-    private var dropped = 0
-    private var overflowReportScheduled = false
+    let frameShape: MeetingFrameShapeAccumulator?
+    let onBuffer: @Sendable (AudioChunk) -> Void
+    let onLevel: @Sendable (Float) -> Void
+    let onOverflow: @Sendable (Int) -> Void
+    var pending = 0
+    var isAccepting = true
+    var isActive = true
+    var dropped = 0
+    var overflowReportScheduled = false
     /// Includes a report already claimed by the utility callback but not yet
     /// delivered. Stop waits for it before Session inspects the capture-loss count.
-    private let overflowReports = DispatchGroup()
+    let overflowReports = DispatchGroup()
 
     init(
         maxPending: Int,
@@ -565,7 +565,7 @@ private final class AudioCaptureDeliveryWorker: @unchecked Sendable {
     /// Claims any pending count exactly once. A utility callback queued before Stop
     /// will see zero and do nothing if the drain claimed it first. If that callback
     /// already claimed it, `overflowReports` still waits for its delivery.
-    private func flushOverflow() {
+    func flushOverflow() {
         lock.lock()
         let count = dropped
         dropped = 0
@@ -594,7 +594,7 @@ private final class AudioCaptureDeliveryWorker: @unchecked Sendable {
         return drained
     }
 
-    private func deliver(_ item: Item) {
+    func deliver(_ item: Item) {
         defer {
             lock.lock()
             pending = max(0, pending - 1)
@@ -680,345 +680,5 @@ private final class AudioCaptureDeliveryWorker: @unchecked Sendable {
             signature: nil
         )
         onBuffer(AudioChunk(buffer: delivered, captureHostTime: item.captureHostTime))
-    }
-}
-
-extension AudioCaptureHub {
-    /// Checks the real input tap and its 16 kHz delivery independently. A model-only
-    /// capture probe cannot detect a microphone that stopped delivering after an OS or
-    /// default-input change. Run as an app through LaunchServices for the real TCC grant.
-    static func runLiveMicrophoneSelfTest() async -> (Bool, String) {
-        guard await Permissions.requestMicrophone() else {
-            return (false, "MICROPHONE_FAILED: microphone permission denied")
-        }
-        let native = shared.engine.inputNode.outputFormat(forBus: 0)
-        guard native.sampleRate > 0, native.channelCount > 0,
-              let target = AVAudioFormat(
-                commonFormat: .pcmFormatFloat32,
-                sampleRate: 16_000,
-                channels: 1,
-                interleaved: false
-              ) else {
-            return (false, "MICROPHONE_FAILED: input format unavailable")
-        }
-
-        let raw = LiveCaptureRecorder()
-        let converted = LiveCaptureRecorder()
-        let rawID = Consumer.client(UUID())
-        let convertedID = Consumer.client(UUID())
-        do {
-            try shared.subscribe(rawID, outputFormat: native, onBuffer: { raw.record($0) })
-            try shared.subscribe(convertedID, outputFormat: target, onBuffer: { converted.record($0) })
-        } catch {
-            shared.unsubscribe(rawID)
-            shared.unsubscribe(convertedID)
-            return (false, "MICROPHONE_FAILED: capture start: \(error.localizedDescription)")
-        }
-        try? await Task.sleep(for: .seconds(1))
-        let beforeRestart = (raw.snapshot(), converted.snapshot())
-        raw.reset()
-        converted.reset()
-        shared.recoverAfterConfigurationChange()
-        try? await Task.sleep(for: .seconds(2))
-        shared.unsubscribe(rawID)
-        shared.unsubscribe(convertedID)
-        let source = raw.snapshot()
-        let output = converted.snapshot()
-        let detail = "native \(Int(native.sampleRate))Hz \(source.buffers) buffers/\(source.samples) samples peak \(source.peak); 16kHz \(output.buffers) buffers/\(output.samples) samples peak \(output.peak)"
-        let passed = beforeRestart.0.samples > 0 && beforeRestart.1.samples > 0
-            && beforeRestart.0.peak > 0 && beforeRestart.1.peak > 0
-            && source.samples > 0 && output.samples > 0
-            && source.peak > 0 && output.peak > 0
-        return (passed, "MICROPHONE_\(passed ? "OK" : "FAILED"): \(detail)")
-    }
-
-    /// Structural probe of the fan-out owner. Never calls `RunLog.record`.
-    ///
-    /// Exposed by `--selftest-capture` in `NextNotesApp.runRequestedSelfTest`.
-    /// ```
-    @discardableResult
-    static func runSelfTest() async -> Bool {
-        var failures = AudioSinkCaptureRing.selfTestFailures()
-
-        let format = AVAudioFormat(
-            commonFormat: .pcmFormatFloat32,
-            sampleRate: 16_000,
-            channels: 1,
-            interleaved: false
-        )
-        guard let format else {
-            print("CAPTURE_WRONG: no 16 kHz format for probe")
-            print("CAPTURE_FAILED")
-            return false
-        }
-
-        let hub = AudioCaptureHub(probe: true)
-        let sink: @Sendable (AudioChunk) -> Void = { _ in }
-        let level: @Sendable (Float) -> Void = { _ in }
-
-        do {
-            try hub.subscribe(.wake, outputFormat: format, onBuffer: sink, onLevel: level)
-            try hub.subscribe(.meeting, outputFormat: format, onBuffer: sink, onLevel: level)
-        } catch {
-            failures.append("subscribe failed: \(error.localizedDescription)")
-        }
-
-        if hub.inputEngineStarts != 1 {
-            failures.append(
-                "two input engines would start (engine starts=\(hub.inputEngineStarts))"
-            )
-        }
-
-        // Exercise the actual asynchronous delivery lane. The handler deliberately runs
-        // slowly while the tap submits more work than the bounded queue can hold: callbacks
-        // must stay ordered and at least one item must be reported as dropped.
-        let delivered = CaptureSelfTestRecorder()
-        let consumer = Consumer.client(UUID())
-        do {
-            try hub.subscribe(
-                consumer,
-                outputFormat: format,
-                onBuffer: { chunk in
-                    delivered.append(AudioConversion.samples(of: chunk.buffer).first ?? -1,
-                                     hostTime: chunk.captureHostTime)
-                    Thread.sleep(forTimeInterval: 0.01)
-                },
-                onOverflow: { count in delivered.overflow(count) }
-            )
-            for index in 0..<32 {
-                guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 32) else { break }
-                buffer.frameLength = 32
-                buffer.floatChannelData?[0].initialize(repeating: Float(index), count: 32)
-                hub.fanOut(buffer, captureHostTime: UInt64(index + 1000))
-            }
-            try? await Task.sleep(for: .milliseconds(250))
-            let report = delivered.snapshot()
-            if report.values.isEmpty {
-                failures.append("delivery worker produced no callback")
-            }
-            if report.values != report.values.sorted() {
-                failures.append("delivery worker reordered buffers")
-            }
-            if report.hostTimes != report.values.map({ UInt64($0) + 1000 }) {
-                failures.append("delivery worker lost or reassigned microphone timestamps")
-            }
-            if report.overflow == 0 {
-                failures.append("delivery worker accepted an unbounded backlog")
-            }
-        } catch {
-            failures.append("delivery worker subscribe failed: \(error.localizedDescription)")
-        }
-        hub.unsubscribe(consumer)
-        if !hub.isSubscribed(.wake) {
-            failures.append("wake consumer disabled while meeting consumer is on")
-        }
-        if !hub.isSubscribed(.meeting) {
-            failures.append("meeting consumer missing after subscribe")
-        }
-
-        // A short scheduling stall must not punch holes in a meeting's *file* as
-        // well as its live transcript. The ordinary eight-packet lane above should
-        // overflow; the meeting lane must retain the same 32-packet burst in order,
-        // including every packet still queued when Stop unsubscribes it.
-        let meetingDelivery = CaptureSelfTestRecorder()
-        do {
-            try hub.subscribe(
-                .meeting,
-                outputFormat: format,
-                onBuffer: { chunk in
-                    meetingDelivery.append(
-                        AudioConversion.samples(of: chunk.buffer).first ?? -1,
-                        hostTime: chunk.captureHostTime)
-                    Thread.sleep(forTimeInterval: 0.01)
-                },
-                onOverflow: { count in meetingDelivery.overflow(count) }
-            )
-            for index in 0..<32 {
-                guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 32) else { break }
-                buffer.frameLength = 32
-                buffer.floatChannelData?[0].initialize(repeating: Float(index), count: 32)
-                hub.fanOut(buffer, captureHostTime: UInt64(index + 2000))
-            }
-            let drained = await hub.unsubscribeAndDrain(.meeting)
-            let report = meetingDelivery.snapshot()
-            if !drained || report.values != (0..<32).map({ Float($0) }) || report.overflow != 0 {
-                failures.append("meeting Stop lost queued audio (\(report.values.count)/32, drops=\(report.overflow), drained=\(drained))")
-            }
-            try hub.subscribe(.meeting, outputFormat: format, onBuffer: sink, onLevel: level)
-        } catch {
-            failures.append("meeting delivery subscribe failed: \(error.localizedDescription)")
-        }
-
-        // Overflow is reported from a utility queue. A Stop that only drains the
-        // audio queue can return before that report reaches the meeting's loss count.
-        // Force overflow in a one-packet worker, then require the exact count at
-        // return and no delayed duplicate from its already queued report callback.
-        // The controller's real key-up boundary must retain accepted dictation packets.
-        // Block its first callback so the two final packets are certainly queued at Stop.
-        let dictationDelivery = CaptureSelfTestRecorder()
-        let callbackEntered = CleanupAdmission()
-        let resumeCallback = DispatchSemaphore(value: 0)
-        do {
-            try hub.subscribe(.dictation, outputFormat: format, onBuffer: { chunk in
-                let value = AudioConversion.samples(of: chunk.buffer).first ?? -1
-                if value == 0 {
-                    callbackEntered.admit()
-                    _ = resumeCallback.wait(timeout: .now() + 2)
-                }
-                dictationDelivery.append(value, hostTime: chunk.captureHostTime)
-            })
-            for index in 0..<3 {
-                guard let packet = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 32) else { break }
-                packet.frameLength = 32
-                packet.floatChannelData?[0].initialize(repeating: Float(index), count: 32)
-                hub.feedForTesting(packet, captureHostTime: UInt64(index + 3000))
-                if index == 0,
-                   await withBoundedWait(.seconds(2), { await callbackEntered.wait() }) != true {
-                    failures.append("dictation Stop fixture never entered capture callback")
-                }
-            }
-            let stopped = DictationController.stopDictationCapture(on: hub)
-            if hub.isSubscribed(.dictation) {
-                failures.append("dictation Stop did not close microphone admission immediately")
-            }
-            resumeCallback.signal()
-            let drained = await stopped.value
-            let report = dictationDelivery.snapshot()
-            if !drained || report.values != [0, 1, 2] {
-                failures.append("dictation key-up lost accepted tail packets (\(report.values), drained=\(drained))")
-            }
-        } catch {
-            resumeCallback.signal()
-            failures.append("dictation Stop fixture failed: \(error.localizedDescription)")
-        }
-
-        let overflowAtStop = CaptureSelfTestRecorder()
-        let overflowWorker = AudioCaptureDeliveryWorker(
-            maxPending: 1,
-            outputFormat: format,
-            converter: nil,
-            onBuffer: { _ in Thread.sleep(forTimeInterval: 0.02) },
-            onLevel: { _ in },
-            onOverflow: { count in overflowAtStop.overflow(count) }
-        )
-        if let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 32) {
-            buffer.frameLength = 32
-            var rejected = 0
-            for _ in 0..<16 {
-                if !overflowWorker.enqueue(source: buffer, level: 0) { rejected += 1 }
-            }
-            let drained = await overflowWorker.drainAndStop(timeout: 1)
-            let atReturn = overflowAtStop.snapshot().overflow
-            try? await Task.sleep(for: .milliseconds(30))
-            let afterReturn = overflowAtStop.snapshot().overflow
-            if !drained || rejected == 0 || atReturn != rejected || afterReturn != rejected {
-                failures.append("Stop missed or doubled overflow (dropped=\(rejected), at return=\(atReturn), later=\(afterReturn), drained=\(drained))")
-            }
-        } else {
-            failures.append("overflow drain fixture buffer unavailable")
-        }
-
-        // Dictation path must not leave the old hold latch set without a hub seat.
-        WakeWordAudioMonitor.shared.beginHold()
-        do {
-            try hub.subscribe(.dictation, outputFormat: format, onBuffer: sink, onLevel: level)
-        } catch {
-            failures.append("dictation subscribe failed: \(error.localizedDescription)")
-        }
-        let holders = WakeWordAudioMonitor.shared.holders
-        let wakeOnHub = hub.isSubscribed(.wake)
-        if holders > 0 && !wakeOnHub {
-            failures.append(
-                "dictation start left wake holders=\(holders) with no hub subscription"
-            )
-        }
-        // beginHold is a no-op now; holders must stay zero.
-        if holders > 0 {
-            failures.append("beginHold still increments holders (=\(holders))")
-        }
-        if hub.inputEngineStarts != 1 {
-            failures.append(
-                "dictation subscribe started a second input engine (starts=\(hub.inputEngineStarts))"
-            )
-        }
-
-        // A route change must preserve all active subscribers while opening a fresh
-        // engine. A cached isRunning flag used to leave wake alive on paper and dead
-        // on the microphone after macOS stopped AVAudioEngine.
-        hub.recoverAfterConfigurationChange()
-        if hub.inputEngineStarts != 2 {
-            failures.append("configuration change did not restart input engine")
-        }
-        if !hub.isSubscribed(.wake) || !hub.isSubscribed(.meeting)
-            || !hub.isSubscribed(.dictation) {
-            failures.append("configuration change lost a microphone subscriber")
-        }
-
-        hub.unsubscribe(.dictation)
-        hub.unsubscribe(.meeting)
-        hub.unsubscribe(.wake)
-        WakeWordAudioMonitor.shared.endHold()
-
-        for failure in failures {
-            print("CAPTURE_WRONG: \(failure)")
-        }
-        print(failures.isEmpty ? "CAPTURE_OK" : "CAPTURE_FAILED")
-        return failures.isEmpty
-    }
-}
-
-private final class LiveCaptureRecorder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var buffers = 0
-    private var samples = 0
-    private var peak: Float = 0
-
-    func record(_ chunk: AudioChunk) {
-        let values = AudioConversion.samples(of: chunk.buffer)
-        lock.lock()
-        buffers += 1
-        samples += values.count
-        for value in values { peak = max(peak, abs(value)) }
-        lock.unlock()
-    }
-
-    func snapshot() -> (buffers: Int, samples: Int, peak: Float) {
-        lock.lock()
-        defer { lock.unlock() }
-        return (buffers, samples, peak)
-    }
-
-    func reset() {
-        lock.lock()
-        buffers = 0
-        samples = 0
-        peak = 0
-        lock.unlock()
-    }
-}
-
-private final class CaptureSelfTestRecorder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var values: [Float] = []
-    private var hostTimes: [UInt64] = []
-    private var overflowCount = 0
-
-    func append(_ value: Float, hostTime: UInt64? = nil) {
-        lock.lock()
-        values.append(value)
-        hostTimes.append(hostTime ?? 0)
-        lock.unlock()
-    }
-
-    func overflow(_ count: Int) {
-        lock.lock()
-        overflowCount += count
-        lock.unlock()
-    }
-
-    func snapshot() -> (values: [Float], overflow: Int, hostTimes: [UInt64]) {
-        lock.lock()
-        defer { lock.unlock() }
-        return (values, overflowCount, hostTimes)
     }
 }

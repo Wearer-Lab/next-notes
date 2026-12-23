@@ -65,3 +65,39 @@ jobs:
             exit 1
           fi
           echo "Spoken-form vectors match."
+
+      - name: Test NextNotesCore modular targets
+        run: swift test --build-system native --filter NextNotesCoreTests
+
+      - name: Build BenchmarksHarness
+        run: cd Benchmarks/BenchmarksHarness && swift build
+
+      - name: Run static architecture & benchmark ratchets
+        run: |
+          test $(grep -rn "RunLoop\.main\.run" Sources/NextNotes --exclude="*SelfTest*" --exclude="*Probe*" --exclude="*Benchmark*" | wc -l) -eq 0
+          ! grep -q "mlx-audio-swift" Package.swift
+          ! grep -rnE "mlx-audio-swift|Kokoro|Whistle|Parakeet.*Redux|Qwen3-ASR|Qwen3-TTS" Sources/NextNotes --exclude="*SelfTest*" --exclude="*Probe*" --exclude="*Benchmark*" --exclude="*LiveEval*"
+          python3 -c 'import pathlib, sys; root=pathlib.Path("Sources/NextNotes"); bad=[str(p) for p in sorted(root.rglob("*.swift")) if any(k in p.name for k in ("SelfTest","Probe","LiveEval")) and p.name!="LlamaLoadProbe.swift" and "#if DEBUG || NEXTNOTES_SELFTEST" not in p.read_text(encoding="utf-8", errors="ignore")]; sys.exit("Unguarded: " + ", ".join(bad)) if bad else print("All SelfTest/Probe/LiveEval files gated.")'
+          python3 -c 'import pathlib, sys; root=pathlib.Path("Sources/NextNotes"); bad=[(str(p), len(p.read_text(encoding="utf-8", errors="ignore").splitlines())) for p in sorted(root.rglob("*.swift")) if not any(k in p.name for k in ("SelfTest","Probe","LiveEval")) and len(p.read_text(encoding="utf-8", errors="ignore").splitlines()) > 1000]; sys.exit("Oversized: " + str(bad)) if bad else print("All shipping Swift files <= 1,000 LOC.")'
+          python3 Scripts/generate-benchmarks-md.py --check
+
+  security-and-workflow-hygiene:
+    name: Security & Workflow Hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run actionlint
+        uses: raven-actions/actionlint@v2
+      - name: Run gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run zizmor
+        uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+        with:
+          advanced-security: false

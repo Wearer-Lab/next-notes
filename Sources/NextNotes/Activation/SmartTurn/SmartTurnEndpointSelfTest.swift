@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Authored producer controls; no model latency claim.
@@ -105,3 +106,8 @@ enum SmartTurnEndpointSelfTest {
         return failures
     }
 }
+#else
+enum SmartTurnEndpointSelfTest {
+    static func failures() async -> [String] { [] }
+}
+#endif

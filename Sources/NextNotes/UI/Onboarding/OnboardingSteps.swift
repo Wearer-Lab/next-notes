@@ -14,13 +14,13 @@ import SwiftUI
 // MARK: - 1. Welcome
 
 struct OnboardingWelcomeStep: View {
-    @Environment(\.onboardingVisualFixture) private var visualFixture
+    @Environment(\.onboardingVisualFixture) var visualFixture
     let onContinue: () -> Void
 
-    @State private var identity = AgentIdentityStore.shared
-    @State private var name = AgentIdentityStore.shared.name
-    @State private var avatar = AgentIdentityStore.shared.avatar
-    @FocusState private var isNameFocused: Bool
+    @State var identity = AgentIdentityStore.shared
+    @State var name = AgentIdentityStore.shared.name
+    @State var avatar = AgentIdentityStore.shared.avatar
+    @FocusState var isNameFocused: Bool
 
     var body: some View {
         OnboardingScreen(
@@ -93,7 +93,7 @@ struct OnboardingWelcomeStep: View {
 
     /// Saving an empty field would leave the assistant nameless everywhere it is mentioned,
     /// so an empty field means "keep the one you had" rather than "erase it".
-    private func commit() {
+    func commit() {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty, trimmed != identity.name {
             identity.setDisplayName(trimmed)
@@ -110,7 +110,7 @@ struct OnboardingWelcomeStep: View {
 
     /// Saved as it is generated, not on Continue: the face on screen is the one that was
     /// chosen, and quitting setup halfway should not throw it away.
-    private func generate() {
+    func generate() {
         avatar = .random()
         identity.setAvatar(avatar)
     }
@@ -119,21 +119,21 @@ struct OnboardingWelcomeStep: View {
 // MARK: - 2. Dictation
 
 struct OnboardingDictationStep: View {
-    @Environment(\.onboardingVisualFixture) private var visualFixture
+    @Environment(\.onboardingVisualFixture) var visualFixture
     let controller: DictationController
     let onContinue: () -> Void
 
-    @State private var hasMicrophone = Permissions.hasMicrophone
-    @State private var hasAccessibility = Permissions.hasAccessibility
-    @State private var isAskingMicrophone = false
+    @State var hasMicrophone = Permissions.hasMicrophone
+    @State var hasAccessibility = Permissions.hasAccessibility
+    @State var isAskingMicrophone = false
     /// Set when the user is sent to System Settings. Only after that, and only after a
     /// decent interval, is the stale-grant explanation offered — showing it up front would
     /// teach somebody that the thing they have not tried yet is broken.
-    @State private var sentToSettingsAt: Date?
-    @State private var now = Date()
+    @State var sentToSettingsAt: Date?
+    @State var now = Date()
     /// The switch reads as on and the key still will not arm: the signature trap, caught
     /// rather than guessed. See `Permissions.accessibilityRepairAdvice`.
-    @State private var isTrustedButNotArmed = false
+    @State var isTrustedButNotArmed = false
 
     var body: some View {
         OnboardingScreen(
@@ -182,20 +182,20 @@ struct OnboardingDictationStep: View {
         }
     }
 
-    private var microphoneState: OnboardingGrantState {
+    var microphoneState: OnboardingGrantState {
         if let visualFixture { return visualFixture.hasPermissions ? .done : .ask }
         if hasMicrophone { return .done }
         return isAskingMicrophone ? .waiting : .ask
     }
 
-    private var accessibilityState: OnboardingGrantState {
+    var accessibilityState: OnboardingGrantState {
         if let visualFixture { return visualFixture.hasPermissions ? .done : .ask }
         if hasAccessibility, !isTrustedButNotArmed { return .done }
         return sentToSettingsAt == nil ? .ask : .waiting
     }
 
     /// The one sentence under the card, or none. Ordered by how stuck the user is.
-    private var hint: String? {
+    var hint: String? {
         if let visualFixture {
             return visualFixture.hasPermissions ? nil : "You can carry on without these — dictation just won’t work until they’re on."
         }
@@ -213,11 +213,11 @@ struct OnboardingDictationStep: View {
         return nil
     }
 
-    private var hintSymbol: String {
+    var hintSymbol: String {
         isTrustedButNotArmed || sentToSettingsAt != nil ? "exclamationmark.circle" : "info.circle"
     }
 
-    private func askMicrophone() {
+    func askMicrophone() {
         isAskingMicrophone = true
         Task {
             // The system prompt only ever appears once. After that the pane is the only
@@ -229,13 +229,13 @@ struct OnboardingDictationStep: View {
         }
     }
 
-    private func askAccessibility() {
+    func askAccessibility() {
         Permissions.promptForAccessibility()
         Permissions.openAccessibilitySettings()
         sentToSettingsAt = Date()
     }
 
-    private func watch() async {
+    func watch() async {
         while !Task.isCancelled {
             now = Date()
             refresh()
@@ -249,7 +249,7 @@ struct OnboardingDictationStep: View {
     /// a grant recorded against a previous build of Next Notes keeps its switch on while
     /// the tap refuses. Arming it is the only honest test, and `activate()` is idempotent,
     /// so doing it here costs nothing and turns an invisible failure into a sentence.
-    private func refresh() {
+    func refresh() {
         hasMicrophone = Permissions.hasMicrophone
         let trusted = Permissions.hasAccessibility
         hasAccessibility = trusted
@@ -268,17 +268,17 @@ struct OnboardingDictationStep: View {
 // MARK: - 3. Your shortcut
 
 struct OnboardingShortcutStep: View {
-    @Environment(\.onboardingVisualFixture) private var visualFixture
+    @Environment(\.onboardingVisualFixture) var visualFixture
     let controller: DictationController
     let onContinue: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
-    @State private var settings = Settings.shared
-    @State private var trial = ""
-    @State private var practice = OnboardingPracticeReceipt()
-    @State private var practiceObserverID = UUID()
-    @FocusState private var isTrialFocused: Bool
+    @State var settings = Settings.shared
+    @State var trial = ""
+    @State var practice = OnboardingPracticeReceipt()
+    @State var practiceObserverID = UUID()
+    @FocusState var isTrialFocused: Bool
 
     var body: some View {
         OnboardingScreen(
@@ -399,9 +399,9 @@ struct OnboardingShortcutStep: View {
     /// Dictation types into whatever has focus, and during this step that is the practice
     /// field — so the test is the real thing rather than a simulation of it. It needs the
     /// same grant the previous step asks for.
-    private var canTry: Bool { visualFixture?.hasPermissions ?? (Permissions.hasAccessibility && Permissions.hasMicrophone) }
+    var canTry: Bool { visualFixture?.hasPermissions ?? (Permissions.hasAccessibility && Permissions.hasMicrophone) }
 
-    private func consumePracticeDelivery() {
+    func consumePracticeDelivery() {
         guard visualFixture == nil else { return }
         guard let delivery = controller.latestDelivery else { return }
         practice.received(
@@ -410,14 +410,14 @@ struct OnboardingShortcutStep: View {
         )
     }
 
-    private var trialPrompt: String {
+    var trialPrompt: String {
         "Hold \(visualFixture == nil ? settings.pushToTalkKey.spokenName : PushToTalkKey.fn.spokenName) and say something…"
     }
 
     /// What the practice card says while a hold is running: the controller's actual
     /// stage, with capture (not just `.starting`) deciding between setup and
     /// listening — the same rule `DictationStatusBand` reads.
-    private var practiceLiveStatus: String {
+    var practiceLiveStatus: String {
         switch controller.state {
         case .listening: "Listening…"
         case .starting: controller.isCapturingAudio ? "Listening…" : "Getting ready…"
@@ -426,7 +426,7 @@ struct OnboardingShortcutStep: View {
         }
     }
 
-    private var practiceLiveOrb: OrbGeometry.State {
+    var practiceLiveOrb: OrbGeometry.State {
         switch controller.state {
         case .listening: .listening
         case .starting: controller.isCapturingAudio ? .listening : .working
@@ -438,7 +438,7 @@ struct OnboardingShortcutStep: View {
     /// The two keys must never be the same one; Settings resolves a collision by switching
     /// Command Mode off, which from outside looks like the feature breaking itself. Offering
     /// only the keys that are free makes the collision unreachable instead.
-    private var holdChoices: [PushToTalkKey] {
+    var holdChoices: [PushToTalkKey] {
         if visualFixture != nil { return PushToTalkKey.allCases }
         return PushToTalkKey.allCases.filter {
             !settings.commandModeEnabled || $0 != settings.commandModeKey
@@ -447,7 +447,7 @@ struct OnboardingShortcutStep: View {
 
     /// "No shortcut" is `nil` rather than a fourth case, so the off state is the absence of
     /// a choice rather than a choice that means nothing.
-    private var handsFree: Binding<AgentShortcut?> {
+    var handsFree: Binding<AgentShortcut?> {
         if visualFixture != nil { return .constant(nil) }
         return Binding(
             get: { settings.agentShortcutEnabled ? settings.agentShortcut : nil },
@@ -468,11 +468,11 @@ struct OnboardingShortcutStep: View {
 /// produce a congratulation. The controller's actual insertion outcome supplies the receipt;
 /// neither dictation history nor the usage log is evidence that the words arrived here.
 struct OnboardingPracticeReceipt: Equatable {
-    private(set) var hasDeliveredWords = false
-    private var baselineDeliveryID: UUID?
-    private var holdID: UUID?
-    private var holdBeganInPractice = false
-    private var fieldTextBeforeHold = ""
+    var hasDeliveredWords = false
+    var baselineDeliveryID: UUID?
+    var holdID: UUID?
+    var holdBeganInPractice = false
+    var fieldTextBeforeHold = ""
 
     mutating func beginObserving(latestDeliveryID: UUID?) {
         baselineDeliveryID = latestDeliveryID
@@ -501,17 +501,17 @@ struct OnboardingPracticeReceipt: Equatable {
 // MARK: - 4. Meetings
 
 struct OnboardingMeetingsStep: View {
-    @Environment(\.onboardingVisualFixture) private var visualFixture
+    @Environment(\.onboardingVisualFixture) var visualFixture
     let onContinue: () -> Void
     let onSkip: () -> Void
 
-    @State private var hasCalendar = Permissions.hasCalendar
-    @State private var hasNotifications = false
-    @State private var isAskingCalendar = false
-    @State private var didAskForCallAudio = false
+    @State var hasCalendar = Permissions.hasCalendar
+    @State var hasNotifications = false
+    @State var isAskingCalendar = false
+    @State var didAskForCallAudio = false
     /// The real calendar store, read for the post-grant beat below. Same pattern as
     /// the Meetings list — observed, never written from here.
-    @State private var calendar = CalendarService.shared
+    @State var calendar = CalendarService.shared
 
     var body: some View {
         OnboardingScreen(
@@ -576,7 +576,7 @@ struct OnboardingMeetingsStep: View {
     /// plain words. Nil unless the grant is in hand, the store has actually been
     /// read, and an event is there — an empty or unread store shows nothing, so
     /// this screen can never name a meeting nobody has.
-    private var beat: String? {
+    var beat: String? {
         // Diagnostic captures never display the owner’s calendar events.
         guard visualFixture == nil else { return nil }
         guard hasCalendar, calendar.lastRefresh != nil,
@@ -586,7 +586,7 @@ struct OnboardingMeetingsStep: View {
         return "Next up: \(next.title) — \(when). Nothing records unless you choose it."
     }
 
-    private func askCalendar() {
+    func askCalendar() {
         isAskingCalendar = true
         Task {
             let granted = await Permissions.requestCalendar()
@@ -605,13 +605,13 @@ struct OnboardingMeetingsStep: View {
 
     /// Opening a tap is what raises the prompt — there is no request API for this one — and
     /// the pane follows because a decision macOS has already made will never prompt again.
-    private func askCallAudio() {
+    func askCallAudio() {
         Permissions.requestSystemAudio()
         Permissions.openSystemAudioSettings()
         didAskForCallAudio = true
     }
 
-    private func askNotifications() {
+    func askNotifications() {
         Task {
             let granted = await Notifications.shared.requestAuthorization()
             if !granted { Permissions.openNotificationSettings() }
@@ -619,14 +619,14 @@ struct OnboardingMeetingsStep: View {
         }
     }
 
-    private func watch() async {
+    func watch() async {
         while !Task.isCancelled {
             refresh()
             try? await Task.sleep(for: .seconds(DS.Onboarding.poll))
         }
     }
 
-    private func refresh() {
+    func refresh() {
         hasCalendar = Permissions.hasCalendar
         Task { hasNotifications = await Notifications.shared.isAuthorized() }
     }
@@ -635,11 +635,11 @@ struct OnboardingMeetingsStep: View {
 // MARK: - 5. Files
 
 struct OnboardingFilesStep: View {
-    @Environment(\.onboardingVisualFixture) private var visualFixture
+    @Environment(\.onboardingVisualFixture) var visualFixture
     let onContinue: () -> Void
     let onSkip: () -> Void
 
-    @State private var store = IndexedFoldersStore.shared
+    @State var store = IndexedFoldersStore.shared
 
     var body: some View {
         OnboardingScreen(
@@ -697,11 +697,11 @@ struct OnboardingFilesStep: View {
 
     /// Folders the user added by hand, kept apart from the three offered by default so the
     /// list does not show the same folder twice.
-    private var suggestedFolders: [URL] {
+    var suggestedFolders: [URL] {
         visualFixture?.folders ?? IndexedFoldersStore.suggested
     }
 
-    private var extraFolders: [URL] {
+    var extraFolders: [URL] {
         if visualFixture != nil { return [] }
         let suggested = Set(IndexedFoldersStore.suggested.map(\.path))
         // `store.revision` is read so the list redraws when a folder is added or removed.
@@ -711,7 +711,7 @@ struct OnboardingFilesStep: View {
 
     /// One folder's switch. Turning the first one on also turns on the master switch: from
     /// the user's side there is one decision here, not two.
-    private func binding(for folder: URL) -> Binding<Bool> {
+    func binding(for folder: URL) -> Binding<Bool> {
         if visualFixture != nil { return .constant(false) }
         return Binding(
             get: {
@@ -729,7 +729,7 @@ struct OnboardingFilesStep: View {
         )
     }
 
-    private func chooseFolder() {
+    func chooseFolder() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -743,363 +743,3 @@ struct OnboardingFilesStep: View {
 }
 
 // MARK: - 6. Your assistant's brain
-
-struct OnboardingBrainStep: View {
-    @Environment(\.onboardingVisualFixture) private var visualFixture
-    let onContinue: () -> Void
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    @State private var models = LocalModelStore.shared
-    /// Free space. Re-read while the screen is up, because "free some space and Next Notes
-    /// will pick this up" is only true if something is actually looking — a user who empties
-    /// the Bin in the next window must not have to come back through setup.
-    @State private var freeBytes = ModelDownloader.availableDiskBytes()
-
-    var body: some View {
-        OnboardingScreen(
-            symbol: "sparkles",
-            // Once the model is on disk the setup is over even though the screen
-            // is still up: saying "Setting up" beside a full bar and "Ready."
-            // reads as a stuck download. The done headline names the state.
-            headline: isReady ? "Your companion is" : (hasRoom ? "Setting up" : "Your Mac is"),
-            headlineAccent: isReady ? "ready." : (hasRoom ? "your companion." : "nearly full."),
-            subhead: subhead,
-            primaryTitle: "Continue",
-            primary: onContinue
-        ) {
-            OnboardingFigure(scene: .brain)
-            OnboardingCard {
-                VStack(alignment: .leading, spacing: DS.Space.s) {
-                    if hasRoom {
-                        ProgressView(value: fraction) {
-                            Text(statusLine)
-                                .font(DS.Font.subheadline)
-                        }
-                        .progressViewStyle(.linear)
-                        .frame(width: DS.Onboarding.barWidth)
-                        .accessibilityLabel("Setting up your assistant")
-                        .accessibilityValue(statusLine)
-                    } else {
-                        Label(statusLine, systemImage: "externaldrive.badge.exclamationmark")
-                            .font(DS.Font.subheadline)
-                            .foregroundStyle(DS.Color.warning)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-
-                    Text(footnote)
-                        .font(DS.Font.caption)
-                        .foregroundStyle(DS.Theme.Palette.mutedForeground)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, DS.Space.m)
-                .padding(.vertical, DS.Space.m)
-            }
-        }
-        .task {
-            guard visualFixture == nil else { return }
-            await watch()
-        }
-        .animation(reduceMotion ? nil : DS.Motion.standard, value: statusLine)
-    }
-
-    private var headline: String {
-        hasRoom ? "Setting up your assistant" : "Your Mac is nearly full"
-    }
-
-    private var subhead: String {
-        hasRoom
-            ? "This is the part that understands you and writes your notes. It lives on "
-                + "this Mac and never leaves it."
-            : "Next Notes needs a little room for the part that understands you. Everything "
-                + "else already works."
-    }
-
-    /// Whether there is room, in the terms `ModelDownloader` itself refuses on — so the
-    /// screen never promises a download that the downloader will then decline.
-    private var hasRoom: Bool {
-        if visualFixture != nil { return true }
-        return isReady || freeBytes >= neededBytes + ModelDownloader.minimumFreeBytesAfterDownload
-    }
-
-    private var neededBytes: Int64 { NotesModels.spec.expectedBytes }
-
-    private var isReady: Bool {
-        if visualFixture != nil { return false }
-        if hasSharedBrain { return true }
-        if case .ready = models.notesModelState { return true }
-        return false
-    }
-
-    /// Owner decision 2026-10-04: the MiniCPM file, when it is already here, is the brain
-    /// every role defaults to — so setup is done and the built-in model is not fetched.
-    private var hasSharedBrain: Bool { ModelRoleStore.shared.sharedLocalModelID != nil }
-
-    /// The one line the user reads. Never the store's own message: that one names the model
-    /// and its file size, which is exactly the vocabulary this flow exists to avoid.
-    private var statusLine: String {
-        if visualFixture != nil { return "Setting up…" }
-        if !hasRoom {
-            let short = neededBytes + ModelDownloader.minimumFreeBytesAfterDownload - freeBytes
-            return "About \(bytes(short)) more free space is needed."
-        }
-        switch models.notesModelState {
-        case .ready:
-            return "Ready."
-        case .notDownloaded:
-            return "Starting…"
-        case .failed:
-            // True, and only since `OnboardingModelResume` existed: reaching this screen is
-            // what makes the app pick the transfer up again by itself.
-            return "That didn't finish. Next Notes will try again on its own."
-        case .preparing(let message):
-            if let percent = Self.percentage(in: message) {
-                return "Setting up… \(Int((percent * 100).rounded()))%"
-            }
-            return "Setting up…"
-        }
-    }
-
-    private var fraction: Double {
-        if visualFixture != nil { return 0 }
-        if isReady { return 1 }
-        if case .preparing(let message) = models.notesModelState,
-           let percent = Self.percentage(in: message) {
-            return percent
-        }
-        return 0
-    }
-
-    private var footnote: String {
-        if visualFixture != nil { return "Carry on — this finishes in the background." }
-        if !hasRoom {
-            return "Free some space and Next Notes will pick this up on its own. "
-                + "Dictation works in the meantime."
-        }
-        if isReady { return "All set. Nothing you say is sent anywhere." }
-        if case .failed = models.notesModelState {
-            return "Dictation works in the meantime. Next Notes tries again each time you "
-                + "come back to it, and Settings has a button if you'd rather not wait."
-        }
-        return "About \(bytes(neededBytes)), once. Carry on — this finishes in the background."
-    }
-
-    /// Re-reads the disk while the screen is on, and starts as soon as there is room.
-    ///
-    /// Cancelled when the screen goes away, so this is a while-you-are-looking loop rather
-    /// than a timer the app carries around. Once setup has been through here,
-    /// `OnboardingModelResume` takes over for good.
-    private func watch() async {
-        while !Task.isCancelled {
-            freeBytes = ModelDownloader.availableDiskBytes()
-            start()
-            try? await Task.sleep(for: .seconds(DS.Onboarding.poll))
-        }
-    }
-
-    /// Starts the download, unless it is already done, already running, already failed, or
-    /// there is no room.
-    ///
-    /// A failed transfer is deliberately not retried from here: the loop above runs every
-    /// couple of seconds, and a screen that reconnected that often would be hammering a
-    /// network that has just told it no. Retrying is `OnboardingModelResume`'s job, on its
-    /// own interval.
-    ///
-    /// Never under a self-test: a first run must not be able to pull gigabytes onto a
-    /// machine that only asked a question about a state machine.
-    private func start() {
-        guard !SelfTest.isRunning, hasRoom else { return }
-        if !hasSharedBrain, case .notDownloaded = models.notesModelState {
-            models.prepareNotesModel()
-        }
-        // The speech model only when it is the one dictation will actually use — the other
-        // engine is built into macOS and has nothing to fetch.
-        if Settings.shared.engine == .parakeet || Settings.shared.compareMode,
-           case .notDownloaded = models.parakeetState {
-            models.prepareParakeet()
-        }
-    }
-
-    private func bytes(_ count: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: max(0, count), countStyle: .file)
-    }
-
-    /// Pulls the percentage out of the store's progress message and throws the rest away.
-    static func percentage(in message: String) -> Double? {
-        guard let range = message.range(of: "[0-9]{1,3}%", options: .regularExpression),
-              let value = Double(message[range].dropLast())
-        else { return nil }
-        return min(1, max(0, value / 100))
-    }
-}
-
-// MARK: - 7. All set
-
-struct OnboardingAllSetStep: View {
-    @Environment(\.onboardingVisualFixture) private var visualFixture
-    let assistantName: String
-    let controller: DictationController
-    /// Read for what the user passed over, so the ending never names a thing they declined.
-    let model: OnboardingModel
-    let onDone: () -> Void
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    @State private var settings = Settings.shared
-    @State private var problem: String?
-    @State private var hasMicrophone = Permissions.hasMicrophone
-    @State private var hasAccessibility = Permissions.hasAccessibility
-    @State private var isTypingBlocked = false
-    @State private var hasCalendar = Permissions.hasCalendar
-    @State private var folders = IndexedFoldersStore.shared
-
-    var body: some View {
-        OnboardingScreen(
-            symbol: outcome.canDictate ? "checkmark.circle.fill" : "exclamationmark.circle",
-            headline: outcome.canDictate ? "You’re" : "Nearly",
-            headlineAccent: outcome.canDictate ? "all set." : "there.",
-            subhead: outcome.subhead,
-            primaryTitle: "Done",
-            primary: onDone
-        ) {
-            VStack(alignment: .leading, spacing: DS.Space.m) {
-                OnboardingFigure(scene: .allSet)
-                OnboardingCard {
-                    ForEach(Array(outcome.tips.enumerated()), id: \.element.id) { index, row in
-                        if index > 0 { OnboardingRowDivider() }
-                        tip(row)
-                    }
-                }
-
-                // The follow-through shape: ask → approve → done, labelled as the
-                // example it is. Static — no button here acts, and nothing here is
-                // the owner's data.
-                OnboardingExampleCard()
-
-                // First door: where they want to begin. Setup is done either way —
-                // these finish first run and open the chosen section, so the same
-                // seven screens end at a different door for each person.
-                OnboardingCard {
-                    VStack(alignment: .leading, spacing: DS.Space.xs) {
-                        Text("Where to begin?")
-                            .font(DS.Font.subheadline.weight(.semibold))
-                        Text("Setup is done. Open the door you want first.")
-                            .font(DS.Font.caption)
-                            .foregroundStyle(DS.Theme.Palette.mutedForeground)
-                            .fixedSize(horizontal: false, vertical: true)
-                        HStack(spacing: DS.Space.s) {
-                            intentButton("Dictate", section: .dictation)
-                            intentButton("Ask", section: .agent)
-                            intentButton("Meetings", section: .meetings)
-                        }
-                    }
-                    .padding(.horizontal, DS.Space.m)
-                    .padding(.vertical, DS.Space.s)
-                }
-
-                OnboardingCard {
-                    OnboardingToggleRow(
-                        title: "Open Next Notes when I log in",
-                        detail: "So it's ready without you having to think about it.",
-                        symbol: "power",
-                        isOn: Binding(
-                            get: { visualFixture == nil ? settings.agentLaunchAtLogin : false },
-                            set: { enabled in
-                                settings.agentLaunchAtLogin = enabled
-                                problem = LaunchAtLogin.apply(enabled)
-                            }
-                        )
-                    )
-                }
-
-                if let problem {
-                    OnboardingHint(text: problem, symbol: "exclamationmark.circle")
-                }
-            }
-        }
-        .task {
-            guard visualFixture == nil else { return }
-            await watch()
-        }
-        // Somebody who reads the last screen, realises a switch is off and goes to fix it
-        // comes back to a screen that already knows.
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            guard visualFixture == nil else { return }
-            refresh()
-        }
-        .animation(reduceMotion ? nil : DS.Motion.standard, value: outcome)
-    }
-
-    /// What setup actually achieved, read rather than assumed. The old version of this
-    /// screen congratulated everybody identically — see `OnboardingOutcome`.
-    private var outcome: OnboardingOutcome {
-        if let visualFixture { return visualFixture.outcome }
-        // Read so this summary follows a folder being added or removed.
-        _ = folders.revision
-        return .live(
-            assistantName: assistantName,
-            hasMicrophone: hasMicrophone,
-            hasAccessibility: hasAccessibility,
-            isTypingBlocked: isTypingBlocked,
-            hasCalendar: hasCalendar,
-            model: model,
-            settings: settings,
-            folders: folders
-        )
-    }
-
-    private func watch() async {
-        while !Task.isCancelled {
-            refresh()
-            try? await Task.sleep(for: .seconds(DS.Onboarding.poll))
-        }
-    }
-
-    /// The same honest test the dictation screen makes: trusted is not the same as armed,
-    /// and only an armed key is dictation.
-    private func refresh() {
-        hasMicrophone = Permissions.hasMicrophone
-        hasCalendar = Permissions.hasCalendar
-        let trusted = Permissions.hasAccessibility
-        hasAccessibility = trusted
-        guard trusted else {
-            isTypingBlocked = false
-            return
-        }
-        isTypingBlocked = controller.hotkeyReady ? false : !controller.activate()
-    }
-
-    /// A first door out of setup: finishes first run and opens the chosen section
-    /// in the main window. Module policy may resolve a disabled section elsewhere —
-    /// that is the honest landing, not a second promise.
-    private func intentButton(_ title: String, section: SidebarSection) -> some View {
-        Button(title) {
-            NavigationState.shared.selectedSection = section
-            onDone()
-        }
-        .buttonStyle(.bordered)
-    }
-
-    private func tip(_ row: OnboardingTip) -> some View {        HStack(alignment: .center, spacing: DS.Space.m) {
-            Image(systemName: row.symbol)
-                .font(DS.Font.body)
-                .foregroundStyle(row.isOutstanding ? DS.Color.warning : DS.Theme.Palette.foreground)
-                .frame(width: DS.Size.iconLarge)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: DS.Space.xxs) {
-                Text(row.title)
-                    .font(DS.Font.subheadline.weight(.semibold))
-                Text(row.detail)
-                    .font(DS.Font.caption)
-                    .foregroundStyle(DS.Theme.Palette.mutedForeground)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, DS.Space.m)
-        .padding(.vertical, DS.Space.s)
-        .frame(minHeight: DS.Onboarding.rowMinHeight)
-        .accessibilityElement(children: .combine)
-    }
-}

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Live measurements of the layout pass, against the model actually on this Mac.
@@ -350,3 +351,10 @@ enum StructurePlanProbe {
         CleanupSelfTestLog.emit(line)
     }
 }
+#else
+import Foundation
+enum StructurePlanProbe {
+    static let isRequested = false
+    @MainActor static func run() async {}
+}
+#endif

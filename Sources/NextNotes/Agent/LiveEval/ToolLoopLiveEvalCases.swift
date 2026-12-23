@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// One canonical request, its expectation and the words the final reply must (not) contain.
@@ -609,3 +610,4 @@ enum LiveEvalCases {
         }
     }
 }
+#endif

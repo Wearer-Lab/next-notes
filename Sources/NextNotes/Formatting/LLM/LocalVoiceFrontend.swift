@@ -31,7 +31,7 @@ actor FrontendResponder {
 
     /// Exact diagnostic subprocess only. Capture once before any voice generation;
     /// the process ends after this flag, so no live model/role choice is changed.
-    private var latencyAnswerProvider: (any LLMProvider)?
+    var latencyAnswerProvider: (any LLMProvider)?
     func installVoiceLatencyAnswerProvider(_ provider: any LLMProvider) -> Bool {
         guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-latency",
               LocalVoiceSplitResponse.isEnabled, latencyAnswerProvider == nil,
@@ -42,12 +42,12 @@ actor FrontendResponder {
     }
     func voiceLatencyAnswerProvider() -> (any LLMProvider)? { latencyAnswerProvider }
 
-    private var prepared = false
-    private var prepareTask: Task<Void, Error>?
+    var prepared = false
+    var prepareTask: Task<Void, Error>?
     /// Prepared when user speech begins, then consumed by the committed turn.
-    private var stagedSession: LanguageModelSession?
-    private var stagingEpoch: UInt64 = 0
-    private struct StagedSplitTurn {
+    var stagedSession: LanguageModelSession?
+    var stagingEpoch: UInt64 = 0
+    struct StagedSplitTurn {
         let epoch: UInt64
         let createdAt: ContinuousClock.Instant
         let routePlan: LocalVoicePrompt.Plan
@@ -56,14 +56,14 @@ actor FrontendResponder {
         var answer: LanguageModelSession?
         var generation: UInt64?
     }
-    private var stagedSplitTurn: StagedSplitTurn?
+    var stagedSplitTurn: StagedSplitTurn?
     enum StagedSessionKind: String, Sendable { case route, answer }
     struct StagingObservation: Sendable {
         let kind: StagedSessionKind
         let consumed: Bool
         let session: ObjectIdentifier
     }
-    private var stagingObserverForTesting: (@Sendable (StagingObservation) -> Void)?
+    var stagingObserverForTesting: (@Sendable (StagingObservation) -> Void)?
     func setStagingObserverForTesting(
         _ observer: (@Sendable (StagingObservation) -> Void)?
     ) -> Bool {
@@ -86,7 +86,7 @@ actor FrontendResponder {
         return takeStagedSplitSession(kind, plan: plan, generation: generation,
             at: .now.advanced(by: duration)).map(ObjectIdentifier.init)
     }
-    private func takeStagedSplitSession(
+    func takeStagedSplitSession(
         _ kind: StagedSessionKind, plan: LocalVoicePrompt.Plan, generation: UInt64,
         at now: ContinuousClock.Instant = .now
     ) -> LanguageModelSession? {
@@ -117,7 +117,7 @@ actor FrontendResponder {
         stagingObserverForTesting?(.init(kind: kind, consumed: true, session: ObjectIdentifier(session)))
         return session
     }
-    private struct RequestKey: Equatable {
+    struct RequestKey: Equatable {
         let system: String
         let roles: [String]
         let contents: [String]
@@ -158,7 +158,7 @@ actor FrontendResponder {
             return tail == ["please"] || tail == ["thanks"] || tail == ["thank", "you"]
         }
     }
-    private struct Speculation {
+    struct Speculation {
         let key: RequestKey
         let epoch: UInt64
         let startedAt: Date
@@ -170,12 +170,12 @@ actor FrontendResponder {
     /// Monotonic timing context shared by the actor and its native producer.
     /// It carries only identifiers and durations; prompts and generated text
     /// never enter the diagnostic line.
-    private final class GenerationTiming: @unchecked Sendable {
+    final class GenerationTiming: @unchecked Sendable {
         let id: UInt64
         let revision: UInt64?
         let startedAt = ContinuousClock.now
-        private let cancellationLock = NSLock()
-        private var cancellationInstant: ContinuousClock.Instant?
+        let cancellationLock = NSLock()
+        var cancellationInstant: ContinuousClock.Instant?
 
         func markCancellation() {
             cancellationLock.withLock {
@@ -202,20 +202,20 @@ actor FrontendResponder {
                 + Double(components.attoseconds) / 1_000_000_000_000_000_000
         }
     }
-    private var nextGenerationTimingID: UInt64 = 0
-    private var speculation: Speculation?
-    private var sealedThroughEpoch: UInt64 = 0
-    private var drainBarrier: Task<Void, Never>?
-    private var nativeGeneration: Task<Void, Never>?
+    var nextGenerationTimingID: UInt64 = 0
+    var speculation: Speculation?
+    var sealedThroughEpoch: UInt64 = 0
+    var drainBarrier: Task<Void, Never>?
+    var nativeGeneration: Task<Void, Never>?
     /// The newest generation a later turn detached from. A producer whose own
     /// `GenerationTiming.id` is older must stop delivering text: the turn that
     /// owned it has moved on, and its consumer may not have been cancelled (a
     /// speculation buffer's reader survives the detach).
-    private var abandonedGeneration: UInt64 = 0
-    private var generationForTesting: (@Sendable (String, [LLMChatMessage], Int) -> AsyncThrowingStream<String, Error>)?
-    private var schedulerAcquiredObserverForTesting: (@Sendable () -> Void)?
-    private var retainingGenerationOwnerForTesting = false
-    private var generationCaptureForTesting: (@Sendable (String) -> Void)?
+    var abandonedGeneration: UInt64 = 0
+    var generationForTesting: (@Sendable (String, [LLMChatMessage], Int) -> AsyncThrowingStream<String, Error>)?
+    var schedulerAcquiredObserverForTesting: (@Sendable () -> Void)?
+    var retainingGenerationOwnerForTesting = false
+    var generationCaptureForTesting: (@Sendable (String) -> Void)?
     func ownedGenerationForTesting() -> Task<Void, Never>? {
         guard retainingGenerationOwnerForTesting else { return nil }
         return nativeGeneration
@@ -389,7 +389,7 @@ actor FrontendResponder {
         speculation = nil
     }
 
-    private func serialBarrier() -> Task<Void, Never>? {
+    func serialBarrier() -> Task<Void, Never>? {
         let prior = drainBarrier
         let native = nativeGeneration
         guard prior != nil || native != nil else { return nil }
@@ -528,20 +528,20 @@ actor FrontendResponder {
                                     maxTokens: maxTokens, drain: prior, timing: timing)
     }
 
-    private static func waitForPriorInference(_ prior: Task<Void, Never>?) async -> Bool {
+    static func waitForPriorInference(_ prior: Task<Void, Never>?) async -> Bool {
         guard let prior else { return true }
         let drained: Void? = await withBoundedWait(.seconds(2)) { await prior.value }
         return drained != nil
     }
 
-    private func traceSpeculation(_ message: String) {
+    func traceSpeculation(_ message: String) {
         Log.agent.info("Voice speculation \(message, privacy: .public)")
         if CommandLine.arguments.contains("--selftest-voice-pipeline") {
             Task { @MainActor in SelfTest.diagnostic("Voice speculation \(message)") }
         }
     }
 
-    private static func emitTiming(
+    static func emitTiming(
         _ timing: GenerationTiming,
         _ event: String,
         durationFrom: ContinuousClock.Instant? = nil
@@ -559,7 +559,7 @@ actor FrontendResponder {
         Task { @MainActor in SelfTest.diagnostic(message) }
     }
 
-    private func unsharedStream(
+    func unsharedStream(
         system: String,
         messages: [LLMChatMessage],
         maxTokens: Int,
@@ -758,7 +758,7 @@ actor FrontendResponder {
     /// value before any answer text or control envelope is delivered.
     ///
     /// P0-20a: one `agent.voice`/`frontend-route` row per route pass.
-    private func streamSplitDecision(
+    func streamSplitDecision(
         system: String,
         messages: [LLMChatMessage],
         maxTokens: Int,
@@ -783,308 +783,12 @@ actor FrontendResponder {
         }
     }
 
-    private func streamSplitDecisionBody(
-        system: String,
-        messages: [LLMChatMessage],
-        maxTokens: Int,
-        continuation: AsyncThrowingStream<String, Error>.Continuation,
-        timing: GenerationTiming, schedulerJob: UUID?
-    ) async throws -> Bool {
-        guard let routePlan = LocalVoiceSplitResponse.routePlan(messages: messages) else {
-            throw FrontendError.unavailable("split_route_missing_latest_user")
-        }
-        let stagedRoute = takeStagedSplitSession(.route, plan: routePlan, generation: timing.id)
-        let routeSession = stagedRoute ?? LanguageModelSession(transcript: LocalVoicePrompt.transcript(for: routePlan))
-        if timing.id == nextGenerationTimingID {
-            VoiceLatencyTimeline.shared.note("route_staging", stagedRoute == nil ? "fresh" : "staged")
-            VoiceLatencyTimeline.shared.note("answer_staging", "not_requested")
-        }
-        Self.emitTiming(timing, stagedRoute == nil ? "route_session_fresh" : "route_session_staged")
-        if timing.id == nextGenerationTimingID {
-            VoiceLatencyTimeline.shared.mark(.routeStarted)
-        }
-        let routeStream = routeSession.streamResponse(
-            to: routePlan.latestUser,
-            generating: LocalVoiceRoute.self,
-            options: GenerationOptions(
-                temperature: 0.2,
-                maximumResponseTokens: LocalVoiceSplitResponse.routeMaximumResponseTokens
-            )
-        )
-        // `collect()` drains the stream and materializes the non-partial
-        // Generable value. Partial snapshots are intentionally never routed.
-        let routeCollectStarted = ContinuousClock.now
-        let routeResponse = try await routeStream.collect()
-        Self.emitTiming(timing, "typed_route_collect_done", durationFrom: routeCollectStarted)
-        try Task.checkCancellation()
-        if timing.id == nextGenerationTimingID {
-            VoiceLatencyTimeline.shared.mark(.routeDone)
-        }
-        let route = routeResponse.content
-        // Log the decision boundary, not private conversation content. A live
-        // routing failure must be distinguishable from an answer-stage failure.
-        Log.agent.info("voice route · \(String(describing: route.intent), privacy: .public)")
-        if SelfTest.isRunning {
-            print("VOICE_SPLIT_ROUTE intent=\(route.intent) task=\(route.taskNumber.map(String.init) ?? "none")")
-        }
 
-        let payload: FrontendDecisionPayload
-        switch route.intent {
-        case .describeCapabilities: payload = FrontendDecisionPayload(intent: "capabilities")
-        case .startExternalTask:
-            guard let value = FrontendToolContract.payload(.spawn, arguments: .init(objective: route.objective), acknowledgement: route.acknowledgement) else { throw FrontendError.typedDecisionIncomplete }
-            payload = value
-        case .reviseRunningTask:
-            guard let number = route.taskNumber, number > 0 else { throw FrontendError.typedDecisionIncomplete }
-            payload = FrontendDecisionPayload(intent: "revise", taskNumber: number, objective: route.objective)
-        case .cancelRunningTask:
-            guard let value = FrontendToolContract.payload(.cancel, arguments: .init(task: route.taskNumber)) else { throw FrontendError.typedDecisionIncomplete }
-            payload = value
-        case .checkTaskStatus:
-            guard let value = FrontendToolContract.payload(.status, arguments: .init(task: route.taskNumber)) else { throw FrontendError.typedDecisionIncomplete }
-            payload = value
-        case .answerApproval:
-            let change = route.approvalChange.isEmpty ? nil : route.approvalChange
-            guard let value = FrontendToolContract.payload(.approval, arguments: .init(decision: route.approvalDecision, change: change)) else { throw FrontendError.typedDecisionIncomplete }
-            payload = value
-        case .notAddressedToMe: payload = FrontendDecisionPayload(intent: "not_addressed")
-        case .answerQuestion: payload = FrontendDecisionPayload(intent: "answer")
-        }
-        switch route.intent {
-        case .describeCapabilities, .startExternalTask, .reviseRunningTask, .cancelRunningTask, .checkTaskStatus, .answerApproval, .notAddressedToMe:
-            if mayDeliver(timing) { continuation.yield(try payload.controlChunk()) }
-            return true
-        case .answerQuestion:
-            try Task.checkCancellation()
-            guard let answerPlan = LocalVoiceSplitResponse.answerPlan(
-                system: system, messages: messages
-            ) else {
-                throw FrontendError.unavailable("split_answer_missing_latest_user")
-            }
-            if latencyAnswerProvider is LlamaLLMProvider, let schedulerJob {
-                // Defensive for a caller retaining a legacy ticket: native answers
-                // acquire their own existing context reservation and compute lane.
-                await ComputeScheduler.shared.release(schedulerJob)
-            }
-            let stagedAnswer = latencyAnswerProvider is LlamaLLMProvider ? nil
-                : takeStagedSplitSession(.answer, plan: answerPlan, generation: timing.id)
-            let answerSession = latencyAnswerProvider is LlamaLLMProvider ? nil
-                : (stagedAnswer ?? LanguageModelSession(transcript: LocalVoicePrompt.transcript(for: answerPlan)))
-            let answerStaging = latencyAnswerProvider is LlamaLLMProvider ? "native"
-                : stagedAnswer == nil ? "fresh" : "staged"
-            if timing.id == nextGenerationTimingID {
-                VoiceLatencyTimeline.shared.note("answer_staging", answerStaging)
-            }
-            Self.emitTiming(timing, "answer_session_" + answerStaging)
-            return try await streamSplitAnswer(
-                session: answerSession, plan: answerPlan,
-                maxTokens: maxTokens,
-                continuation: continuation, timing: timing
-            )
-        }
-    }
 
-    /// Stream only the answer-stage prose. The envelope is owned by this
-    /// frontend, so an answer-stage model cannot request an effect.
-    ///
-    /// P0-20a: one `agent.voice`/`frontend-answer` row per answer pass.
-    private func streamSplitAnswer(
-        session: LanguageModelSession?, plan: LocalVoicePrompt.Plan,
-        maxTokens: Int,
-        continuation: AsyncThrowingStream<String, Error>.Continuation,
-        timing: GenerationTiming
-    ) async throws -> Bool {
-        let provider = latencyAnswerProvider ?? FoundationModelLLMProvider()
-        let recorder = ModelPassRecorder(
-            feature: .agentVoice, pass: "frontend-answer",
-            provider: provider,
-            ids: ModelPassRecorder.correlation ?? UsageCorrelation(),
-            requestedRole: nil)
-        do {
-            let produced = try await streamSplitAnswerBody(
-                session: session, plan: plan, provider: provider, maxTokens: maxTokens,
-                continuation: continuation, timing: timing, recorder: recorder)
-            recorder.finish(reason: "stop")
-            return produced
-        } catch {
-            recorder.fail(error)
-            recorder.finish(reason: error is CancellationError ? "cancelled" : "error")
-            throw error
-        }
-    }
 
-    private func streamSplitAnswerBody(
-        session: LanguageModelSession?, plan: LocalVoicePrompt.Plan,
-        provider: any LLMProvider,
-        maxTokens: Int,
-        continuation: AsyncThrowingStream<String, Error>.Continuation,
-        timing: GenerationTiming,
-        recorder: ModelPassRecorder
-    ) async throws -> Bool {
-        var previous = ""
-        var started = false
-        func consume(_ current: String) throws {
-            try Task.checkCancellation()
-            guard current.hasPrefix(previous) else {
-                throw FrontendError.revisedSnapshot
-            }
-            if current.contains("<decision>") || current.contains("</decision>") || current.contains("<status") || current.contains("<answer/>") || current.contains("<capabilities/>")
-                || current.contains("<use_tools/>") || current.contains("<revise ")
-                || current.contains("<cancel ") {
-                throw FrontendError.splitAnswerProtocolViolation
-            }
-            if !current.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                if !started {
-                    recorder.noteFirstToken()
-                    if mayDeliver(timing) { continuation.yield(try FrontendDecisionPayload(intent: "answer").controlChunk()) }
-                    started = true
-                    Self.emitTiming(timing, "first_answer_text")
-                }
-                let delta = String(current.dropFirst(previous.count))
-                if !delta.isEmpty, mayDeliver(timing) { continuation.yield(delta) }
-            }
-            previous = current
-        }
-        if let local = provider as? LlamaLLMProvider {
-            let messages = plan.history.map { LLMChatMessage(role: $0.role, content: $0.content) }
-                + [LLMChatMessage(role: .user, content: plan.latestUser)]
-            // The runtime's producer Task inherits this recorder at stream creation,
-            // as in the existing tool loop. Consume text on this same actor afterwards.
-            let response = await ModelPassRecorder.$current.withValue(recorder) {
-                await local.streamInteractiveConversation(
-                    system: plan.instructions, messages: messages, maxTokens: maxTokens)
-            }
-            var current = ""
-            for try await delta in response {
-                current += delta
-                try consume(current)
-            }
-        } else {
-            guard let session else { throw FrontendError.emptyResponse }
-            let response = session.streamResponse(
-                to: plan.latestUser,
-                options: GenerationOptions(temperature: 0.2, maximumResponseTokens: maxTokens))
-            for try await snapshot in response { try consume(snapshot.content) }
-            guard started else { throw FrontendError.emptyResponse }
-            recorder.report(
-                promptTokens: max(1, plan.latestUser.count / 4),
-                cachedTokens: nil,
-                completionTokens: max(1, previous.count / 4),
-                reasoningTokens: nil,
-                finishReason: nil,
-                estimated: true)
-        }
-        guard started else { throw FrontendError.emptyResponse }
-        return true
-    }
 
-    /// Consume structured snapshots without exposing the model's partial object
-    /// to the coordinator. Only an answer's monotonic speech field is streamed;
-    /// controls are emitted once the final intent and required task number exist.
-    private func streamTypedResponse(
-        session: LanguageModelSession,
-        prompt: String,
-        maxTokens: Int,
-        continuation: AsyncThrowingStream<String, Error>.Continuation,
-        timing: GenerationTiming
-    ) async throws -> Bool {
-        let response = session.streamResponse(
-            to: prompt,
-            generating: LocalVoiceDecision.self,
-            options: GenerationOptions(
-                temperature: 0.2,
-                maximumResponseTokens: maxTokens
-            )
-        )
-        var selectedIntent: LocalVoiceDecision.Intent?
-        var latestTaskNumber: Int?
-        var previousSpeech = ""
-        var emittedSpeech = ""
-        var reportedFirstAnswerText = false
 
-        for try await snapshot in response {
-            try Task.checkCancellation()
-            let partial = snapshot.content
-            if let intent = partial.intent {
-                if let selectedIntent, selectedIntent != intent {
-                    throw FrontendError.typedDecisionRevised
-                }
-                selectedIntent = intent
-            }
-            if let taskNumber = partial.taskNumber {
-                latestTaskNumber = taskNumber
-            }
-            if let speech = partial.speech {
-                guard speech.hasPrefix(previousSpeech) else {
-                    throw FrontendError.typedDecisionRevised
-                }
-                previousSpeech = speech
-                if selectedIntent == .answer, !speech.isEmpty {
-                    if !reportedFirstAnswerText {
-                        reportedFirstAnswerText = true
-                        Self.emitTiming(timing, "first_answer_text")
-                    }
-                    if emittedSpeech.isEmpty {
-                        if mayDeliver(timing) { continuation.yield("<answer/>") }
-                    }
-                    let delta = String(speech.dropFirst(emittedSpeech.count))
-                    if !delta.isEmpty, mayDeliver(timing) { continuation.yield(delta) }
-                    emittedSpeech = speech
-                }
-            }
-        }
 
-        guard let selectedIntent else { throw FrontendError.typedDecisionIncomplete }
-        if SelfTest.isRunning {
-            print("VOICE_TYPED_DECISION intent=\(selectedIntent) task=\(latestTaskNumber.map(String.init) ?? "none") speech_chars=\(previousSpeech.count)")
-        }
-        switch selectedIntent {
-        case .answer:
-            guard !previousSpeech.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw FrontendError.typedDecisionIncomplete
-            }
-            return !emittedSpeech.isEmpty
-        case .capabilities:
-            if mayDeliver(timing) { continuation.yield("<capabilities/>") }
-            return true
-        case .newWork:
-            if mayDeliver(timing) { continuation.yield("<use_tools/>") }
-            return true
-        case .revise:
-            guard let taskNumber = latestTaskNumber, taskNumber > 0 else {
-                throw FrontendError.typedDecisionIncomplete
-            }
-            if mayDeliver(timing) { continuation.yield("<revise id=\"\(taskNumber)\"/>") }
-            return true
-        case .cancel:
-            guard let taskNumber = latestTaskNumber, taskNumber > 0 else {
-                throw FrontendError.typedDecisionIncomplete
-            }
-            if mayDeliver(timing) { continuation.yield("<cancel id=\"\(taskNumber)\"/>") }
-            return true
-        }
-    }
-
-    /// False once a later turn has detached from this generation: the producer
-    /// must stop delivering text, because the turn that owned it has moved on.
-    private func mayDeliver(_ timing: GenerationTiming) -> Bool {
-        timing.id >= abandonedGeneration
-    }
-
-    private func takeStagedSession() -> LanguageModelSession? {
-        defer { stagedSession = nil }
-        return stagedSession
-    }
-
-    private static func controlEnvelopePrefix(_ text: String) -> String? {
-        switch VoiceFrontendEnvelope.parse(text) {
-        case .newWork, .revise, .cancel, .status:
-            guard let end = text.range(of: "/>") else { return nil }
-            return String(text[..<end.upperBound])
-        default:
-            return nil
-        }
-    }
 }
 
 /// ASR may revise casing or sentence punctuation at the final transcript.
@@ -1112,11 +816,11 @@ enum VoiceTranscriptCanonical {
 /// One bounded generation's append-only deltas. At most one speculative buffer
 /// exists per frontend. Registration and replay are serialized by this actor,
 /// so a commit cannot miss a delta at the replay/live boundary.
-private actor SpeculativeVoiceBuffer {
-    private var chunks: [String] = []
-    private var subscribers: [UUID: AsyncThrowingStream<String, Error>.Continuation] = [:]
-    private var ended = false
-    private var failure: Error?
+actor SpeculativeVoiceBuffer {
+    var chunks: [String] = []
+    var subscribers: [UUID: AsyncThrowingStream<String, Error>.Continuation] = [:]
+    var ended = false
+    var failure: Error?
 
     func append(_ chunk: String) {
         guard !ended else { return }
@@ -1148,5 +852,5 @@ private actor SpeculativeVoiceBuffer {
         return stream
     }
 
-    private func detach(_ id: UUID) { subscribers.removeValue(forKey: id) }
+    func detach(_ id: UUID) { subscribers.removeValue(forKey: id) }
 }

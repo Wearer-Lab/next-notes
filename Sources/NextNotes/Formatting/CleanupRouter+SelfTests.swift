@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 extension CleanupRouter {
@@ -1000,3 +1001,4 @@ struct GroupScriptedFormatter: TextFormatter {
         await (raw == marker ? second : first).format(raw)
     }
 }
+#endif

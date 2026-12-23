@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 extension CleanupRouter {
@@ -692,3 +693,4 @@ extension CleanupRouter {
     /// not about the text, and "the text is what one pass would have produced" is a
     /// byte-for-byte comparison against the same fake on the same transcript with no head.
 }
+#endif

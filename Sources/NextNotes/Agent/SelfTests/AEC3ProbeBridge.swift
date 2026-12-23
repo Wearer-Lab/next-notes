@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Darwin
 import Foundation
 
@@ -158,3 +159,12 @@ final class AEC3ProbeBridge {
         return parsed
     }
 }
+#else
+import Foundation
+final class AEC3ProbeBridge: @unchecked Sendable {
+    var outputMode: String { "aec3-unavailable" }
+    init?() { return nil }
+    func feedRendered(_ samples: [Float]) -> Bool { false }
+    func process(_ samples: [Float]) -> [Float]? { nil }
+}
+#endif

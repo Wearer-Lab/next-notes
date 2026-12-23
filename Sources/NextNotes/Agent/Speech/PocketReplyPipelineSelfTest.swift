@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import Darwin
 import Synchronization
@@ -174,3 +175,9 @@ enum PocketReplyPipelineSelfTest {
         return failures
     }
 }
+#else
+import Foundation
+enum PocketReplyPipelineSelfTest {
+    @MainActor static func run() async -> Bool { false }
+}
+#endif

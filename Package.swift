@@ -24,10 +24,42 @@ let package = Package(
         // The dictionary is its own target so it can be tested directly, and because its
         // behaviour is a cross-platform contract: the Windows app reimplements this logic in
         // C#, and both sides run the same vectors in shared/dictionary-test-vectors.json.
-        // Core pure-Swift architecture contracts, diffing engines, and benchmark policies
-        // extracted from the monolithic executable for fast modular compilation and testing.
+        // Layered pure-Swift domain core modules extracted from the monolithic executable
+        // so each subsystem builds, evolves, and tests independently.
+        .target(
+            name: "NextNotesVoiceCore",
+            path: "Sources/NextNotesVoiceCore",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .target(
+            name: "NextNotesSafetyCore",
+            path: "Sources/NextNotesSafetyCore",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .target(
+            name: "NextNotesAgentCore",
+            path: "Sources/NextNotesAgentCore",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .target(
+            name: "NextNotesUXCore",
+            path: "Sources/NextNotesUXCore",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .target(
+            name: "NextNotesLicensingCore",
+            path: "Sources/NextNotesLicensingCore",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         .target(
             name: "NextNotesCore",
+            dependencies: [
+                "NextNotesVoiceCore",
+                "NextNotesSafetyCore",
+                "NextNotesAgentCore",
+                "NextNotesUXCore",
+                "NextNotesLicensingCore",
+            ],
             path: "Sources/NextNotesCore",
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
@@ -61,6 +93,11 @@ let package = Package(
                 .product(name: "PhononCoreML", package: "PhononASR"),
                 .product(name: "Voz", package: "desert-ant-core"),
                 "NextNotesCore",
+                "NextNotesVoiceCore",
+                "NextNotesSafetyCore",
+                "NextNotesAgentCore",
+                "NextNotesUXCore",
+                "NextNotesLicensingCore",
                 "NextNotesDictionary",
                 "SherpaOnnxKWS",
                 "SpeexEcho",
@@ -69,10 +106,11 @@ let package = Package(
                 "LlamaFramework",
             ],
             path: "Sources/NextNotes",
-            // The upstream licence for the vendored orb geometry. It lives beside the code
-            // it covers rather than in a licences folder nobody opens, which means SwiftPM
-            // finds a file in a source directory that it has no rule for.
-            exclude: ["UI/Components/ThinkingOrbs/LICENSE"],
+            // The upstream licence for the vendored orb geometry and internal protocol notes.
+            exclude: [
+                "UI/Components/ThinkingOrbs/LICENSE",
+                "IMessage/Database/TYPEDSTREAM-NOTES.md",
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import FluidAudio
 import Foundation
@@ -265,3 +266,20 @@ final class DiarizerNativeTrace: @unchecked Sendable {
     func nativeReturned(succeeded: Bool) { lock.lock(); ends += 1; if succeeded { successes += 1 }; lock.unlock() }
     func snapshot() -> Snapshot { lock.lock(); defer { lock.unlock() }; return Snapshot(starts: starts, ends: ends, active: starts - ends, successes: successes) }
 }
+#else
+import Foundation
+enum NativeDiarizationQuitSelfTest {
+    static let isRequested = false
+}
+final class DiarizationTerminationTrace: @unchecked Sendable {
+    func captured(count: Int) {}
+    func assigned() {}
+    func handoff() {}
+    func ended() {}
+    func holdFirstProgress(_ operation: @escaping @Sendable () -> Void) -> Bool { false }
+}
+final class DiarizerNativeTrace: @unchecked Sendable {
+    func nativeEntered() {}
+    func nativeReturned(succeeded: Bool) {}
+}
+#endif

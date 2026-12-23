@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import CryptoKit
 import Foundation
 
@@ -253,3 +254,21 @@ enum SelfTestHarnessDefaults {
 private func removeHarnessDefaultsOnExit() {
     UserDefaults.standard.removePersistentDomain(forName: SelfTestHarnessDefaults.suiteName)
 }
+#else
+import Foundation
+enum SelfTestStoreGuard {
+    struct StoreSnapshot: Equatable {
+        var files: [String: String] = [:]
+        var defaults: [String: String] = [:]
+    }
+    static func take() -> StoreSnapshot { StoreSnapshot() }
+    static func diff(_ before: StoreSnapshot, _ after: StoreSnapshot) -> [String] { [] }
+    static func cachedMetricsChangeDiagnostic(_ before: StoreSnapshot, _ after: StoreSnapshot, scope: String) -> String { "" }
+}
+@MainActor
+enum SelfTestHarnessDefaults {
+    nonisolated static let suiteName = "NextNotesSelfTest-disabled"
+    static var shared: UserDefaults { .standard }
+    nonisolated(unsafe) static var suite: UserDefaults { .standard }
+}
+#endif

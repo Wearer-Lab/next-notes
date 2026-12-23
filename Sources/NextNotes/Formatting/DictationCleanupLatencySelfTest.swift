@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Exercises the actual router with a head that can finish only once tail cleanup starts.
@@ -487,3 +488,9 @@ enum DictationCleanupLatencySelfTest {
         return failures
     }
 }
+#else
+import Foundation
+enum DictationCleanupLatencySelfTest {
+    @MainActor static func failures() async -> [String] { [] }
+}
+#endif

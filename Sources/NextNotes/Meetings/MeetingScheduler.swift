@@ -39,17 +39,17 @@ final class MeetingScheduler {
     /// It is a cache, not the record: every refusal is also written to
     /// `Settings.meetingAutoRecordOverrides`, which survives a relaunch. The key is per
     /// *occurrence*, so declining today's stand-up says nothing about tomorrow's.
-    private(set) var skipped: Set<String> = []
+    var skipped: Set<String> = []
 
-    private let store: MeetingStore
-    private let controller: MeetingController
-    private let calendar: CalendarService
-    private let calls: CallDetector
+    let store: MeetingStore
+    let controller: MeetingController
+    let calendar: CalendarService
+    let calls: CallDetector
 
-    private var tick: Task<Void, Never>?
+    var tick: Task<Void, Never>?
     /// When the retention sweep last ran; nil until the first tick after start,
     /// which is the launch sweep.
-    private var lastRetentionSweep: Date?
+    var lastRetentionSweep: Date?
 
     /// Detected-call notifications, in the order they arrived, one at a time.
     ///
@@ -61,7 +61,7 @@ final class MeetingScheduler {
     /// nothing that would ever take them down. It also put two `controller.stop()` calls on
     /// one session, the second clearing `MeetingController.session` while the first was
     /// still draining it.
-    private var callWork: Task<Void, Never>?
+    var callWork: Task<Void, Never>?
 
     /// The detected call the scheduler has already answered for.
     ///
@@ -69,7 +69,7 @@ final class MeetingScheduler {
     /// ends, and the answer to "is this a new call?" has to survive between those two — the
     /// armed meeting cannot be that record, because a call the user skipped has no meeting
     /// left and would otherwise be armed again on the next evaluation.
-    private var handledCall: MeetingEvent?
+    var handledCall: MeetingEvent?
 
     /// The call that covered the running recording, and when it was last seen to end.
     ///
@@ -77,7 +77,7 @@ final class MeetingScheduler {
     /// at the end of a schedule it never followed, and this is the pair the grace is
     /// measured against: cleared the moment the same call is reported live again, so a
     /// reconnect is one recording rather than two halves of one.
-    private var coveringCallEnded: (id: String, at: Date)?
+    var coveringCallEnded: (id: String, at: Date)?
 
     init(
         store: MeetingStore = .shared,
@@ -229,7 +229,7 @@ final class MeetingScheduler {
     // MARK: - The four things a tick does
 
     /// Creates the `Meeting` and announces it, `leadMinutes` before the start time.
-    private func armDueEvents(now: Date) {
+    func armDueEvents(now: Date) {
         let settings = Settings.shared
         let lead = TimeInterval(settings.meetingLeadMinutes) * 60
 
@@ -246,7 +246,7 @@ final class MeetingScheduler {
     }
 
     /// Starts anything armed whose time has come, and writes off anything that missed it.
-    private func startArmedMeetings(now: Date) async {
+    func startArmedMeetings(now: Date) async {
         for meeting in store.meetings where meeting.status == .armed {
             // A detected call is armed as a *question*, and nothing on this clock may answer
             // it. A calendar meeting starts by itself because the user agreed to it in
@@ -319,7 +319,7 @@ final class MeetingScheduler {
     /// the disk is nearly full — the oldest ones first. The first tick after start
     /// is the launch sweep; after that the sweep keeps to its own thirty-minute
     /// cadence inside the tick that is already running.
-    private func sweepAudioRetention(now: Date) {
+    func sweepAudioRetention(now: Date) {
         if let last = lastRetentionSweep,
            now.timeIntervalSince(last) < Self.retentionSweepInterval {
             return
@@ -333,7 +333,7 @@ final class MeetingScheduler {
     /// Only ever a calendar-backed one: an ad-hoc recording was started by hand and is
     /// stopped by hand, and a silence rule applied to it would cut off the deliberately
     /// quiet recording someone left running on purpose.
-    private func stopFinishedMeeting(now: Date) async {
+    func stopFinishedMeeting(now: Date) async {
         guard let session = controller.session, session.isRecording else { return }
         guard session.meeting.calendarEventID != nil else { return }
 
@@ -373,7 +373,7 @@ final class MeetingScheduler {
         await stop(session, "silent for ten minutes")
     }
 
-    private func stop(_ session: MeetingSession, _ why: String) async {
+    func stop(_ session: MeetingSession, _ why: String) async {
         Log.meeting.info("""
             auto-stopping "\(session.meeting.title, privacy: .public)" — \
             \(why, privacy: .public)
@@ -382,7 +382,7 @@ final class MeetingScheduler {
     }
 
     /// The log line for an overrun, in the words a person would use for it.
-    private static func overrunLogLine(_ reason: CallPolicy.OverrunDecision.Reason) -> String {
+    static func overrunLogLine(_ reason: CallPolicy.OverrunDecision.Reason) -> String {
         switch reason {
         case .ceiling: "over an hour past its end"
         case .quiet: "past its end and nobody has spoken"
@@ -397,7 +397,7 @@ final class MeetingScheduler {
     /// The tick already exists and already runs every thirty seconds, which is a fine
     /// latency for a switch someone just flicked in a Settings window — and it means the
     /// detector's Core Audio subscription has exactly one owner instead of two.
-    private func syncCallDetection() {
+    func syncCallDetection() {
         if Settings.shared.callDetectionEnabled {
             calls.start()
         } else {
@@ -411,7 +411,7 @@ final class MeetingScheduler {
     /// nothing else will ever take it down: the tick refuses to start a detected call, and
     /// `retire` only fires for a call *this* process saw begin. Without this they pile up in
     /// the meetings list, one per call the app was quit during.
-    private func forgetOrphanedCalls() {
+    func forgetOrphanedCalls() {
         for meeting in store.meetings where meeting.isDetectedCall && meeting.status == .armed {
             Notifications.shared.withdrawMeetingArmed(meetingID: meeting.id)
             store.delete(meeting)
@@ -424,7 +424,7 @@ final class MeetingScheduler {
     /// transitions arrive in the order they are acted on, so a call is always retired before
     /// the one that replaced it is armed, and `MeetingController` is never asked to stop one
     /// session while it starts another.
-    private func enqueueCallChange(to call: CallDetector.CallActivity?) {
+    func enqueueCallChange(to call: CallDetector.CallActivity?) {
         let preceding = callWork
         callWork = Task { @MainActor [weak self] in
             await preceding?.value
@@ -436,7 +436,7 @@ final class MeetingScheduler {
     ///
     /// Runs on the main actor, once per transition rather than once per evaluation pass, and
     /// never beside another run of itself.
-    private func callChanged(to call: CallDetector.CallActivity?, now: Date = Date()) async {
+    func callChanged(to call: CallDetector.CallActivity?, now: Date = Date()) async {
         let event = call.map(CallDetector.event(for:))
         if let previous = handledCall, previous.id != event?.id {
             await retire(previous, now: now)
@@ -461,7 +461,7 @@ final class MeetingScheduler {
     }
 
     /// Decides what to do about a call that has just settled, and does it.
-    private func answer(_ event: MeetingEvent, for call: CallDetector.CallActivity, now: Date) async {
+    func answer(_ event: MeetingEvent, for call: CallDetector.CallActivity, now: Date) async {
         let settings = Settings.shared
         let answer = call.bundleID.flatMap { settings.callAnswer(forApp: $0) }
         let decision = CallPolicy.armDecision(
@@ -570,7 +570,7 @@ final class MeetingScheduler {
 
     /// The event behind an id from a `CalendarMatch`, which is the one the list above
     /// was built from.
-    private func calendarEvent(_ eventID: String) -> MeetingEvent? {
+    func calendarEvent(_ eventID: String) -> MeetingEvent? {
         // The provider is part of the identity: two providers can hand out the
         // same opaque id, and a call matched against one of them must not be
         // recorded against the other's event. The candidate list is the
@@ -588,7 +588,7 @@ final class MeetingScheduler {
     /// reaches an answer only through the unique-window rule; the join-URL branch is
     /// here, and first, for the producer that surfaces one. False means nothing exact,
     /// and the caller raises its ad-hoc question as before.
-    private func switchToMatchedCalendarEvent(
+    func switchToMatchedCalendarEvent(
         for call: CallDetector.CallActivity,
         answer: CallPolicy.AppAnswer?,
         now: Date,
@@ -629,7 +629,7 @@ final class MeetingScheduler {
     /// second row claiming it is the duplicate-meeting failure again. The title lands
     /// through the same store-save-plus-session-sync a rename uses, so the live pane and
     /// the island agree with the file while the recording is still running.
-    private func applyMatchedTitles() {
+    func applyMatchedTitles() {
         let candidates = calendarCandidates()
         guard !candidates.isEmpty else { return }
         for meeting in store.meetings where meeting.isDetectedCall {
@@ -665,7 +665,7 @@ final class MeetingScheduler {
     /// titled "Zoom call" with no attendees, and the event's own armed meeting was then
     /// written off a quarter of an hour later as "Another meeting was being recorded when
     /// this one started" — a failure row for a meeting that was being recorded.
-    private func startCalendarEvent(
+    func startCalendarEvent(
         _ eventID: String,
         for call: CallDetector.CallActivity,
         titledAs titledEventID: String? = nil
@@ -695,7 +695,7 @@ final class MeetingScheduler {
     ///
     /// Armed and not started: `mayStartUnattended` keeps the tick off a meeting nobody
     /// has answered for, which is what makes asking the whole of the answer.
-    private func askAboutCalendarEvent(
+    func askAboutCalendarEvent(
         _ eventID: String,
         for call: CallDetector.CallActivity,
         now: Date,
@@ -717,7 +717,7 @@ final class MeetingScheduler {
     /// The call covering an armed meeting is this one, so the recording ends with the
     /// call rather than with the schedule. The tick still starts the meeting on time —
     /// joining inside the lead time is the ordinary case and needs no early start.
-    private func stampCoveringCall(onEvent eventID: String, for call: CallDetector.CallActivity) {
+    func stampCoveringCall(onEvent eventID: String, for call: CallDetector.CallActivity) {
         guard let event = calendarEvent(eventID),
               let meeting = meeting(for: event),
               // A meeting that is already recording is still the meeting the
@@ -729,7 +729,7 @@ final class MeetingScheduler {
         store.save(meeting.withCoveringCall(CallDetector.identity(of: call)))
     }
 
-    private func raise(
+    func raise(
         _ event: MeetingEvent,
         for call: CallDetector.CallActivity,
         answer: CallPolicy.AppAnswer?,
@@ -757,7 +757,7 @@ final class MeetingScheduler {
 
     /// The call this meeting was armed for has ended, or detection was switched off under
     /// it. Whatever was raised comes down with it.
-    private func retire(_ event: MeetingEvent, now: Date = Date()) async {
+    func retire(_ event: MeetingEvent, now: Date = Date()) async {
         IslandState.shared.clearArmed(event)
         skipped.remove(event.overrideKey)
         // M-11: the meeting recording this call is the *event's own* meeting — a calendar
@@ -796,7 +796,7 @@ final class MeetingScheduler {
     /// Detected calls are excluded: a call correlating with its own meeting would attach to
     /// itself and arm nothing, and one call overlapping the next is what `handledCall`
     /// already keeps straight.
-    private func correlationWindows() -> [CallPolicy.MeetingWindow] {
+    func correlationWindows() -> [CallPolicy.MeetingWindow] {
         store.meetings.compactMap { meeting in
             guard !meeting.isDetectedCall else { return nil }
             guard meeting.status == .armed || meeting.status.isActive else { return nil }
@@ -815,7 +815,7 @@ final class MeetingScheduler {
     /// stopped here: `CallPolicy.coveringCallGrace` holds it for a minute first, because a
     /// call that reconnects is one meeting and cutting it in half is worse than a minute
     /// of an empty room.
-    private func noteCoveringCallEnded(_ callID: String, now: Date) {
+    func noteCoveringCallEnded(_ callID: String, now: Date) {
         guard let session = controller.session,
               session.isRecording,
               session.meeting.coveringCallID == callID
@@ -838,7 +838,7 @@ final class MeetingScheduler {
     ///
     /// An event no longer in the calendar counts as agreed. Stranding a recording nobody
     /// can start, with no question left to answer it, is the worse failure.
-    private func mayStartUnattended(_ meeting: Meeting) -> Bool {
+    func mayStartUnattended(_ meeting: Meeting) -> Bool {
         guard !meeting.isDetectedCall else { return false }
         guard let id = meeting.calendarEventID, let provider = meeting.providerID else { return true }
         guard let event = calendar.upcoming.first(where: {
@@ -866,137 +866,7 @@ final class MeetingScheduler {
 
     // MARK: - Internals
 
-    @discardableResult
-    /// Arms a meeting for an event.
-    ///
-    /// `titledAs` is the event the naming rule says the call provably was.
-    /// When it is that event, the meeting takes the event's title; when it is
-    /// not — the call started after the event ended, so the event is the
-    /// nearest but not the truth — the meeting keeps the call's own title,
-    /// because a title that is wrong is worse than one that is plain.
-    private func arm(
-        _ event: MeetingEvent,
-        now: Date,
-        announce: Bool,
-        body: String? = nil,
-        titledAs titledEventID: String? = nil,
-        fallbackTitle: String? = nil
-    ) -> Meeting {
-        // `end` carries the *scheduled* end at this point, which is what the auto-stop
-        // rule reads. `MeetingSession` overwrites both ends when the recording really
-        // starts and stops.
-        // The source says where the TITLE came from, not whether a call was
-        // proven to be this event: a calendar event's own title is a calendar
-        // title, and a call's own name ("Zoom call") is a placeholder.
-        let named = titledEventID == event.id
-        let usesEventTitle = named || (fallbackTitle == nil && event.providerID != .detectedCall)
-        let title = usesEventTitle ? event.title : (fallbackTitle ?? event.title)
-        let meeting = Meeting(
-            title: title,
-            titleSource: usesEventTitle ? .calendar : .auto,
-            start: event.start,
-            // A detected call gets no end at all, where a calendar event's `end` is the
-            // scheduled one. `CallDetector.event(for:)` has nothing to put there but the
-            // start, and a meeting whose end precedes its start reads back as a negative
-            // duration for the whole time it is recording.
-            end: event.providerID == .detectedCall ? nil : event.end,
-            calendarEventID: event.id,
-            providerID: event.providerID.rawValue,
-            attendees: event.attendees,
-            conferenceURL: event.conferenceURL,
-            calendarName: event.calendarName,
-            status: .armed
-        )
-        store.save(meeting)
 
-        if announce {
-            Notifications.shared.postMeetingArmed(
-                meeting: meeting, startsAt: event.start, body: body
-            )
-            // The same question, in the place the user is already looking. The banner
-            // reaches them in another app; the island reaches them at the top of the screen
-            // they are looking at, and either answer takes both down.
-            IslandState.shared.announceArmed(event)
-            if event.providerID == .detectedCall {
-                Log.calls.info("""
-                    armed "\(event.title, privacy: .public)" — asking before recording
-                    """)
-            } else {
-                Log.meeting.info("""
-                    armed "\(event.title, privacy: .public)" starting \
-                    \(event.start.timeIntervalSince(now).rounded(), privacy: .public)s from now
-                    """)
-            }
-        }
-        return meeting
-    }
 
-    private func handle(_ action: Notifications.Action) {
-        switch action {
-        case .recordNow(let id):
-            guard var meeting = store.meeting(id: id), meeting.status == .armed else { return }
-            // M-11: the person answered "yes" to a meeting whose call is still up, so that
-            // call is what ends the recording. A detected call is left out — it already has
-            // the call's own end-of-call rule, and stamping it here would give one meeting
-            // two ways to be the same call.
-            if let live = calls.current, meeting.coveringCallID == nil, !meeting.isDetectedCall {
-                meeting = meeting.withCoveringCall(CallDetector.identity(of: live))
-                store.save(meeting)
-            }
-            Task { await controller.start(meeting: meeting) }
-        case .skip(let id):
-            guard let meeting = store.meeting(id: id), meeting.status == .armed else { return }
-            // Not for a detected call: its key names one call at one instant, so the row
-            // would be written and never read again, and `callAppAnswers` — keyed by the
-            // app — is where a lasting "no" about calls belongs.
-            if let key = Self.overrideKey(of: meeting), !meeting.isDetectedCall {
-                skipped.insert(key)
-                // Written through to the persisted override as well, not just held for this
-                // launch. The armed meeting is deleted a line below, so an in-memory refusal
-                // leaves nothing on disk saying no: quitting before the start time — which
-                // is exactly what someone who just declined to record a meeting might do —
-                // brought the app back up, re-armed it, and recorded the meeting anyway.
-                // `overrideKey` is per *occurrence*, so this refuses today's instance
-                // without touching the rest of a recurring series.
-                Settings.shared.setAutoRecordOverride(false, forEvent: key)
-            }
-            store.delete(meeting)
-        case .open(let id):
-            NavigationState.shared.show(meeting: id)
-            AppDelegate.showMainWindow()
-        case .approveProposal, .dismissProposal, .openSchedule, .readScheduleAloud, .snoozeSchedule,
-             .reviewRoutineDraft, .approveRoutineDraft:
-            // Not the scheduler's business. Phase 7's agent registers its own observer.
-            break
-        }
-    }
 
-    /// The override key a meeting came from, reassembled from what it stored.
-    private static func overrideKey(of meeting: Meeting) -> String? {
-        guard let providerID = meeting.providerID, let eventID = meeting.calendarEventID else {
-            return nil
-        }
-        return "\(providerID):\(eventID)"
-    }
-
-    /// Whether an event is the kind worth recording.
-    ///
-    /// Pure and static so `--selftest-calendar` can exercise the decision against invented
-    /// events without a calendar, a clock, or a microphone.
-    ///
-    /// An explicit per-event answer wins over everything except the two hard exclusions:
-    /// an all-day block is not a meeting, and an invitation the user declined is not
-    /// theirs to record. Otherwise it takes a conference link or at least one other
-    /// attendee — the two things that distinguish a meeting from a reminder.
-    static func shouldAutoRecord(
-        _ event: MeetingEvent,
-        globallyEnabled: Bool,
-        override: Bool?
-    ) -> Bool {
-        guard !event.isAllDay else { return false }
-        guard event.isOrganizerOrSelfAccepted else { return false }
-        if let override { return override }
-        guard globallyEnabled else { return false }
-        return event.conferenceURL != nil || !event.attendees.isEmpty
-    }
 }

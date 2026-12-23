@@ -15,23 +15,23 @@ final class AgentService {
     static let shared = AgentService()
 
     /// Meetings the agent is currently thinking about.
-    private(set) var thinking: Set<UUID> = []
+    var thinking: Set<UUID> = []
     /// The last failure per meeting, for the banner in the Actions tab.
-    private(set) var problems: [UUID: String] = [:]
+    var problems: [UUID: String] = [:]
     /// Bumped whenever a proposal list or a meeting's actions change, so views reading the
     /// store's unobserved caches know to look again.
-    private(set) var revision = 0
+    var revision = 0
     /// Where the CLI's own setup has got to, re-probed rather than remembered.
-    private(set) var authState: WorkspaceAuthState = .notInstalled
+    var authState: WorkspaceAuthState = .notInstalled
     /// What each Google tool still lacks, in a sentence, for the capability manifest (PL-09).
-    private(set) var workspaceGaps: [String: String] = [:]
+    var workspaceGaps: [String: String] = [:]
     /// `gws 0.22.5`, when there is a binary to ask.
-    private(set) var version: String?
-    private(set) var isProbing = false
+    var version: String?
+    var isProbing = false
     /// Proposals whose tool is running right now. Observed rather than hidden, because the
     /// card has to be able to disable its own Approve button: `gws gmail +send` is a network
     /// round trip, and a card that looks untouched for two seconds gets pressed again.
-    private(set) var running: Set<String> = []
+    var running: Set<String> = []
 
     /// How long to wait after a meeting-context delta before raising a card.
     ///
@@ -40,21 +40,21 @@ final class AgentService {
     /// collapses to one card, and a single ask still lands before the next sentence.
     static var liveDebounceMilliseconds: Int { MeetingLiveAgent.debounceMilliseconds }
 
-    @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
+    @ObservationIgnored var tasks: [UUID: Task<Void, Never>] = [:]
     /// Which meeting a live proposal belongs to, so a button pressed on a notification —
     /// which carries only the proposal's id — can find it again.
-    @ObservationIgnored private var owners: [String: UUID] = [:]
-    @ObservationIgnored private var liveDebounce: Task<Void, Never>?
-    @ObservationIgnored private var lastLiveFingerprint: String?
-    @ObservationIgnored private var announcedCandidates: Set<String> = []
-    @ObservationIgnored private var dismissedCandidates: Set<String> = []
-    @ObservationIgnored private var liveProposalTask: Task<Void, Never>?
-    @ObservationIgnored private var plannedLiveCandidates: Set<String> = []
-    @ObservationIgnored private var isStarted = false
+    @ObservationIgnored var owners: [String: UUID] = [:]
+    @ObservationIgnored var liveDebounce: Task<Void, Never>?
+    @ObservationIgnored var lastLiveFingerprint: String?
+    @ObservationIgnored var announcedCandidates: Set<String> = []
+    @ObservationIgnored var dismissedCandidates: Set<String> = []
+    @ObservationIgnored var liveProposalTask: Task<Void, Never>?
+    @ObservationIgnored var plannedLiveCandidates: Set<String> = []
+    @ObservationIgnored var isStarted = false
 
-    private let store: MeetingStore
-    private let cli: GoogleWorkspaceCLI
-    private let contextAssembler: MeetingNotesContextAssembler
+    let store: MeetingStore
+    let cli: GoogleWorkspaceCLI
+    let contextAssembler: MeetingNotesContextAssembler
 
     init(store: MeetingStore = .shared, cli: GoogleWorkspaceCLI = .shared,
          contextAssembler: MeetingNotesContextAssembler = .live) {
@@ -104,9 +104,9 @@ final class AgentService {
     /// which is exactly what setting the agent up involves, spawned a pair per switch. The
     /// answer only changes when the user does something in Terminal, and `force` covers
     /// the case where they just did.
-    private static let statusCacheLifetime: TimeInterval = 30
+    static let statusCacheLifetime: TimeInterval = 30
 
-    @ObservationIgnored private var lastProbe: Date?
+    @ObservationIgnored var lastProbe: Date?
     /// A default authState is not a measured account state.
     var hasCachedAuthStatus: Bool { lastProbe != nil }
 
@@ -181,7 +181,7 @@ final class AgentService {
     }
 
     /// In-memory context while the meeting is live; the on-disk copy afterwards.
-    private func context(for id: UUID) -> MeetingContext? {
+    func context(for id: UUID) -> MeetingContext? {
         if let current = MeetingContextStore.shared.current, current.meetingID == id {
             return current
         }
@@ -473,7 +473,7 @@ final class AgentService {
     /// button for one, but a notification left over from a previous launch has one, and the
     /// answer to it is the meeting rather than an email. Approving a send happens on the card
     /// that shows the whole message and nowhere else.
-    private func decide(proposalID: String, approved: Bool) {
+    func decide(proposalID: String, approved: Bool) {
         guard let meetingID = meeting(owning: proposalID),
               let proposal = store.proposals(for: meetingID).first(where: { $0.id == proposalID })
         else { return }
@@ -510,7 +510,7 @@ final class AgentService {
     /// button pressed on a notification left over from a previous launch — the proposal is
     /// on disk, but this process has never seen it. Scanning opens a file per meeting, which
     /// is why it happens on a press rather than at launch.
-    private func meeting(owning proposalID: String) -> UUID? {
+    func meeting(owning proposalID: String) -> UUID? {
         if let id = owners[proposalID] { return id }
         for meeting in store.meetings
         where store.proposals(for: meeting.id).contains(where: { $0.id == proposalID }) {
@@ -520,7 +520,7 @@ final class AgentService {
         return nil
     }
 
-    private func handle(_ action: Notifications.Action) {
+    func handle(_ action: Notifications.Action) {
         switch action {
         case .approveProposal(let id): decide(proposalID: id, approved: true)
         case .dismissProposal(let id): decide(proposalID: id, approved: false)
@@ -546,7 +546,7 @@ final class AgentService {
     ///   "Review again" button reads the same transcript and proposes the same actions, so
     ///   appending would list every one of them twice. An empty list still clears when
     ///   replacing — reconcile may have dropped every invention a forced pass produced.
-    private func record(
+    func record(
         _ proposals: [AgentProposal],
         for id: UUID,
         announce: Bool,
@@ -600,7 +600,7 @@ final class AgentService {
     /// The meeting's own title, and a weekday only when it was not today, because a date on
     /// every banner is noise and a date on *last week's* banner is the whole point. Formatted in
     /// words rather than numbers: this is read at a glance, and `09/24` is not.
-    private func originLine(for id: UUID) -> String? {
+    func originLine(for id: UUID) -> String? {
         guard let meeting = store.meeting(id: id) else { return nil }
         let title = meeting.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return nil }
@@ -610,7 +610,7 @@ final class AgentService {
         return "From \(day)'s \(title)"
     }
 
-    private func record(_ action: AgentActionRecord, for id: UUID) {
+    func record(_ action: AgentActionRecord, for id: UUID) {
         guard var meeting = store.meeting(id: id) else { return }
         // Keyed on the proposal, so approving the same thing twice after a failure replaces
         // the failed attempt rather than filling the list with retries.
@@ -623,7 +623,7 @@ final class AgentService {
         revision += 1
     }
 
-    private func remove(_ proposal: AgentProposal) {
+    func remove(_ proposal: AgentProposal) {
         var proposals = store.proposals(for: proposal.meetingID)
         proposals.removeAll { $0.id == proposal.id }
         store.saveProposals(proposals, for: proposal.meetingID)
@@ -635,7 +635,7 @@ final class AgentService {
 
     /// Re-registers after every write to the live context, the same hop `IslandState`
     /// uses so the callback is not on the mutation stack and never needs `assumeIsolated`.
-    private func observeLiveContext() {
+    func observeLiveContext() {
         withObservationTracking {
             _ = MeetingContextStore.shared.current?.meetingID
             _ = MeetingContextStore.shared.current?.candidateActions
@@ -650,7 +650,7 @@ final class AgentService {
         }
     }
 
-    private func scheduleLiveDebounce() {
+    func scheduleLiveDebounce() {
         liveDebounce?.cancel()
         liveDebounce = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(Self.liveDebounceMilliseconds))
@@ -661,7 +661,7 @@ final class AgentService {
 
     /// Raises candidate cards and asks the model for a concrete tool proposal only
     /// when a new grounded candidate appears. There is no periodic transcript poll.
-    private func handleLiveDelta() {
+    func handleLiveDelta() {
         guard Settings.shared.agentLiveDuringMeeting else { return }
         guard let context = MeetingContextStore.shared.current else { return }
 
@@ -689,7 +689,7 @@ final class AgentService {
         revision += 1
     }
 
-    private func planLiveCandidatesIfNeeded() {
+    func planLiveCandidatesIfNeeded() {
         guard isReady, liveProposalTask == nil,
               let context = MeetingContextStore.shared.current,
               let meeting = store.meeting(id: context.meetingID) else { return }
@@ -730,7 +730,7 @@ final class AgentService {
         }
     }
 
-    private func decideCandidate(_ proposal: IslandProposal, approved: Bool) {
+    func decideCandidate(_ proposal: IslandProposal, approved: Bool) {
         let meetingID = proposal.meetingID
         let candidate = meetingID.flatMap { id in
             candidates(for: id).first { $0.id == proposal.id }
@@ -756,316 +756,10 @@ final class AgentService {
     /// A Workspace proposal that already exists for this meeting and names the same object.
     /// Matching is conservative: no object, no guess, no invented tool — the same rule
     /// `MeetingActionReconciler` uses when folding the two lists.
-    private func matchingProposal(for candidate: MeetingCandidateAction, meetingID: UUID) -> AgentProposal? {
+    func matchingProposal(for candidate: MeetingCandidateAction, meetingID: UUID) -> AgentProposal? {
         let matches = store.proposals(for: meetingID).filter {
             MeetingActionReconciler.matches(candidate, $0)
         }
         return matches.count == 1 ? matches[0] : nil
-    }
-}
-
-/// Event-driven live meeting intelligence: debounce context deltas, raise cards, and
-/// refuse execute unless the microphone authorised it.
-enum MeetingLiveAgent {
-    /// 800 ms sits in the 500–1500 ms window: long enough to collapse a burst of
-    /// segments, short enough that an ask still lands before the next sentence.
-    static let debounceMilliseconds = 800
-
-    static func canAuthorizeExecute(source: AudioSource) -> Bool {
-        MeetingIntentDetector.mayAuthorizeExecute(source: source)
-    }
-
-    static func canAuthorizeExecute(_ candidate: MeetingCandidateAction) -> Bool {
-        MeetingIntentDetector.mayAuthorizeExecute(candidate)
-    }
-
-    static func fingerprint(_ context: MeetingContext) -> String {
-        let candidates = context.candidateActions.map {
-            "\($0.id)|\($0.action)|\($0.object ?? "")"
-        }.joined(separator: ";")
-        let actions = context.actionItems.map(\.text).joined(separator: "\u{1e}")
-        let mentions = context.documentsMentioned.map(\.text).joined(separator: "\u{1e}")
-        return "\(context.meetingID.uuidString)|\(candidates)|\(actions)|\(mentions)"
-    }
-
-    static func islandProposal(for candidate: MeetingCandidateAction, meetingID: UUID) -> IslandProposal {
-        let authorized = canAuthorizeExecute(candidate)
-        return IslandProposal(
-            id: candidate.id,
-            title: title(for: candidate),
-            detail: detail(for: candidate),
-            meetingID: meetingID,
-            needsReview: !authorized,
-            canExecute: authorized,
-            isCandidate: true
-        )
-    }
-
-    static func unannouncedCards(
-        from context: MeetingContext,
-        announced: Set<String>
-    ) -> [IslandProposal] {
-        context.candidateActions
-            .filter { !announced.contains($0.id) }
-            .map { islandProposal(for: $0, meetingID: context.meetingID) }
-    }
-
-    static func title(for candidate: MeetingCandidateAction) -> String {
-        let object = candidate.object ?? "that"
-        let verb = candidate.action.prefix(1).uppercased() + candidate.action.dropFirst()
-        if let recipient = candidate.recipient, !recipient.isEmpty {
-            return "\(verb) \(object) to \(recipient)?"
-        }
-        return "\(verb) \(object)?"
-    }
-
-    /// The card's one line. It quotes the words that caused it wherever there are any:
-    /// "You said this." on its own is a claim the user cannot check, and it was printed
-    /// identically over calls the model had assembled out of a whole transcript.
-    static func detail(for candidate: MeetingCandidateAction) -> String {
-        let quote = candidate.evidence?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let said = (quote?.isEmpty == false) ? " \u{201c}\(quote!)\u{201d}" : ""
-        if candidate.source == .system {
-            let who = candidate.speaker ?? "Someone"
-            return "\(who) said\(said.isEmpty ? " this in the meeting" : said). "
-                + "Open it to fill in the details \u{2014} their words alone cannot run anything."
-        }
-        return said.isEmpty
-            ? "Open it to check what would happen before anything runs."
-            : "You said\(said). Open it to check the details before anything runs."
-    }
-
-    /// Prints one last `MEETING_LIVE_OK` / `MEETING_LIVE_FAILED` line, and runs the bus
-    /// bridge probe (`MEETING_BUS_OK` / `FAILED`) so finals → context stay covered without
-    /// a separate NextNotesApp flag. Does not start a recording, does not touch `RunLog`,
-    /// and does not call `gws`.
-    @MainActor
-    @discardableResult
-    static func runSelfTest() -> Bool {
-        var failures = MeetingContextExtractor.selfTestFailures()
-        // Bus → context is its own OK/FAILED line; fold the bool into this verdict so a
-        // green MEETING_LIVE cannot hide a broken ingestFinal path.
-        if !MeetingContextBusBridge.runSelfTest() {
-            failures.append("meeting bus bridge")
-        }
-        func check(_ name: String, _ condition: Bool) {
-            if !condition { failures.append(name) }
-        }
-
-        check(
-            "debounce left the 500–1500 ms window",
-            debounceMilliseconds >= 500 && debounceMilliseconds <= 1_500
-        )
-
-        let system = TranscriptSegment(
-            start: 0, end: 2,
-            text: "Can you send the deck",
-            source: .system,
-            speaker: "Sarah"
-        )
-        check("a .system segment authorised execute", !canAuthorizeExecute(source: system.source))
-        check("a .system segment authorised execute", !MeetingIntentDetector.mayAuthorizeExecute(system))
-
-        let systemCandidate = MeetingCandidateAction(
-            action: "send", object: "deck", source: .system,
-            evidence: "Can you send the deck"
-        )
-        check("a system candidate authorised execute", !canAuthorizeExecute(systemCandidate))
-
-        let meetingID = UUID()
-        let systemCard = islandProposal(for: systemCandidate, meetingID: meetingID)
-        check("a system card offered Approve-to-execute", !systemCard.canExecute)
-        check("a system card skipped Prepare", systemCard.leadAction == .prepare)
-        check("a system card was not marked as a candidate", systemCard.isCandidate)
-
-        let micCandidate = MeetingCandidateAction(
-            action: "send", object: "deck", source: .mic,
-            evidence: "Can you send the deck"
-        )
-        check("mic speech was refused authority", canAuthorizeExecute(micCandidate))
-        let micCard = islandProposal(for: micCandidate, meetingID: meetingID)
-        check("a mic card hid Approve", micCard.canExecute && micCard.leadAction == .approve)
-
-        var context = MeetingContext.empty(meetingID: meetingID, title: "Standup", participants: ["Sam"])
-        context = MeetingContextExtractor.apply(
-            [TranscriptSegment(start: 0, end: 2, text: "We should write this up in a doc later.", source: .mic)],
-            to: context
-        )
-        check(
-            "a discussion produced a live card",
-            unannouncedCards(from: context, announced: []).isEmpty
-        )
-
-        context = MeetingContextReconciler.apply(
-            .init(proposedCandidates: [systemCandidate]),
-            to: context, recentSegments: [system]
-        )
-        let cards = unannouncedCards(from: context, announced: [])
-        check("a send-the-deck ask produced no card", !cards.isEmpty)
-        check("the deck card could execute", cards.allSatisfy { !$0.canExecute })
-
-        failures.append(contentsOf: reconcileCadenceFailures(meetingID: meetingID))
-        failures.append(contentsOf: reconcileWindowFailures(meetingID: meetingID))
-        failures.append(contentsOf: reconcileConsentFailures())
-        failures.append(contentsOf: reconcileTaggingFailures(meetingID: meetingID))
-
-        writeLine(failures)
-        return failures.isEmpty
-    }
-
-    /// M-14: a pass runs on **speech time**, not on a count of finals.
-    ///
-    /// Driven through the same `Cadence` the store asks, over two minutes of two-second
-    /// finals — the shape M-01 made common, at one final every two seconds. A minute of
-    /// talking is what a pass is worth; eight finals arrive every ten to twenty seconds and
-    /// used to ask the model several times a minute.
-    private static func reconcileCadenceFailures(meetingID: UUID) -> [String] {
-        var failures: [String] = []
-        let start = Date(timeIntervalSince1970: 1_700_000_000)
-        var cadence = MeetingContextReconciler.Cadence()
-        var passes = 0
-        for step in 0..<60 {
-            let now = start.addingTimeInterval(Double(step) * 2)
-            cadence.noteIngest(speechSeconds: 2)
-            if cadence.isDue(now: now) {
-                passes += 1
-                cadence.notePass(at: now)
-            }
-        }
-        if passes > 3 {
-            failures.append(
-                "two minutes of two-second finals scheduled \(passes) pass(es), expected 3 or fewer"
-            )
-        }
-        // And the other half of the rule: a fast talker is not summarised every ten seconds.
-        var rapid = MeetingContextReconciler.Cadence()
-        var rapidPasses = 0
-        for step in 0..<120 {
-            let now = start.addingTimeInterval(Double(step))
-            rapid.noteIngest(speechSeconds: 1)
-            if rapid.isDue(now: now) {
-                rapidPasses += 1
-                rapid.notePass(at: now)
-            }
-        }
-        if rapidPasses > 3 {
-            failures.append(
-                "two minutes of continuous speech scheduled \(rapidPasses) pass(es), expected 3 or fewer"
-            )
-        }
-        // The measured numbers, printed whether or not they are in range: this is a budget,
-        // and the next person to touch the cadence should see the cost rather than infer it.
-        emit(
-            "MEETING_LIVE_CADENCE: \(passes) pass(es) over 2 min of 2 s finals · "
-                + "\(rapidPasses) over 2 min of continuous speech · reads the last "
-                + "\(Int(MeetingContextReconciler.windowMinutes)) min · "
-                + "automatic: OpenRouter off, on-device on"
-        )
-        return failures
-    }
-
-    /// M-14: a pass reads the last three **minutes**, not the last thirty-two finals.
-    ///
-    /// A count of finals is a length proxy: at two seconds a final it is about a minute, at
-    /// one second it is half as long again, and it is never the thing the reader meant.
-    private static func reconcileWindowFailures(meetingID: UUID) -> [String] {
-        var failures: [String] = []
-        let now: TimeInterval = 390
-        let twoAndAHalfMinutesAgo = TranscriptSegment(
-            start: now - 150, end: now - 148,
-            text: "Priya will send the revised budget to Finance.",
-            source: .mic
-        )
-        let fourMinutesAgo = TranscriptSegment(
-            start: now - 240, end: now - 238,
-            text: "Parking lot for next quarter's roadmap.",
-            source: .system
-        )
-        let prompt = MeetingContextReconciler.ModelCompleter.prompt(
-            context: .empty(meetingID: meetingID, title: "Standup", participants: ["Sam"]),
-            now: now,
-            segments: [fourMinutesAgo, twoAndAHalfMinutesAgo]
-        )
-        if !prompt.contains("revised budget") {
-            failures.append("a pass could not see speech from two and a half minutes ago")
-        }
-        if prompt.contains("Parking lot") {
-            failures.append("a pass read speech from four minutes ago")
-        }
-        return failures
-    }
-
-    /// M-14: the pass has its own switch, and *automatic* means on-device only.
-    ///
-    /// Live meeting text is not something to send to a cloud model every minute behind
-    /// nobody's back, so with nothing stored an online model leaves it off. An explicit
-    /// answer is the person's own decision either way.
-    private static func reconcileConsentFailures() -> [String] {
-        var failures: [String] = []
-        if MeetingContextReconciler.isEnabled(stored: nil, choice: .cloud) {
-            failures.append("automatic mode ran a live pass on an OpenRouter model")
-        }
-        if !MeetingContextReconciler.isEnabled(stored: nil, choice: .builtIn) {
-            failures.append("automatic mode left the pass off on the model on this Mac")
-        }
-        if MeetingContextReconciler.isEnabled(stored: false, choice: .builtIn) {
-            failures.append("the pass ran with the switch off")
-        }
-        if !MeetingContextReconciler.isEnabled(stored: true, choice: .cloud) {
-            failures.append("turning the pass on explicitly did not consent to the cloud model")
-        }
-        return failures
-    }
-
-    /// M-14: model-written text is never the microphone's own words.
-    ///
-    /// `.mic` is the source that can authorise execution, so a topic the model invented
-    /// carried the same authority as a sentence the person actually said. The least-authority
-    /// source and an `inferred` confidence cost nothing and remove the claim.
-    private static func reconcileTaggingFailures(meetingID: UUID) -> [String] {
-        var failures: [String] = []
-        let parsed = MeetingContextReconciler.ModelCompleter.parse(
-            "{\"topics\":[\"Parking lot\"],\"unresolved\":[\"Who signs off?\"]}",
-            existing: .empty(meetingID: meetingID, title: "Standup", participants: []),
-            segments: []
-        )
-        let items = (parsed?.topics ?? []) + (parsed?.unresolvedItems ?? [])
-        if items.isEmpty {
-            failures.append("a model topic and an open question were both dropped")
-            return failures
-        }
-        if items.contains(where: { $0.source == .mic }) {
-            failures.append("a model-written topic claimed the microphone as its source")
-        }
-        if items.contains(where: { $0.confidence != "inferred" }) {
-            failures.append("a model-written topic claimed a confidence it did not measure")
-        }
-        if items.contains(where: { $0.isAuthoritative }) {
-            failures.append("a model-written item could authorise execution")
-        }
-        return failures
-    }
-
-    private static func writeLine(_ failures: [String]) {
-        for failure in failures {
-            emit("  MEETING_LIVE_WRONG: \(failure)")
-        }
-        emit(failures.isEmpty
-             ? "MEETING_LIVE_OK: cadence, cards and the authority split hold"
-             : "MEETING_LIVE_FAILED: \(failures.count) rule(s) wrong")
-    }
-
-    private static func emit(_ line: String) {
-        let text = "\(line)\n"
-        FileHandle.standardOutput.write(Data(text.utf8))
-        Log.app.info("selftest · \(line, privacy: .public)")
-        guard let path = SelfTest.outputPath else { return }
-        if let handle = FileHandle(forWritingAtPath: path) {
-            handle.seekToEndOfFile()
-            handle.write(Data(text.utf8))
-            try? handle.close()
-        } else {
-            try? text.write(toFile: path, atomically: true, encoding: .utf8)
-        }
     }
 }

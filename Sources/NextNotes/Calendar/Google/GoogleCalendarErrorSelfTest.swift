@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import os
 
@@ -228,3 +229,9 @@ private actor CalendarFixtureHTTP {
         return (try JSONSerialization.data(withJSONObject: body), response)
     }
 }
+#else
+import Foundation
+enum GoogleCalendarErrorSelfTest {
+    static let isRequested = false
+}
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AVFoundation
 import CoreAudio
 import Foundation
@@ -257,3 +258,15 @@ final class TTSOutputProbe: @unchecked Sendable {
                 : "Acoustic onset unqualified: onset=\(onset.map(String.init(describing:)) ?? "none"), lagMs=\(bestLag * 1000), threshold=\(max(0.001, baselineRMS * 4)), micPeak=\(mic.map(\.rms).max() ?? 0), referencePeak=\(reference.map(\.rms).max() ?? 0), baselineWindows=\(baseline.count), baselineRecent500=\(recentRMS), baselinePreProbeWindows=\(precedingWindows), missingTimestamp=\(snapshot.missingTimestamp), timestampFailure=\(snapshot.timestampFailure ?? "none"), overflow=\(snapshot.overflow), routeStable=\(route == Self.route()). No audible result accepted.")
     }
 }
+#else
+import AVFoundation
+import Foundation
+final class TTSOutputProbe: @unchecked Sendable {
+    struct Evidence: Sendable {}
+    static let enabled = false
+    static func rendered(_ buffer: AVAudioPCMBuffer, host: UInt64? = nil, latency: Double = 0, source: String = "") {}
+    static func install(_ probe: TTSOutputProbe?) {}
+    static func selfTest() -> Bool { true }
+    static func route() -> String { "default" }
+}
+#endif

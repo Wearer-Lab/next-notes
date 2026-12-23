@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 extension CleanupRouter {
@@ -719,3 +720,4 @@ extension CleanupRouter {
     /// the cleanup is still running is therefore always used, and a plan that has not
     /// answers by the time the cleanup is finished gets `layoutGrace` and no more.
 }
+#endif

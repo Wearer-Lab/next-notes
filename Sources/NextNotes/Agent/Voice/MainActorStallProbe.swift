@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Darwin
 import Foundation
 import os
@@ -174,3 +175,16 @@ enum MainActorSection {
         return try body()
     }
 }
+#else
+import Foundation
+final class MainActorStallProbe: @unchecked Sendable {
+    static let shared = MainActorStallProbe()
+    func start() {}
+    func stop() {}
+}
+enum MainActorSection {
+    @inlinable static func run<T>(_ name: String, _ body: () throws -> T) rethrows -> T {
+        try body()
+    }
+}
+#endif

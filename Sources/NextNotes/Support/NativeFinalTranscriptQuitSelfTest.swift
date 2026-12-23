@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import FluidAudio
 import Foundation
@@ -264,3 +265,15 @@ final class FinalTranscriptTerminationTrace {
         if firstCapturedCount == nil { firstCapturedCount = count }
     }
 }
+#else
+import Foundation
+enum NativeFinalTranscriptQuitSelfTest {
+    static let isRequested = false
+}
+final class FinalTranscriptTerminationTrace: @unchecked Sendable {
+    func captured(count: Int) {}
+    func assigned() {}
+    func handoff() {}
+    func ended() {}
+}
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 extension CleanupRouter {
@@ -286,3 +287,4 @@ extension CleanupRouter {
     /// abandoned for the rules when it is nonsense. A scripted planner stands in for the
     /// model so those three things are testable on any Mac.
 }
+#endif

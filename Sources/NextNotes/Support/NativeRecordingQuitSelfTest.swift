@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import Foundation
 
@@ -179,3 +180,9 @@ private final class RecordingQuitTrace {
     var wasSummarizingAfterJoin = false
     var wasDoneAfterJoin = false
 }
+#else
+import Foundation
+enum NativeRecordingQuitSelfTest {
+    static let isRequested = false
+}
+#endif

@@ -358,13 +358,25 @@ google-oauth-plist:
 selftest-app:
 	$(MAKE) app SWIFT_BUILD_FLAGS="$(SWIFT_BUILD_FLAGS) -Xswiftc -DNEXTNOTES_SELFTEST"
 
-# CI merge gate: modular tests, benchmark harness build check, static hygiene checks
+# CI merge gate: modular tests, benchmark harness build check, static ratchets, BENCHMARKS.md freshness
+.PHONY: ci selftest-app
 ci:
 	@echo "=== Running CI merge gate ==="
-	$(MAKE) test
+	@find Sources Tests Tools Vendor Resources Scripts Benchmarks -name '._*' -delete 2>/dev/null || true
+	swift test --disable-sandbox --build-system native --scratch-path "$(SCRATCH)" --filter NextNotesCoreTests --filter VectorTests --filter SpokenFormsTests
 	cd Benchmarks/BenchmarksHarness && swift build --disable-sandbox
-	@echo "Checking RunLoop.main.run ratchet in Sources/NextNotes (max 2 pending Roadmap 03)..."
-	@test $$(grep -rn "RunLoop\.main\.run" Sources/NextNotes --exclude="*SelfTest*" --exclude="*Probe*" --exclude="*Benchmark*" | wc -l) -le 2
-	@echo "Checking that mlx-audio-swift is not linked in Package.swift..."
+	@echo "Checking RunLoop.main.run ratchet in shipping Sources/NextNotes (must be 0)..."
+	@test $$(grep -rn "RunLoop\.main\.run" Sources/NextNotes --exclude="*SelfTest*" --exclude="*Probe*" --exclude="*Benchmark*" | wc -l) -eq 0
+	@echo "Checking retired engines ban in Package.swift and shipping Sources/NextNotes..."
 	@! grep -q "mlx-audio-swift" Package.swift
+	@! grep -rnE "mlx-audio-swift|Kokoro|Whistle|Parakeet.*Redux|Qwen3-ASR|Qwen3-TTS" Sources/NextNotes --exclude="*SelfTest*" --exclude="*Probe*" --exclude="*Benchmark*" --exclude="*LiveEval*"
+	@echo "Checking all SelfTest/Probe/LiveEval files are gated behind #if DEBUG || NEXTNOTES_SELFTEST..."
+	@python3 -c 'import pathlib, sys; root=pathlib.Path("Sources/NextNotes"); bad=[str(p) for p in sorted(root.rglob("*.swift")) if any(k in p.name for k in ("SelfTest","Probe","LiveEval")) and p.name!="LlamaLoadProbe.swift" and "#if DEBUG || NEXTNOTES_SELFTEST" not in p.read_text(encoding="utf-8", errors="ignore")]; sys.exit("Unguarded SelfTest/Probe/LiveEval files: " + ", ".join(bad)) if bad else print("All SelfTest/Probe/LiveEval files gated.")'
+	@echo "Checking no shipping Swift file exceeds 1,000 LOC..."
+	@python3 -c 'import pathlib, sys; root=pathlib.Path("Sources/NextNotes"); bad=[(str(p), len(p.read_text(encoding="utf-8", errors="ignore").splitlines())) for p in sorted(root.rglob("*.swift")) if not any(k in p.name for k in ("SelfTest","Probe","LiveEval")) and len(p.read_text(encoding="utf-8", errors="ignore").splitlines()) > 1000]; sys.exit("Oversized shipping files (>1000 LOC): " + str(bad)) if bad else print("All shipping Swift files <= 1,000 LOC.")'
+	@echo "Checking BENCHMARKS.md is up to date..."
+	@python3 Scripts/generate-benchmarks-md.py --check
+	@if command -v actionlint >/dev/null 2>&1; then actionlint; else echo "SKIP: actionlint not installed locally"; fi
+	@if command -v gitleaks >/dev/null 2>&1; then gitleaks detect --no-git --source .; else echo "SKIP: gitleaks not installed locally"; fi
+	@if command -v zizmor >/dev/null 2>&1; then zizmor .github/workflows; else echo "SKIP: zizmor not installed locally"; fi
 	@echo "=== CI checks passed ==="

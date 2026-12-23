@@ -1,3 +1,4 @@
+#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 
 /// Actual Session -> owned peer -> real Gate/Broker. No peer tool or external effect exists.
@@ -261,3 +262,9 @@ enum ACPSessionOfferedOptionSelfTest {
                 send({'jsonrpc':'2.0','id':mid,'result':{}})
         """
 }
+#else
+@MainActor
+enum ACPSessionOfferedOptionSelfTest {
+    static func originalCases(root: URL, check: (Bool, String) -> Void) async throws {}
+}
+#endif
