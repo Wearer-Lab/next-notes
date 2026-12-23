@@ -33,6 +33,7 @@ final class WakeWordAudioMonitor {
     enum Status: Equatable {
         case listening(phrase: String)
         case busyWithAgent
+        case busyWithMeeting
         case voiceWakeOff
         case sleepListeningOff
         case modelMissing(String)
@@ -43,6 +44,7 @@ final class WakeWordAudioMonitor {
             switch self {
             case .listening(let phrase): return "Listening for “\(phrase)”"
             case .busyWithAgent: return "Paused — the agent is already listening"
+            case .busyWithMeeting: return "Paused — a meeting is being recorded"
             case .voiceWakeOff: return "Not listening — voice wake is off"
             case .sleepListeningOff: return "Not listening — “Listen while sleeping” is off"
             case .modelMissing: return "Not listening — the keyword model isn’t installed"
@@ -224,6 +226,11 @@ final class WakeWordAudioMonitor {
             status = .busyWithAgent
             return
         }
+        if MeetingController.shared.isRecording {
+            suspended = true
+            status = .busyWithMeeting
+            return
+        }
         if suspended {
             // Resuming after a conversation. Drop whatever the encoder was holding
             // when it stopped, so a stale lattice cannot fire on the first buffer.
@@ -324,7 +331,8 @@ final class WakeWordAudioMonitor {
     }
 
     fileprivate func didSpot(_ keyword: String, phrase: String, window: [Float]) {
-        guard !suspended, !terminationRequested, ActivationController.shared.mode == .idle else { return }
+        guard !suspended, !terminationRequested, ActivationController.shared.mode == .idle,
+              !MeetingController.shared.isRecording else { return }
         if let lastFire, Date().timeIntervalSince(lastFire) < 1.5 { return }
         let spottedAt = Date()
         lastFire = spottedAt
@@ -511,7 +519,7 @@ final class WakeWordAudioMonitor {
     /// The one thing the watchdog is for: believing the hub, not the flag.
     private func checkSeat() {
         guard Settings.shared.voiceWakeEnabled, Settings.shared.listenWhileSleeping else { return }
-        if ActivationController.shared.mode != .idle {
+        if ActivationController.shared.mode != .idle || MeetingController.shared.isRecording {
             if !suspended { sync() }
             return
         }
@@ -528,10 +536,11 @@ final class WakeWordAudioMonitor {
         agentIsIdle: Bool,
         believesItIsListening: Bool,
         hubHasWakeSeat: Bool,
-        suspended: Bool
+        suspended: Bool,
+        meetingIsRecording: Bool = false
     ) -> Bool {
         guard voiceWakeEnabled, listenWhileSleeping else { return false }
-        guard agentIsIdle else { return false }
+        guard agentIsIdle, !meetingIsRecording else { return false }
         return !(believesItIsListening && hubHasWakeSeat && !suspended)
     }
 }

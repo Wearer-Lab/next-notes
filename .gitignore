@@ -56,3 +56,6 @@ desktop.ini
 /LAST-MESSAGE*.txt
 /REVIEW*.md
 /codex-run*.log
+
+# Local Claude Code machine-specific permissions
+.claude/settings.local.json

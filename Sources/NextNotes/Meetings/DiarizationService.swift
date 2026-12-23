@@ -421,6 +421,17 @@ final class DiarizationService {
         } catch is CancellationError {
             errorClass = .cancelled
             return false
+        } catch OfflineDiarizationError.noSpeechDetected {
+            guard acceptsOwner(id, binding) else { return false }
+            refusals[id] = DiarizationEligibility.noRunsMessage(
+                captureIntegrity: meeting.captureIntegrity)
+            Log.meeting.info("diarization found no speech on the system track")
+            LatencyTrace.record(
+                .meetingDiarize,
+                seconds: ChunkedTranscriber.seconds(began.duration(to: .now)),
+                note: "runs=0 speakers=0 audio=\(String(format: "%.1f", audioSeconds))s"
+            )
+            return false
         } catch {
             guard acceptsOwner(id, binding) else { return false }
             errorClass = UsageErrorClass.classify(error)

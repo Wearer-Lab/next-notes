@@ -91,7 +91,7 @@ final class ActivationController {
     }
 
     func handleWake(in segment: TranscriptSegment) -> TranscriptSegment {
-        guard Settings.shared.voiceWakeEnabled else { return segment }
+        guard Settings.shared.voiceWakeEnabled, !MeetingController.shared.isRecording else { return segment }
         let configuration = WakeWordConfiguration.current
         guard let detection = WakeWordDetector.command(in: segment, configuration: configuration) else {
             return segment

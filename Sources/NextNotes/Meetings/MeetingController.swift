@@ -64,6 +64,7 @@ final class MeetingController {
         do {
             try await session.start()
             guard self.session === session else { return false }
+            WakeWordAudioMonitor.shared.sync()
             NavigationState.shared.show(meeting: meeting.id)
             return true
         } catch {
@@ -76,6 +77,7 @@ final class MeetingController {
             }
             problem = error.localizedDescription
             self.session = nil
+            WakeWordAudioMonitor.shared.sync()
             Log.meeting.error("couldn't start meeting: \(error.localizedDescription, privacy: .public)")
             return false
         }
@@ -89,6 +91,7 @@ final class MeetingController {
         guard self.session === session else { return }
         let id = session.meeting.id
         self.session = nil
+        WakeWordAudioMonitor.shared.sync()
         NavigationState.shared.show(meeting: id)
     }
 
@@ -101,6 +104,7 @@ final class MeetingController {
     func endForTermination() {
         session?.endAbruptly()
         session = nil
+        WakeWordAudioMonitor.shared.sync()
     }
 
     func dismissProblem() {
