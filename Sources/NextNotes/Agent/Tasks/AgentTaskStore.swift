@@ -177,7 +177,7 @@ final class AgentTaskStore {
     }
 
     private func boundary(_ name: String) throws {
-        if SelfTest.isRunning, let observer = migrationBoundaryForTesting, allowsHarnessPersistence { try observer(name) }
+        if AppStorageEnvironment.isIsolated, let observer = migrationBoundaryForTesting, allowsHarnessPersistence { try observer(name) }
     }
 
     private func check(_ probe: TaskStoreAuthorityProbe, witness: Data?, retainedExport: ActivityExport? = nil) throws {
@@ -202,7 +202,7 @@ final class AgentTaskStore {
     /// Explicit recovery uses one existing-only snapshot for canonical rows and journal.
     /// This never repairs, creates or reloads a damaged owner.
     func recoveredReadHistory() throws -> TaskStoreAuthorityProbe {
-        guard !failedLoad, !SelfTest.isRunning || allowsHarnessPersistence,
+        guard !failedLoad, !AppStorageEnvironment.isIsolated || allowsHarnessPersistence,
               let probe = try mirror.probeAuthority(includeTasks: true, includeJournal: true),
               probe.authority != nil else { throw TaskStoreError.authorityConflict }
         try check(probe, witness: try? compatibilityData())
@@ -214,7 +214,7 @@ final class AgentTaskStore {
         do {
             // A denied harness store must neither read owner JSON nor open/migrate SQL.
             // Only explicitly injected safe temporary JSON AND SQL may expose history.
-            if SelfTest.isRunning && !allowsHarnessPersistence {
+            if AppStorageEnvironment.isIsolated && !allowsHarnessPersistence {
                 failedLoad = false
                 return []
             }
@@ -256,7 +256,7 @@ final class AgentTaskStore {
     }
 
     private func preparedHistory() throws -> (Data, TaskHistoryExport) {
-        guard !SelfTest.isRunning || allowsHarnessPersistence,
+        guard !AppStorageEnvironment.isIsolated || allowsHarnessPersistence,
               expectedAuthority == nil, let data = try compatibilityData() else {
             throw TaskStoreError.authorityConflict
         }
@@ -287,7 +287,7 @@ final class AgentTaskStore {
     }
 
     func reconcilePreparedForTesting() throws {
-        guard SelfTest.isRunning, allowsHarnessPersistence else { throw TaskStoreError.authorityConflict }
+        guard AppStorageEnvironment.isIsolated, allowsHarnessPersistence else { throw TaskStoreError.authorityConflict }
         try repairPreparedHistory()
     }
 
@@ -301,7 +301,7 @@ final class AgentTaskStore {
         let unavailable = TaskWorkerPrimaryObservation(expected: worker, outcome: .unavailable,
             observedAt: Date(), state: nil, durability: nil)
         guard !failedLoad else { return unavailable }
-        guard !SelfTest.isRunning || allowsHarnessPersistence else { return unavailable }
+        guard !AppStorageEnvironment.isIsolated || allowsHarnessPersistence else { return unavailable }
         do {
             guard let probe = try mirror.probeAuthority(includeTasks: false) else { return unavailable }
             try check(probe, witness: try? compatibilityData())
@@ -314,7 +314,7 @@ final class AgentTaskStore {
     @discardableResult
     func saveActivity(_ tasks: [AgentTask], before: AgentTask, event: TaskJournalEventDraft,
                       worker: TaskWorkerWriteCondition) -> AgentTaskPersistenceResult {
-        guard !failedLoad, !SelfTest.isRunning || allowsHarnessPersistence else {
+        guard !failedLoad, !AppStorageEnvironment.isIsolated || allowsHarnessPersistence else {
             activityExport = nil; return .loadFailed
         }
         guard let cached = activityExport, cached.ids.count == tasks.count,
@@ -381,7 +381,7 @@ final class AgentTaskStore {
         let retainedExport = activityExport
         activityExport = nil
         guard !failedLoad else { return .loadFailed }
-        guard !SelfTest.isRunning || allowsHarnessPersistence else { return .loadFailed }
+        guard !AppStorageEnvironment.isIsolated || allowsHarnessPersistence else { return .loadFailed }
         let canonical: [AgentTask]
         var canonicalWorker = worker
         do {

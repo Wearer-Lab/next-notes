@@ -57,17 +57,17 @@ final class MeetingContextStore {
         completer: any MeetingContextCompleter,
         optionalAdmission: @escaping @Sendable () -> Bool
     ) -> MeetingContextStore {
-        precondition(SelfTest.isRunning)
+        precondition(AppStorageEnvironment.isIsolated)
         let context = MeetingContextStore(store: store, startBus: false,
                                           optionalAdmission: optionalAdmission)
         context.useCompleter(completer)
         return context
     }
 
-    var reconcileScheduledForTesting: Bool { SelfTest.isRunning && reconcileTask != nil }
+    var reconcileScheduledForTesting: Bool { AppStorageEnvironment.isIsolated && reconcileTask != nil }
 
     func runReconcileForTesting() async {
-        precondition(SelfTest.isRunning)
+        precondition(AppStorageEnvironment.isIsolated)
         reconcileTask?.cancel()
         reconcileTask = nil
         await runReconcile()

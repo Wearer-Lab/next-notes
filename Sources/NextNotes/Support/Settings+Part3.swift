@@ -409,7 +409,7 @@ extension Settings {
 
     /// Check ownership before a fixture changes any preference.
     var usesHarnessPreferencesForTesting: Bool {
-        SelfTest.isRunning && defaults === SelfTestHarnessDefaults.suite
+        AppStorageEnvironment.isIsolated && defaults === SelfTestHarnessDefaults.suite
             && defaults !== UserDefaults.standard
     }
 

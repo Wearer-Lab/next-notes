@@ -7,9 +7,9 @@ name: macOS
 on:
   push:
     branches: [main]
-    paths: ['Sources/**', 'Tests/**', 'shared/**', 'Package.swift', '.github/workflows/macos.yml']
+    paths: ['Sources/**', 'Tests/**', 'shared/**', 'Package.swift', 'Makefile', 'Scripts/**', 'Benchmarks/**', 'BENCHMARKS.md', '.github/workflows/macos.yml']
   pull_request:
-    paths: ['Sources/**', 'Tests/**', 'shared/**', 'Package.swift', '.github/workflows/macos.yml']
+    paths: ['Sources/**', 'Tests/**', 'shared/**', 'Package.swift', 'Makefile', 'Scripts/**', 'Benchmarks/**', 'BENCHMARKS.md', '.github/workflows/macos.yml']
   workflow_dispatch:
 
 permissions:
@@ -22,7 +22,9 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6
+        with:
+          persist-credentials: false
 
       # Package.swift declares swift-tools-version 6.2, but the runner defaults to an
       # older Xcode (Swift 6.1) and fails to even parse the manifest. Select the newest
@@ -77,8 +79,9 @@ jobs:
           test $(grep -rn "RunLoop\.main\.run" Sources/NextNotes --exclude="*SelfTest*" --exclude="*Probe*" --exclude="*Benchmark*" | wc -l) -eq 0
           ! grep -q "mlx-audio-swift" Package.swift
           ! grep -rnE "mlx-audio-swift|Kokoro|Whistle|Parakeet.*Redux|Qwen3-ASR|Qwen3-TTS" Sources/NextNotes --exclude="*SelfTest*" --exclude="*Probe*" --exclude="*Benchmark*" --exclude="*LiveEval*"
-          python3 -c 'import pathlib, sys; root=pathlib.Path("Sources/NextNotes"); bad=[str(p) for p in sorted(root.rglob("*.swift")) if any(k in p.name for k in ("SelfTest","Probe","LiveEval")) and p.name!="LlamaLoadProbe.swift" and "#if DEBUG || NEXTNOTES_SELFTEST" not in p.read_text(encoding="utf-8", errors="ignore")]; sys.exit("Unguarded: " + ", ".join(bad)) if bad else print("All SelfTest/Probe/LiveEval files gated.")'
+          python3 -c 'import pathlib, sys; root=pathlib.Path("Sources/NextNotes"); bad=[]; [bad.append(str(p)) for p in sorted(root.rglob("*.swift")) if any(k in p.name for k in ("SelfTest","Probe","LiveEval")) and p.name not in ("LlamaLoadProbe.swift","SelfTestSupport.swift") and not next((ln.strip().startswith("#if DEBUG || NEXTNOTES_SELFTEST") for ln in p.read_text(encoding="utf-8", errors="ignore").splitlines() if ln.strip() and not ln.strip().startswith(("//","/*","*","*/","import ","@preconcurrency import ","@_exported import ","@testable import "))), False)]; sys.exit("Unguarded/partially gated: " + ", ".join(bad)) if bad else print("All SelfTest/Probe/LiveEval files strictly gated at file top.")'
           python3 -c 'import pathlib, sys; root=pathlib.Path("Sources/NextNotes"); bad=[(str(p), len(p.read_text(encoding="utf-8", errors="ignore").splitlines())) for p in sorted(root.rglob("*.swift")) if not any(k in p.name for k in ("SelfTest","Probe","LiveEval")) and len(p.read_text(encoding="utf-8", errors="ignore").splitlines()) > 1000]; sys.exit("Oversized: " + str(bad)) if bad else print("All shipping Swift files <= 1,000 LOC.")'
+          python3 -c 'import pathlib, re, sys; root=pathlib.Path("Sources/NextNotes"); bad=[(str(p), i+1) for p in sorted(root.rglob("*.swift")) if not any(k in p.name for k in ("SelfTest","Probe","LiveEval")) and p.name!="AppStorageEnvironment.swift" and any(k in p.name for k in ("Store","UsageLog","RunLog","Settings","NextMemory","MemoryReviewer","FileIndexer","KnowledgeIndexer","LaunchAtLogin")) for i, ln in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines()) if not ln.lstrip().startswith("//") and re.search(r"\bSelfTest\.(?:isRunning|requested)\b", ln)]; sys.exit("Production stores referencing SelfTest: " + str(bad[:10])) if bad else print("PASS: 0 production stores reference SelfTest.isRunning/requested.")'
           python3 Scripts/generate-benchmarks-md.py --check
 
   security-and-workflow-hygiene:
@@ -88,13 +91,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Run actionlint
-        uses: raven-actions/actionlint@v2
+        uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2.3.0
       - name: Run gitleaks
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Run zizmor

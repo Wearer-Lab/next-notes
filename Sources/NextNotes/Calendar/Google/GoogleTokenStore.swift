@@ -6,7 +6,7 @@ import Security
 enum GoogleTokenStore {
     static let baseService = "ai.pivotstudio.nextnotes.google"
     static var service: String {
-        SelfTest.isRunning ? baseService + ".selftest-\(ProcessInfo.processInfo.processIdentifier)" : baseService
+        AppStorageEnvironment.isIsolated ? baseService + ".selftest-\(ProcessInfo.processInfo.processIdentifier)" : baseService
     }
     // Credential-free change notification from the record producer, including direct
     // saves/deletes and refresh revocation. No Calendar entry point owns this transition.
@@ -51,9 +51,9 @@ enum GoogleTokenStore {
     }
 
     static var appSignInSelected: Bool {
-        get { SelfTest.isRunning ? fixtureSelection.value : UserDefaults.standard.bool(forKey: selectionKey) }
+        get { AppStorageEnvironment.isIsolated ? fixtureSelection.value : UserDefaults.standard.bool(forKey: selectionKey) }
         set {
-            if SelfTest.isRunning { fixtureSelection.value = newValue }
+            if AppStorageEnvironment.isIsolated { fixtureSelection.value = newValue }
             else { UserDefaults.standard.set(newValue, forKey: selectionKey) }
         }
     }
@@ -120,7 +120,7 @@ enum GoogleTokenStore {
     }
     private static func read() -> ReadState {
         // Preview construction is credential-free, including new grant-aware callers.
-        guard SelfTest.requested != "--selftest-settings-sheet" else { return .absent }
+        guard !AppStorageEnvironment.isSettingsFixture else { return .absent }
         var query = baseQuery
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne

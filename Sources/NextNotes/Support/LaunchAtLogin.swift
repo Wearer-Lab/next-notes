@@ -12,14 +12,14 @@ import ServiceManagement
 enum LaunchAtLogin {
     /// Whether macOS currently has the app registered to open at login.
     static var isRegistered: Bool {
-        guard !SelfTest.isRunning else { return false }
+        guard !AppStorageEnvironment.isIsolated else { return false }
         return SMAppService.mainApp.status == .enabled
     }
 
     /// Registers or unregisters to match `enabled`. Returns a problem to show, or nil.
     @discardableResult
     static func apply(_ enabled: Bool) -> String? {
-        guard !SelfTest.isRunning else { return nil }
+        guard !AppStorageEnvironment.isIsolated else { return nil }
         let service = SMAppService.mainApp
         do {
             if enabled {

@@ -286,7 +286,7 @@ final class NextMemory {
     /// The production store. A self-test never touches the user's `next-memory.json`: it
     /// gets a per-process temporary directory.
     static let shared: NextMemory = {
-        if SelfTest.isRunning {
+        if AppStorageEnvironment.isIsolated {
             let directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-memory-\(ProcessInfo.processInfo.processIdentifier)",
                                         isDirectory: true)
@@ -306,7 +306,7 @@ final class NextMemory {
 
     @discardableResult
     static func installActivityContextForTesting(root: URL, bridge: TaskBridge) -> Bool {
-        guard ["--selftest-voice-duplex-work", "--selftest-voice-delivery", "--selftest-island", "--selftest-task-recovery"].contains(SelfTest.requested ?? ""),
+        guard ["--selftest-voice-duplex-work", "--selftest-voice-delivery", "--selftest-island", "--selftest-task-recovery"].contains(AppStorageEnvironment.activeScope ?? ""),
               VoiceCapabilitySnapshot.contextIsAdmittedForTesting(root: root, bridge: bridge),
               activityForTesting == nil else { return false }
         activityRootForTesting = root
@@ -832,7 +832,7 @@ final class MemorySnapshotCache: @unchecked Sendable {
     }
 
     static let shared = MemorySnapshotCache(isEnabled: {
-        SelfTest.isRunning ? true : MemorySnapshotCache.defaultsEnabled
+        AppStorageEnvironment.isIsolated ? true : MemorySnapshotCache.defaultsEnabled
     })
 
     let lock = NSLock()

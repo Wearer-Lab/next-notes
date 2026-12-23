@@ -41,7 +41,7 @@ final class LocalModelStore {
             embeddingModelState = .notDownloaded
             return
         }
-        if SelfTest.requested == "--selftest-settings-sheet" {
+        if AppStorageEnvironment.isSettingsFixture {
             parakeetState = .notDownloaded
             s1MiniState = .notDownloaded
             notesModelState = .notDownloaded
@@ -62,7 +62,7 @@ final class LocalModelStore {
     }
 
     func settingsSheetIsolationFailures() -> [String] {
-        guard SelfTest.requested == "--selftest-settings-sheet" else { return ["Wrong local model fixture scope"] }
+        guard AppStorageEnvironment.isSettingsFixture else { return ["Wrong local model fixture scope"] }
         let states = [parakeetState, s1MiniState, notesModelState, diarizerState, wakeWordState, embeddingModelState]
         guard states.allSatisfy({ $0 == .notDownloaded }), embeddingModelChoice == .none, embeddingTask == nil else {
             return ["Local model fixture read a selection or started preparation"]
@@ -304,7 +304,7 @@ final class LocalModelStore {
     }
 
     func refresh() {
-        guard SelfTest.requested != "--selftest-settings-sheet" else { return }
+        guard !AppStorageEnvironment.isSettingsFixture else { return }
         if !parakeetState.isBusy {
             parakeetState = ParakeetModels.isDownloaded ? .ready : .notDownloaded
         }

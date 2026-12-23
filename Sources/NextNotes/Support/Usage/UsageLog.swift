@@ -17,7 +17,7 @@ import Darwin
 final class UsageLog: @unchecked Sendable {
     /// Under the harness this is a per-process temp directory, exactly like
     /// `MetricsStore.shared`, so a self-test can never append to the owner's file.
-    static let shared = UsageLog(directory: SelfTest.isRunning
+    static let shared = UsageLog(directory: AppStorageEnvironment.isIsolated
         ? FileManager.default.temporaryDirectory
             .appendingPathComponent("NextNotesSelfTest-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
         : AppIdentity.applicationSupportDirectory)
@@ -46,14 +46,14 @@ final class UsageLog: @unchecked Sendable {
         maxAgeDays: Int = UsageLog.defaultMaxAgeDays,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
-        let inputRoot = SelfTest.requested == "--selftest-settings-sheet"
+        let inputRoot = AppStorageEnvironment.isSettingsFixture
             ? SelfTest.checkedSettingsFixturePath(directory) : directory
         self.directory = inputRoot
         let current = inputRoot.appendingPathComponent(Self.fileName)
         let rotated = inputRoot.appendingPathComponent(Self.rotatedName)
-        self.fileURL = SelfTest.requested == "--selftest-settings-sheet"
+        self.fileURL = AppStorageEnvironment.isSettingsFixture
             ? SelfTest.checkedSettingsFixturePath(current) : current
-        self.rotatedURL = SelfTest.requested == "--selftest-settings-sheet"
+        self.rotatedURL = AppStorageEnvironment.isSettingsFixture
             ? SelfTest.checkedSettingsFixturePath(rotated) : rotated
         self.maxBytes = max(1, maxBytes)
         self.maxAgeDays = max(1, maxAgeDays)

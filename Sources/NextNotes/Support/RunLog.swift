@@ -116,7 +116,7 @@ enum RunLog {
     @TaskLocal static var directoryOverride: URL?
 
     static var directory: URL {
-        if SelfTest.requested == "--selftest-settings-sheet" {
+        if AppStorageEnvironment.isSettingsFixture {
             // SwiftUI callbacks need not inherit the render task's TaskLocal.
             // Resolve at the actual reader/writer so every real RunStore reload
             // stays in the existing process-local fixture directory.
@@ -128,7 +128,7 @@ enum RunLog {
 
     private static var runsURL: URL {
         let url = directory.appendingPathComponent("runs.jsonl")
-        return SelfTest.requested == "--selftest-settings-sheet"
+        return AppStorageEnvironment.isSettingsFixture
             ? SelfTest.checkedSettingsFixturePath(url) : url
     }
 

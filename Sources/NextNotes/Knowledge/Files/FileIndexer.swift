@@ -12,7 +12,7 @@ final class FileIndexer {
     /// The production indexer. Under a self-test it gets a database in a temporary directory
     /// and watches nothing — a self-test must never touch the user's own index.
     static let shared: FileIndexer = {
-        if SelfTest.isRunning {
+        if AppStorageEnvironment.isIsolated {
             let directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-files-\(ProcessInfo.processInfo.processIdentifier)",
                                         isDirectory: true)

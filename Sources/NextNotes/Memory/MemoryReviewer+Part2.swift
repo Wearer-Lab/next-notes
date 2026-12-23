@@ -527,7 +527,7 @@ final class LiveMemoryReviewModels: MemoryReviewModelProviding {
             // name of the file the runtime will load, not the one that shipped.
             let provider: any LLMProvider
             if let localProviderForTesting {
-                guard SelfTest.requested == "--selftest-memory-review", SelfTest.isRunning else { return nil }
+                guard AppStorageEnvironment.activeScope == "--selftest-memory-review", AppStorageEnvironment.isIsolated else { return nil }
                 provider = localProviderForTesting
             } else {
                 provider = LLMProviders.make(.appLLM)

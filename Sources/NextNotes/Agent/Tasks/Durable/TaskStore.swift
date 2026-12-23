@@ -89,7 +89,7 @@ final class TaskStore: @unchecked Sendable {
     var authorityBoundaryForTesting: ((String, OpaquePointer?) throws -> Void)?
 
     func boundary(_ name: String, db: OpaquePointer?) throws {
-        guard SelfTest.isRunning, let observer = authorityBoundaryForTesting else { return }
+        guard AppStorageEnvironment.isIsolated, let observer = authorityBoundaryForTesting else { return }
         let temporary = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path + "/"
         if fileURL.resolvingSymlinksInPath().path.hasPrefix(temporary) {
             try observer(name, db)

@@ -24,7 +24,7 @@ enum WakeWordCalibrationStore {
     }
 
     static var fileURL: URL {
-        let base = SelfTest.isRunning
+        let base = AppStorageEnvironment.isIsolated
             ? FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
             : AppIdentity.applicationSupportDirectory

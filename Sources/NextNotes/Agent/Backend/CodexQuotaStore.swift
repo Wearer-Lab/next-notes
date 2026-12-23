@@ -30,7 +30,7 @@ final class CodexQuotaStore {
     /// The defaults `.shared` reads and writes — see `ModelRoleStore.sharedDefaults` for
     /// the same rule and the same reason.
     nonisolated static var sharedSuite: UserDefaults {
-        SelfTest.isRunning ? SelfTestHarnessDefaults.suite : .standard
+        AppStorageEnvironment.isIsolated ? SelfTestHarnessDefaults.suite : .standard
     }
 
     nonisolated private static let windowKey = "codex.quotaExhaustedUntil"

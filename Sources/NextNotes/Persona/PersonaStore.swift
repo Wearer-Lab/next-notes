@@ -24,7 +24,7 @@ final class PersonaStore: @unchecked Sendable {
     /// The production store. A self-test never touches the user's `persona.md`: it gets a
     /// per-process temporary directory seeded from the same base preset.
     static let shared: PersonaStore = {
-        if SelfTest.isRunning {
+        if AppStorageEnvironment.isIsolated {
             let directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-persona-\(ProcessInfo.processInfo.processIdentifier)",
                                         isDirectory: true)

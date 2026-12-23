@@ -29,7 +29,7 @@ final class IndexedFoldersStore {
     /// Desktop, Documents and Downloads — the three the onboarding sheet and Settings offer
     /// with one click. Only folders that actually exist are offered.
     static var suggested: [URL] {
-        if SelfTest.requested == "--selftest-settings-sheet" {
+        if AppStorageEnvironment.isSettingsFixture {
             let root = FileManager.default.temporaryDirectory.appendingPathComponent(
                 "NextNotesSelfTest-folders-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true
             )
@@ -49,7 +49,7 @@ final class IndexedFoldersStore {
         didSet {
             guard isEnabled != oldValue else { return }
             defaults.set(isEnabled, forKey: Self.enabledKey)
-            if SelfTest.requested == "--selftest-settings-sheet" {
+            if AppStorageEnvironment.isSettingsFixture {
                 revision &+= 1
                 return
             }
@@ -101,12 +101,12 @@ final class IndexedFoldersStore {
     private let fileURL: URL
 
     init(directory: URL? = nil, userDefaults: UserDefaults? = nil) {
-        self.defaults = userDefaults ?? (SelfTest.requested == "--selftest-settings-sheet"
+        self.defaults = userDefaults ?? (AppStorageEnvironment.isSettingsFixture
             ? SelfTestHarnessDefaults.suite : UserDefaults.standard)
         let root: URL
         if let directory {
             root = directory
-        } else if SelfTest.isRunning {
+        } else if AppStorageEnvironment.isIsolated {
             root = FileManager.default.temporaryDirectory
                 .appendingPathComponent(
                     "NextNotesSelfTest-folders-\(ProcessInfo.processInfo.processIdentifier)",
@@ -115,10 +115,10 @@ final class IndexedFoldersStore {
         } else {
             root = AppIdentity.applicationSupportDirectory
         }
-        let checkedRoot = SelfTest.requested == "--selftest-settings-sheet"
+        let checkedRoot = AppStorageEnvironment.isSettingsFixture
             ? SelfTest.checkedSettingsFixturePath(root) : root
         let input = checkedRoot.appendingPathComponent(Self.fileName)
-        fileURL = SelfTest.requested == "--selftest-settings-sheet"
+        fileURL = AppStorageEnvironment.isSettingsFixture
             ? SelfTest.checkedSettingsFixturePath(input) : input
         try? FileManager.default.createDirectory(at: checkedRoot, withIntermediateDirectories: true)
         isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? false
@@ -131,7 +131,7 @@ final class IndexedFoldersStore {
     }
 
     func settingsSheetIsolationFailures() -> [String] {
-        guard SelfTest.requested == "--selftest-settings-sheet" else {
+        guard AppStorageEnvironment.isSettingsFixture else {
             return ["Folder fixture check requires the settings-sheet self-test"]
         }
         var failures: [String] = []
@@ -212,7 +212,7 @@ final class IndexedFoldersStore {
     /// the verdicts appears. Cheap when nothing is wrong; when something is, the wait happens
     /// on a utility thread instead of in front of the user.
     func refreshAccessProblems() {
-        guard SelfTest.requested != "--selftest-settings-sheet" else { return }
+        guard !AppStorageEnvironment.isSettingsFixture else { return }
         // Nothing is looked at while the switch is off, and that includes this: asking macOS to
         // list the user's Desktop is what *raises* the TCC prompt, so a probe on a feature
         // nobody has turned on would put a permission sheet in front of someone who never asked

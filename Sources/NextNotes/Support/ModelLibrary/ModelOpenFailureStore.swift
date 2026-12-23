@@ -25,7 +25,7 @@ final class ModelOpenFailureStore {
     /// The process-wide store. Under the harness it is a per-run suite, so a self-test can
     /// never write the owner's `modelLibrary.*` keys.
     static let shared = ModelOpenFailureStore(
-        defaults: SelfTest.isRunning
+        defaults: AppStorageEnvironment.isIsolated
             ? UserDefaults(suiteName: "NextNotesSelfTest-\(ProcessInfo.processInfo.processIdentifier)")
                 ?? .standard
             : .standard

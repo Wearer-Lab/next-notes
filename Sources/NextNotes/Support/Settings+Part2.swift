@@ -93,7 +93,7 @@ extension Settings {
     /// self-test harness — the harness must not touch the user's defaults; the
     /// self-test calls the pure `AudioProcessOwner.migrate` directly.
     func migrateCallAnswersToOwnersIfNeeded() {
-        guard !SelfTest.isRunning else { return }
+        guard !AppStorageEnvironment.isIsolated else { return }
         guard !defaults.bool(forKey: Keys.callAnswersOwnerMigrationV1) else { return }
         let migrated = AudioProcessOwner.migrate(
             answers: callAppAnswers,

@@ -24,7 +24,7 @@ final class AgentIdentityStore {
         let root: URL
         if let directory {
             root = directory
-        } else if SelfTest.isRunning {
+        } else if AppStorageEnvironment.isIsolated {
             root = FileManager.default.temporaryDirectory
                 .appendingPathComponent(
                     "NextNotesSelfTest-identity-\(ProcessInfo.processInfo.processIdentifier)",

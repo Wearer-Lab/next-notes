@@ -125,7 +125,7 @@ extension SettingsSheet {
         widths: [CGFloat] = fixtureWidths,
         tabs: [SettingsTab] = fixtureTabs
     ) async -> Bool {
-        guard SelfTest.requested == "--selftest-settings-sheet" else {
+        guard AppStorageEnvironment.isSettingsFixture else {
             SelfTest.diagnostic("SETTINGS_SHEET_FIXTURE_FAILED: exact isolated diagnostic required")
             return false
         }
@@ -398,7 +398,7 @@ extension SettingsSheet {
     }
 
     private static func checkInjectedModelLibraryFixtureConstructor(_ root: URL) -> Bool {
-        guard SelfTest.requested == "--selftest-settings-sheet" else { return false }
+        guard AppStorageEnvironment.isSettingsFixture else { return false }
         let domain = "NextNotesSettingsConstructorProbe-" + UUID().uuidString
         guard let alternate = UserDefaults(suiteName: domain) else { return false }
         let original = alternate.persistentDomain(forName: domain)
@@ -434,7 +434,7 @@ extension SettingsSheet {
     // No native callback-drain claim: awaiting these actual consumers exercises their
     // diagnostic refusal/input paths; offscreen .task/onAppear delivery stays unverified.
     private static func exerciseFixtureConsumers(for tab: SettingsTab) async -> Bool {
-        guard SelfTest.requested == "--selftest-settings-sheet" else { return false }
+        guard AppStorageEnvironment.isSettingsFixture else { return false }
         switch tab {
         case .agent, .meetings:
             await ModelRoleStore.shared.refreshAvailability()
@@ -581,7 +581,7 @@ extension SettingsSheet {
     // Temporary diagnostic observation only. No strings, AX contents, class names,
     // fitting-size queries, native reload, extra layout/draw, scrolling or activation.
     private static func observeFixtureProfileLayout(_ root: NSView, stage: Int) {
-        guard SelfTest.requested == "--selftest-settings-sheet" else { return }
+        guard AppStorageEnvironment.isSettingsFixture else { return }
         func scalar(_ value: CGFloat) -> String {
             value.isFinite ? String(format: "%.3f", Double(value)) : "null"
         }

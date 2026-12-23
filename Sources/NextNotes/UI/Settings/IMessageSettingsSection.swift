@@ -80,7 +80,7 @@ struct IMessageSettingsSection: View {
     }
 
     static var identityDirectory: URL {
-        if SelfTest.requested == "--selftest-settings-sheet" {
+        if AppStorageEnvironment.isSettingsFixture {
             let root = SelfTest.checkedSettingsFixturePath(FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true))
             _ = SelfTest.checkedSettingsFixturePath(root.appendingPathComponent(RemoteIdentityStore.fileName))

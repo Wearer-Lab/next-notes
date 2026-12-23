@@ -20,6 +20,21 @@ struct FileRecord: Equatable, Sendable {
     var accessedAt: Int64?
     /// 0 for the indexed folder itself, 1 for its children, and so on.
     var depth: Int
+
+    /// Compares stable index metadata, ignoring `accessedAt` so merely reading a file
+    /// does not trigger spurious SQLite UPDATEs and FTS5 rewrites on every crawl.
+    func hasStableMetadataEqual(to other: FileRecord) -> Bool {
+        path == other.path
+            && parent == other.parent
+            && name == other.name
+            && isDirectory == other.isDirectory
+            && kind == other.kind
+            && category == other.category
+            && size == other.size
+            && createdAt == other.createdAt
+            && modifiedAt == other.modifiedAt
+            && depth == other.depth
+    }
 }
 
 /// What a file is, in words the rest of the app (and the agent) can use.
@@ -403,7 +418,7 @@ final class FileIndexStore: @unchecked Sendable {
                 for path in incomingOrder {
                     guard let record = incomingByPath[path] else { continue }
                     if let current = existing[path] {
-                        if current != record {
+                        if !current.hasStableMetadataEqual(to: record) {
                             toUpdate.append(record)
                         }
                     } else {

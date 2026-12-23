@@ -699,7 +699,7 @@ final class Settings {
 
 
 
-    let defaults = SelfTest.isRunning ? SelfTestHarnessDefaults.suite : UserDefaults.standard
+    let defaults = AppStorageEnvironment.isIsolated ? SelfTestHarnessDefaults.suite : UserDefaults.standard
 
 
 

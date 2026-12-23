@@ -228,8 +228,8 @@ enum ToolCallContextBuilder {
     ) -> Bool {
         let temp = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL
         let canonical = root.resolvingSymlinksInPath().standardizedFileURL
-        guard SelfTest.isRunning,
-              ["--selftest-voice-work-lifecycle", "--selftest-voice-delivery", "--selftest-voice-duplex-work", "--selftest-island", "--selftest-task-recovery"].contains(SelfTest.requested ?? ""),
+        guard AppStorageEnvironment.isIsolated,
+              ["--selftest-voice-work-lifecycle", "--selftest-voice-delivery", "--selftest-voice-duplex-work", "--selftest-island", "--selftest-task-recovery"].contains(AppStorageEnvironment.activeScope ?? ""),
               canonical.path == root.standardizedFileURL.path,
               canonical.deletingLastPathComponent().path == temp.path,
               UUID(uuidString: canonical.lastPathComponent) != nil,

@@ -29,12 +29,12 @@ final class MeetingStore {
     static let shared: MeetingStore = {
         // COMMON exact diagnostic: real Gate/Island/context defaults share empty
         // confined history, before any owner-backed MeetingStore constructor.
-        if SelfTest.requested == "--selftest-acp-offered-options" {
+        if AppStorageEnvironment.activeScope == "--selftest-acp-offered-options" {
             return ACPOfferedOptionStandaloneFixture.isolatedMeetingStore()
         }
         // COMMON exact recording-quit diagnostic: the real pipeline compares against
         // this same singleton; route it before owner-backed constructor/load occurs.
-        if SelfTest.requested == "--selftest-native-termination",
+        if AppStorageEnvironment.activeScope == "--selftest-native-termination",
            (NativeRecordingQuitSelfTest.isRequested || NativeFinalTranscriptQuitSelfTest.isRequested
                || NativeDiarizationQuitSelfTest.isRequested) {
             let root = FileManager.default.temporaryDirectory.standardizedFileURL
@@ -87,7 +87,7 @@ final class MeetingStore {
     private(set) var scratchpadRevision = 0
 
     static var root: URL {
-        if SelfTest.requested == "--selftest-settings-sheet" {
+        if AppStorageEnvironment.isSettingsFixture {
             let base = SelfTest.checkedSettingsFixturePath(FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true))
             return SelfTest.checkedSettingsFixturePath(base.appendingPathComponent("Meetings", isDirectory: true))
@@ -122,7 +122,7 @@ final class MeetingStore {
         let temporary = FileManager.default.temporaryDirectory
             .standardizedFileURL.resolvingSymlinksInPath()
         let prefix = "NextNotesMeetingResumeTest-"
-        guard SelfTest.isRunning,
+        guard AppStorageEnvironment.isIsolated,
               root.deletingLastPathComponent() == temporary,
               root.lastPathComponent.hasPrefix(prefix),
               UUID(uuidString: String(root.lastPathComponent.dropFirst(prefix.count))) != nil
@@ -143,7 +143,7 @@ final class MeetingStore {
     }
 
     private init(root: URL = MeetingStore.root) {
-        self.root = SelfTest.requested == "--selftest-settings-sheet"
+        self.root = AppStorageEnvironment.isSettingsFixture
             ? SelfTest.checkedSettingsFixturePath(root) : root
         reload()
     }
@@ -156,7 +156,7 @@ final class MeetingStore {
             includingPropertiesForKeys: nil
         )) ?? []
 
-        if SelfTest.requested == "--selftest-settings-sheet", !contents.isEmpty {
+        if AppStorageEnvironment.isSettingsFixture, !contents.isEmpty {
             // This diagnostic has no meeting corpus. Refuse before any child read.
             SelfTest.diagnostic("SETTINGS_SHEET_FIXTURE_FAILED: unexpected temporary meeting input")
             exit(1)

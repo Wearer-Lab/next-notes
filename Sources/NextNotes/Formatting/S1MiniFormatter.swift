@@ -274,6 +274,12 @@ actor S1MiniRuntime {
         // appropriate for an always-on utility.
         contextParameters.n_ctx = 2_048
         contextParameters.n_batch = 512
+        if allowMetal {
+            contextParameters.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_AUTO
+        } else {
+            contextParameters.op_offload = false
+            contextParameters.offload_kqv = false
+        }
         let threads = max(1, min(8, ProcessInfo.processInfo.processorCount - 2))
         contextParameters.n_threads = Int32(threads)
         contextParameters.n_threads_batch = Int32(threads)

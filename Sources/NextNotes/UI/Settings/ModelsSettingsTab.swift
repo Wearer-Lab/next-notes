@@ -125,12 +125,12 @@ struct ModelsSettingsTab: View {
         }
         .onAppear {
             // A Settings capture does not prepare a voice engine or fetch a catalogue.
-            guard SelfTest.requested != "--selftest-settings-sheet" else { return }
+            guard !AppStorageEnvironment.isSettingsFixture else { return }
             models.refresh()
             installed.refresh()
             library.refreshHardware()
             Task {
-                if !SelfTest.isRunning {
+                if !AppStorageEnvironment.isIsolated {
                     let found = await OpenRouterKeyStore.hasKeyAsync()
                     if found { hasOpenRouterKey = true }
                 }
@@ -677,7 +677,7 @@ struct ModelsSettingsTab: View {
                          + "your notes, only slower. Turn the feature on or off in Settings ▸ "
                          + "Agent.")
         }
-        .task { if !SelfTest.isRunning { await functionCalls.refreshStatus() } }
+        .task { if !AppStorageEnvironment.isIsolated { await functionCalls.refreshStatus() } }
     }
 
     /// `LocalModelStore.State`, translated from `FunctionCallStore.Status` so this row can

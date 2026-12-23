@@ -43,7 +43,7 @@ final class RemoteIdentityStore: @unchecked Sendable {
     func configurationWithoutBlockingForTesting() -> IMessageConfiguration? {
         let temporaryRoot = FileManager.default.temporaryDirectory
             .standardizedFileURL.resolvingSymlinksInPath().path + "/"
-        guard SelfTest.requested == "--selftest-imessage-pairing",
+        guard AppStorageEnvironment.activeScope == "--selftest-imessage-pairing",
               directory.standardizedFileURL.resolvingSymlinksInPath().path.hasPrefix(temporaryRoot),
               lock.try() else { return nil }
         defer { lock.unlock() }

@@ -125,7 +125,7 @@ final class AgentActivityStore {
         if let scope = AgentWorkPresentationScope.voiceProgress, scope.taskID == taskID {
             _ = scope.bridge.noteProgress(taskID: taskID, step: steps.count, title: title)
         }
-        if SelfTest.isRunning, SelfTest.requested == "--selftest-voice-work-lifecycle" {
+        if AppStorageEnvironment.isIsolated, AppStorageEnvironment.activeScope == "--selftest-voice-work-lifecycle" {
             voiceProgressObserverForTesting?(taskID)
         }
     }
@@ -249,7 +249,7 @@ final class AgentAuditLog {
 
     private init() {
         // A self-test neither writes nor reads the user's audit log.
-        entries = SelfTest.isRunning ? [] : Self.load()
+        entries = AppStorageEnvironment.isIsolated ? [] : Self.load()
     }
 
     func record(
@@ -289,7 +289,7 @@ final class AgentAuditLog {
         )
         entries.insert(entry, at: 0)
         if entries.count > Self.memoryRows { entries = Array(entries.prefix(Self.memoryRows)) }
-        guard !SelfTest.isRunning else { return }
+        guard !AppStorageEnvironment.isIsolated else { return }
         appendToDisk(entry)
     }
 
@@ -374,7 +374,7 @@ final class AgentAuditLog {
         now: Date = Date(),
         dayCount: Int = 14
     ) -> [(day: Date, entries: [AgentAuditEntry])] {
-        let all = SelfTest.isRunning ? [] : load()
+        let all = AppStorageEnvironment.isIsolated ? [] : load()
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
         let cutoff = calendar.date(byAdding: .day, value: -(dayCount - 1), to: today) ?? today

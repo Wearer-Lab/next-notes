@@ -72,7 +72,7 @@ import Observation
             } else if choice != .apple {
                 let directory = Self.directory(choice)
                 let files = ASRArtifacts.files(choice)
-                let reserve: Int64 = Self.fixtureRoot != nil && SelfTest.requested == "--selftest-asr-live" ? 1_073_741_824 : ModelDownloader.minimumFreeBytesAfterDownload
+                let reserve: Int64 = Self.fixtureRoot != nil && AppStorageEnvironment.activeScope == "--selftest-asr-live" ? 1_073_741_824 : ModelDownloader.minimumFreeBytesAfterDownload
                 let missing = files.reduce(Int64(0)) { sum, spec in
                     let size = try? directory.appendingPathComponent(spec.fileName).resourceValues(forKeys: [.fileSizeKey]).fileSize
                     return sum + (size.map(Int64.init) == spec.expectedBytes ? 0 : spec.expectedBytes)

@@ -153,7 +153,7 @@ final class ModelLibraryStore {
     var postDownloadPolicy: PostDownloadPolicy {
         didSet {
             guard oldValue != postDownloadPolicy else { return }
-            let defaults = (SelfTest.requested == "--selftest-settings-sheet" || NativeOtherLlamaQuitSelfTest.isRequested)
+            let defaults = (AppStorageEnvironment.isSettingsFixture || NativeOtherLlamaQuitSelfTest.isRequested)
                 ? SelfTestHarnessDefaults.suite : UserDefaults.standard
             defaults.set(postDownloadPolicy.rawValue, forKey: Self.policyDefaultsKey)
         }
@@ -250,7 +250,7 @@ final class ModelLibraryStore {
         }
         self.library = library
         hardware = hardwareForTesting ?? HardwareProfile.current()
-        let defaults = (SelfTest.requested == "--selftest-settings-sheet" || NativeOtherLlamaQuitSelfTest.isRequested)
+        let defaults = (AppStorageEnvironment.isSettingsFixture || NativeOtherLlamaQuitSelfTest.isRequested)
             ? SelfTestHarnessDefaults.suite : UserDefaults.standard
         postDownloadPolicy = defaults.string(forKey: Self.policyDefaultsKey)
             .flatMap(PostDownloadPolicy.init(rawValue:)) ?? .switchKeepOld
@@ -281,7 +281,7 @@ final class ModelLibraryStore {
     // MARK: - Access key
 
     func refreshAccessKey() async {
-        guard !SelfTest.isRunning else { return }
+        guard !AppStorageEnvironment.isIsolated else { return }
         hasAccessKey = await HuggingFaceAccessStore.hasKeyAsync()
     }
 
@@ -311,7 +311,7 @@ final class ModelLibraryStore {
     }
 
     private func token() async -> String? {
-        guard !SelfTest.isRunning else { return nil }
+        guard !AppStorageEnvironment.isIsolated else { return nil }
         return await HuggingFaceAccessStore.keyAsync()
     }
 
@@ -324,7 +324,7 @@ final class ModelLibraryStore {
     /// shelf goes stale the week after a release and cannot know what machine it is on.
     func loadRecommended(force: Bool = false) async {
         // The visual fixture uses the empty catalogue; no anonymous network query.
-        guard SelfTest.requested != "--selftest-settings-sheet" else { return }
+        guard !AppStorageEnvironment.isSettingsFixture else { return }
         guard force || (recommended.isEmpty && !isLoadingRecommended) else { return }
         isLoadingRecommended = true
         defer { isLoadingRecommended = false }

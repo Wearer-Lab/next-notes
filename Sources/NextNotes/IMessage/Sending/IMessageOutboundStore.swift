@@ -51,7 +51,7 @@ final class IMessageOutboundStore: @unchecked Sendable {
     /// run can append to the owner's ledger. `SelfTestStoreGuard` watches the owner's three files
     /// (`--selftest-store-isolation`) so the claim is checked rather than asserted.
     static var defaultRoot: URL {
-        SelfTest.isRunning
+        AppStorageEnvironment.isIsolated
             ? FileManager.default.temporaryDirectory
                 .appendingPathComponent(
                     "NextNotesSelfTest-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)

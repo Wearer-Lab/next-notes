@@ -15,7 +15,7 @@ final class ScheduleStore {
     /// The production store. A self-test never touches the user's files: it gets a
     /// per-process temporary directory.
     static let shared: ScheduleStore = {
-        if SelfTest.isRunning {
+        if AppStorageEnvironment.isIsolated {
             let directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-schedules-\(ProcessInfo.processInfo.processIdentifier)",
                                         isDirectory: true)

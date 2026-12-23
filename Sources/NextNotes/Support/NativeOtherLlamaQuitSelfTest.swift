@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 
+#if DEBUG || NEXTNOTES_SELFTEST
 /// COMMON, OFF-SOURCE / UNCOMPILED. Actual native actors and Cocoa delegate.
 /// No native fake, download, saved role lookup, generation grader, or blocked C call.
 @MainActor
@@ -103,11 +104,7 @@ enum NativeOtherLlamaQuitSelfTest {
         let mode = CommandLine.arguments[caseIndex + 1]
         let modelFile = try validateModel(URL(fileURLWithPath: CommandLine.arguments[modelIndex + 1]), expected: spec(for: mode))
         if isTrialParentCase {
-#if DEBUG || NEXTNOTES_SELFTEST
             return try await NativeModelTrialCallerSelfTest.arm(mode: mode, modelFile: modelFile, delegate: delegate)
-#else
-        throw CocoaError(.featureUnsupported)
-#endif
         }
         let active = mode.hasSuffix("active")
         let trace = OtherLlamaTerminationTrace(autoQuit: active)
@@ -393,3 +390,20 @@ final class OtherLlamaTerminationTrace: @unchecked Sendable {
     }
     func snapshot() -> Snapshot { lock.withLock { value } }
 }
+#else
+@MainActor
+enum NativeOtherLlamaQuitSelfTest {
+    nonisolated static let isRequested = false
+    nonisolated static let isTrialParentCase = false
+    nonisolated static func isConfinedManifest(_ file: URL) -> Bool { false }
+    nonisolated static func validateModel(_ candidate: URL, expected: ModelSpec) throws -> URL {
+        throw CocoaError(.featureUnsupported)
+    }
+}
+
+final class OtherLlamaTerminationTrace: @unchecked Sendable {
+    func nativeEntered() {}
+    func nativeReturned(succeeded: Bool) {}
+    func ownerClosed() {}
+}
+#endif

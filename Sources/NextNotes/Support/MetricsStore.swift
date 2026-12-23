@@ -10,7 +10,7 @@ import Foundation
 /// Not `@MainActor`. Dictation, meetings and the agent will record from whatever
 /// isolation they already sit on; a lock keeps the ring and the file in step.
 final class MetricsStore: @unchecked Sendable {
-    static let shared = MetricsStore(directory: SelfTest.isRunning
+    static let shared = MetricsStore(directory: AppStorageEnvironment.isIsolated
         ? FileManager.default.temporaryDirectory
             .appendingPathComponent("NextNotesSelfTest-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
         : AppIdentity.applicationSupportDirectory)

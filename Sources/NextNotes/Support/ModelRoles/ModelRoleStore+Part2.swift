@@ -24,7 +24,7 @@ final class ModelRoleStore {
     /// suite was seeded with it — read-only; every write still lands in the suite. A real
     /// run keeps `.standard`.
     static var sharedDefaults: UserDefaults {
-        SelfTest.isRunning ? SelfTestHarnessDefaults.shared : .standard
+        AppStorageEnvironment.isIsolated ? SelfTestHarnessDefaults.shared : .standard
     }
 
     let defaults: UserDefaults
@@ -63,7 +63,7 @@ final class ModelRoleStore {
         failures: ModelOpenFailureStore = .shared,
         notice: ModelLoadNotice = .shared
     ) {
-        self.defaults = SelfTest.requested == "--selftest-settings-sheet" ? SelfTestHarnessDefaults.suite : defaults
+        self.defaults = AppStorageEnvironment.isSettingsFixture ? SelfTestHarnessDefaults.suite : defaults
         self.catalog = catalog ?? LocalRuntimeCatalog.shared
         self.library = library
         self.runtime = runtime
@@ -79,7 +79,7 @@ final class ModelRoleStore {
             }
         }
         choices = stored
-        if availability == nil, SelfTest.requested != "--selftest-settings-sheet" {
+        if availability == nil, !AppStorageEnvironment.isSettingsFixture {
             seedAvailabilityFromDisk()
             adoptExistingAgentModelChoice()
         }
@@ -593,7 +593,7 @@ final class ModelRoleStore {
     /// Settings calls it when it opens and when the user asks to check again, and the app
     /// calls it once at launch.
     func refreshAvailability() async {
-        guard SelfTest.requested != "--selftest-settings-sheet" else { return }
+        guard !AppStorageEnvironment.isSettingsFixture else { return }
         guard !isCheckingAvailability else { return }
         isCheckingAvailability = true
         defer { isCheckingAvailability = false }
@@ -694,7 +694,7 @@ final class ModelRoleStore {
     /// is on disk. A downloaded app whose ACP adapter is missing cannot run a turn, and
     /// saying it is ready would mean a failure at the moment the user asked for something.
     static func installedAgentApps() -> Set<AgentHarnessID> {
-        guard SelfTest.requested != "--selftest-settings-sheet" else { return [] }
+        guard !AppStorageEnvironment.isSettingsFixture else { return [] }
         var found: Set<AgentHarnessID> = []
         for harness in AgentHarnessID.allCases where harness != .local {
             if ACPAgentBackend.isOnPATH(harness.acpCLI) { found.insert(harness) }
@@ -703,7 +703,7 @@ final class ModelRoleStore {
     }
 
     func settingsSheetIsolationFailures() -> [String] {
-        guard SelfTest.requested == "--selftest-settings-sheet" else { return ["Wrong role fixture scope"] }
+        guard AppStorageEnvironment.isSettingsFixture else { return ["Wrong role fixture scope"] }
         var failures: [String] = []
         if defaults !== SelfTestHarnessDefaults.suite { failures.append("Role choices used owner preferences") }
         if !choices.isEmpty || !shownRepairKeys.isEmpty { failures.append("Role fixture contains retained choices") }

@@ -155,7 +155,7 @@ final class KnowledgeIndexer {
     /// an index in a per-process temporary directory, no sources, and the feature off —
     /// explicitly, since the product default is now on.
     static let shared: KnowledgeIndexer = {
-        if SelfTest.isRunning {
+        if AppStorageEnvironment.isIsolated {
             let directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-knowledge-\(ProcessInfo.processInfo.processIdentifier)",
                                         isDirectory: true)
