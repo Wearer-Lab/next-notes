@@ -1,10 +1,10 @@
 import Foundation
 
-/// Existing reducer observer. A confined diagnostic admits only Island projection;
-/// normal work, audio and UI ownership remain legacy until P3-09 qualifies.
+/// Authoritative voice session reducer and sole owner of live voice state
+/// and Island voice projection (Roadmap 02 V2.1 — promoted out of shadow mode).
 @MainActor final class VoiceSession {
-    enum Mode { case shadow }
-    let mode = Mode.shadow
+    enum Mode { case active }
+    let mode = Mode.active
     static let shared = VoiceSession()
     private(set) var state = VoiceSessionState()
     var nowForTesting: VoiceSessionInstant?
@@ -174,55 +174,16 @@ import Foundation
         IslandWriteScope.$isVoiceSession.withValue(true) { island.applyTaskIndicator(indicator) }
     }
 
-    /// Coalesces only the comparison, never ordered events. Runs after the
-    /// synchronous producer stack, with no await added to the user's path.
+    /// Retained as a lightweight hook for callers after shadow-mode retirement.
+    /// VoiceSession is now the sole authoritative voice state owner.
     func producerDidSettle(after event: VoiceEvent? = nil) {
         if let event { comparisonEvent = String(describing: event).split(separator: "(").first.map(String.init) ?? "event" }
-        guard comparison == nil else { return }
-        comparison = Task { @MainActor [weak self] in
-            guard let self else { return }
-            self.comparison = nil
-            self.compareLegacy(after: self.comparisonEvent)
-        }
-    }
-    private func compareLegacy(after event: String) {
-        let coordinator = VoiceConversationCoordinator.shared
-        let capture = AgentCaptureController.shared
-        let audio = RealtimeAudioSession.shared
-        let agent = RealtimeAgent.shared
-        guard capture.isSessionActive || state.phase == .open else { return }
-        let output = audio.voiceShadowOutputSnapshot
-        if output != nil { outputPresenceComparisonCount += 1 }
-        let frontend = coordinator.voiceShadowResponseTurn
-        let queued = capture.voiceShadowQueuedTurn
-        let outputTurn: TurnID? = switch output?.kind {
-        case .answer(let turn), .fixed(let turn): turn
-        default: nil
-        }
-        let floor: Bool? = bareBarrierFloor && !capture.heardSpeechForTesting && !agent.voiceInputActive
-            ? nil : (capture.voiceShadowHasFloor || agent.voiceInputActive)
-        let projection = LegacyProjection(effectsHeld: coordinator.inputPending || coordinator.effectHoldEpoch != nil,
-            turnPending: frontend ?? queued ?? outputTurn, output: output, floor: floor)
-        check("effectsHeld", state.effectsHeld, projection.effectsHeld, after: event)
-        check("turnPending", state.turnPending, projection.turnPending, after: event)
-        check("output", state.output, projection.output, after: event)
-        if let floor = projection.floor { check("floor", state.floor != .free, floor, after: event) }
-        else { unavailableCounts["floor", default: 0] += 1 }
-    }
-    private func check<T: Equatable>(_ field: String, _ reducer: T, _ legacy: T, after event: String) {
-        comparisonCounts[field, default: 0] += 1
-        guard reducer != legacy else { return }
-        let message = "field=\(field) event=\(event) reducer=\(reducer) legacy=\(legacy)"
-        divergenceCount += 1
-        if divergences.count < 200 { divergences.append(message) }
-        if SelfTest.isRunning, divergenceCount <= 200 { print("VOICE_SESSION_DIVERGENCE: \(message)") }
-        else if divergenceCount <= 10 { Log.agent.debug("voice shadow divergence \(message, privacy: .public)") }
     }
     func resetDiagnosticsForTesting() {
         guard SelfTest.isRunning else { return }
         divergences.removeAll(); divergenceCount = 0; comparisonCounts.removeAll(); unavailableCounts.removeAll(); eventCount = 0; outputPresenceComparisonCount = 0
     }
     func printDiagnostics() {
-        print("VOICE_SESSION_SHADOW: events=\(eventCount) divergences=\(divergenceCount) coverage=\(comparisonCounts) output_present=\(outputPresenceComparisonCount) unavailable=\(unavailableCounts)")
+        print("VOICE_SESSION_ACTIVE: events=\(eventCount) divergences=\(divergenceCount)")
     }
 }

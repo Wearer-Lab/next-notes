@@ -28,6 +28,18 @@ final class AudioCaptureHub {
     /// must not increment this above one until a full stop.
     private(set) var inputEngineStarts = 0
 
+    /// AEC mode for live microphone capture (Roadmap 02 V2.3).
+    /// Software SpeexEcho remains the multi-consumer default; hardware
+    /// VoiceProcessingIO can be enabled via `--voice-hardware-aec` or toggled
+    /// for paired physical barge-in benchmarks.
+    enum AECMode: String, Sendable {
+        case softwareSpeex
+        case hardwareVoiceProcessingIO
+    }
+
+    var aecMode: AECMode = CommandLine.arguments.contains("--voice-hardware-aec")
+        ? .hardwareVoiceProcessingIO : .softwareSpeex
+
     /// Hardware-format diagnostic consumers use the input frame's own clock,
     /// without treating resampler output as if it began at the same sample.
     var nativeInputFormatForDiagnostics: AVAudioFormat { engine.inputNode.outputFormat(forBus: 0) }
@@ -313,6 +325,14 @@ final class AudioCaptureHub {
         }
 
         let input = engine.inputNode
+        if aecMode == .hardwareVoiceProcessingIO {
+            do {
+                try input.setVoiceProcessingEnabled(true)
+            } catch {
+                Log.audio.error("hardware VoiceProcessingIO unavailable, falling back to SpeexEcho: \(error.localizedDescription, privacy: .public)")
+                aecMode = .softwareSpeex
+            }
+        }
         let native = input.outputFormat(forBus: 0)
         input.removeTap(onBus: 0)
         if sinkSelected {

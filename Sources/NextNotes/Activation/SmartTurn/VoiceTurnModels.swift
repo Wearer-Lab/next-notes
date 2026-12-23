@@ -4,12 +4,11 @@ import Foundation
 /// Immutable exports. Each complete directory is verified before Core ML sees it.
 /// The normal downloader's disk reserve is unchanged; no partial bundle is published.
 enum VoiceTurnAssets {
-    /// Candidate rollout is held until the preserved mid-sentence pause failures
-    /// qualify. This developer launch flag never rewrites a saved preference.
+    /// Silero 32 ms + Smart Turn v3.1 is promoted to default (Roadmap 02 V1.2),
+    /// retiring the 2.6 s static silence timer. Pass `--voice-legacy-turn` to
+    /// fall back to the legacy static timer for diagnostics.
     static var enabled: Bool {
-        CommandLine.arguments.contains("--voice-smart-turn")
-            || SelfTest.value(after: "--turn-model-root") != nil
-                && SelfTest.isRunning
+        !CommandLine.arguments.contains("--voice-legacy-turn")
     }
     enum Kind: String, Sendable { case smartTurn, silero }
     struct File: Sendable { let path: String; let bytes: Int64; let sha: String }

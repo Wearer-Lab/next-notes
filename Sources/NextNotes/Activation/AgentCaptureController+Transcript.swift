@@ -31,7 +31,7 @@ extension AgentCaptureController {
         let wordlessEndpoint = wordlessModelEOU && canSettleWordlessModelEOU
         let legacyEligible = wordlessEndpoint || modelEOUAt != nil ||
             (lastSpeechAt.map { now.timeIntervalSince($0) >=
-                (turnDetectorReady ? 2.5 : Limits.endpointSilence) } ?? false)
+                (turnDetectorReady ? 1.2 : Limits.endpointSilence) } ?? false)
         let candidateText = pendingTurn(provisional: false)
         let changedAt = localOwnsPartial ? modelTextChangedAt : lastTranscriptChangeAt
         let stable = modelEOUAt != nil || (changedAt.map {

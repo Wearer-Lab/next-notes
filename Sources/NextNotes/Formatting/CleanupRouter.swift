@@ -84,16 +84,16 @@ struct CleanupRouter: TextFormatter {
     /// The grace above, named so the router's other ceilings can be quoted next to it.
     static let precleanGraceDefault: Duration = .milliseconds(2_000)
 
-    /// The layout pass's hard ceiling on the model route. Twelve seconds is an estimate
-    /// rather than a measurement, and it is deliberately not the number the user waits:
-    /// inside the 26 s whole-pass budget and the 30 s outer bound, and past the point where
-    /// the router has already given up and cancelled. (D-09.)
-    static let layoutPassCeiling: Duration = .seconds(12)
+    /// Hard post-cleanup layout budget (Roadmap 02 V3.1). Layout planning never
+    /// adds more than 400 ms after semantic cleanup; slow model plans are cancelled
+    /// immediately and fall back deterministically to Stage C `SpokenStructure`.
+    static let hardLayoutBudget: Duration = .milliseconds(400)
 
-    /// The floor on the wait after the cleanup, when a plan is already over its nominal
-    /// budget: half a second of a dictation nobody notices, against four answers thrown
-    /// away for nothing.
-    static let layoutPassGrace: Duration = .milliseconds(500)
+    /// The layout pass's hard ceiling on the model route, capped to the 400 ms budget.
+    static let layoutPassCeiling: Duration = .milliseconds(400)
+
+    /// The floor on the wait after the cleanup, capped to the 400 ms budget.
+    static let layoutPassGrace: Duration = .milliseconds(400)
 
     /// The layout pass: what Stage D is given. Two cases, because the only question anyone
     /// has ever asked about it is whether it is worth running beside the cleanup — and that
@@ -633,9 +633,11 @@ struct CleanupRouter: TextFormatter {
         if let ready = answered.value { return ready }
 
         let spent = ContinuousClock.now - began
-        let wait = waitIsBounded
+        let rawWait = waitIsBounded
             ? max(layoutWait(sentences.count) - spent, layoutGrace)
             : layoutGrace
+        // Roadmap 02 V3.1: enforce hard 400 ms cap with instant deterministic fallback.
+        let wait = min(rawWait, Self.hardLayoutBudget)
         if let finished = await withBoundedWait(wait) { await planTask.value } {
             return finished
         }

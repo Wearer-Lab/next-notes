@@ -2,13 +2,19 @@ import Foundation
 
 /// Pure policy, shared by live capture and paced replay. Silence alone cannot
 /// overrule a current incomplete verdict at an ordinary mid-sentence pause.
+/// Borderline probabilities (0.50..<0.65) wait an extra 100 ms settle window to
+/// eliminate rising-intonation question-tail clips while keeping high-confidence
+/// commits at 200 ms.
 enum SmartTurnEndpointPolicy {
     enum Decision: String, Sendable { case wait, complete, fallback }
+    static let decoderTailMarginSamples: Int64 = 2_560 // 160 ms @ 16 kHz
+
     static func decide(quiet: Double, probability: Float?, inferencePending: Bool,
                        modelAvailable: Bool, transcriptReady: Bool, legacyEligible: Bool) -> Decision {
         guard transcriptReady, quiet >= 0.2 else { return .wait }
         if let probability {
-            if probability >= 0.5 { return .complete }
+            if probability >= 0.65 { return .complete }
+            if probability >= 0.50 { return quiet >= 0.30 ? .complete : .wait }
             return quiet >= 5 ? .fallback : .wait
         }
         // Native prediction may finish after its authority deadline; it is still
@@ -179,9 +185,10 @@ final class SmartTurnEndpoint: @unchecked Sendable {
         let current = token()
         let quiet = Double(endSample - speechEnd) / 16_000
         let valid = result.flatMap { $0.request.token == current ? $0 : nil }
-        let decoderStamp = decoder?.readyStamp(sessionID: captureID, epoch: epoch, through: speechEnd)
+        let requiredCoverage = min(endSample, speechEnd + SmartTurnEndpointPolicy.decoderTailMarginSamples)
+        let decoderStamp = decoder?.readyStamp(sessionID: captureID, epoch: epoch, through: requiredCoverage)
         let publishedStamp = decoder?.publishedStamp(sessionID: captureID, epoch: epoch)
-        let covered = localText ? decoderStamp != nil : (appleAudioThrough.map { $0 >= speechEnd } ?? false)
+        let covered = localText ? decoderStamp != nil : (appleAudioThrough.map { $0 >= requiredCoverage } ?? false)
         let transcriptReady = usableText && transcriptStable && covered
         let predictionCurrent = requestedAt > 0 && now >= requestedAt && now - requestedAt < 1_000_000_000
         if !closed, hasSpeech, model != nil, speechEnd > 0, quiet >= 0.2,

@@ -180,6 +180,21 @@ final class AgentSpeechSynthesizer {
     var onPlaybackEvent: ((PlaybackEvent) -> Void)?
     private var currentClause: String?
     private var currentClauseRendered = false
+    /// Gradbot-style TurnID binding for active TTS playback (Roadmap 02 V2.4).
+    /// Barge-in clears `boundTurnID` so any late/stale clause from an interrupted
+    /// turn is dropped immediately without playing.
+    private(set) var boundTurnID: TurnID?
+
+    func bindTurn(_ turn: TurnID?) {
+        boundTurnID = turn
+    }
+
+    func shouldAcceptClause(for turn: TurnID?) -> Bool {
+        guard let boundTurnID else { return turn == nil }
+        guard let turn else { return true }
+        return turn == boundTurnID
+    }
+
     /// Monotonic output generation. A delegate callback from an interrupted
     /// utterance carries its old token and cannot close a new reply's span.
     private(set) var outputGeneration: UInt64 = 0
@@ -409,6 +424,7 @@ final class AgentSpeechSynthesizer {
     /// Target <100 ms.
     func stop() {
         setOutputGain(1)
+        boundTurnID = nil
         voiceResumePending = false
         voiceResumeBinding = nil
         isPausedForListening = false

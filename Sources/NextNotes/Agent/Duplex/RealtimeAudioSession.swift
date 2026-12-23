@@ -136,13 +136,10 @@ final class RealtimeAudioSession {
     }
     private var recentOutputs: [OutputReference] = []
     private static let echoWindow: TimeInterval = 15
-    /// How long a finished clause can still be heard in the room: the AEC
-    /// tail plus Apple's ~1.1 s first-result lag. Only the acoustic rules (the
-    /// 2-word short edge and the single-word residual) are scoped to it. The
-    /// ≥ 3-word span rule and the inherited mask follow a cumulative
-    /// recognizer revision of the reply itself, so they keep the whole
-    /// `echoWindow`.
-    private static let echoTailSeconds: TimeInterval = 1.5
+    /// Measured room decay tail (~250–400 ms; cut from legacy 1.5 s per Roadmap 02 V2.3)
+    /// for faster barge-in recovery. Only the acoustic rules (2-word short edge and
+    /// single-word residual) are scoped to this window; ≥3-word spans keep `echoWindow`.
+    private static let echoTailSeconds: TimeInterval = 0.35
     private static let maxEchoReferences = 6
     private static let wordPattern = try! NSRegularExpression(pattern: #"[\p{L}\p{N}]+"#)
 
@@ -209,6 +206,7 @@ final class RealtimeAudioSession {
         Self.voiceActivityOutput.withLock { $0 = nil }
         speechBuffer.begin()
         let identity = turn ?? RealtimeAgent.shared.voiceFrontendShadowTurn
+        AgentSpeechSynthesizer.shared.bindTurn(identity)
         let kind: OutputKind = suppliedKind ?? identity.map { turn == nil ? .fixed($0) : .answer($0) } ?? .delivery([])
         voiceShadowOutput = (token.output, kind, AgentSpeechSynthesizer.shared.outputGeneration)
         VoicePlaybackDelivery.shared.noteBegan(output: token.output, generation: AgentSpeechSynthesizer.shared.outputGeneration)
@@ -1000,7 +998,7 @@ extension RealtimeAudioSession {
         synth.notifyTestingFirstAudio(token: questionToken)
         synth.notifyTestingAudioFinished(token: questionToken)
         if session.userSpeechExcludingPlayback(
-            "calendar.", now: Date().addingTimeInterval(0.5)
+            "calendar.", now: Date().addingTimeInterval(0.2)
         ) != "" {
             failures.append("one-word answer inside the echo tail was not removed")
         }
@@ -1032,7 +1030,7 @@ extension RealtimeAudioSession {
         synth.notifyTestingFirstAudio(token: restateToken)
         synth.notifyTestingAudioFinished(token: restateToken)
         if session.userSpeechExcludingPlayback(
-            "Set a reminder for nine", now: Date().addingTimeInterval(1)
+            "Set a reminder for nine", now: Date().addingTimeInterval(0.2)
         ) != "" {
             failures.append("restatement inside the echo tail was not removed")
         }
@@ -1063,7 +1061,7 @@ extension RealtimeAudioSession {
         synth.notifyTestingAudioFinished(token: inheritedToken)
         var questionRevision = EchoRecognitionState()
         _ = session.userSpeechExcludingPlayback("Shall I set a", recognition: &questionRevision,
-            now: Date().addingTimeInterval(0.8))
+            now: Date().addingTimeInterval(0.2))
         if session.userSpeechExcludingPlayback("Shall I set a reminder for nine yes",
             recognition: &questionRevision,
             now: Date().addingTimeInterval(3)).text != "yes" {
@@ -1077,7 +1075,7 @@ extension RealtimeAudioSession {
         // "Yes, I can set that up." — a restatement, and the person's turn once
         // the echo tail has passed. Inside the tail it is still the agent's.
         if session.userSpeechExcludingPlayback(
-            "long.", now: Date().addingTimeInterval(0.5)
+            "long.", now: Date().addingTimeInterval(0.2)
         ) != "" {
             failures.append("09:07 reply tail inside the echo tail was not removed")
         }
