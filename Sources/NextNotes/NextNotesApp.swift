@@ -91,6 +91,7 @@ enum NextNotesEntryPoint {
         }
 #endif
 
+        AppLaunchTelemetry.markStage("BEFORE_APP_MAIN")
         NextNotesApp.main()
     }
 }
@@ -162,7 +163,12 @@ struct NextNotesApp: App {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let controller = DictationController()
+    let controller: DictationController = {
+        AppLaunchTelemetry.markStage("DELEGATE_INIT_START")
+        let c = DictationController()
+        AppLaunchTelemetry.markStage("DELEGATE_INIT_END")
+        return c
+    }()
     /// The running delegate, for code that must read dictation state from outside the view
     /// tree (the reminder presence rule). The SwiftUI adaptor hides it from `NSApp.delegate`.
     static weak var current: AppDelegate?

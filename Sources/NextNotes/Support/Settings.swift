@@ -795,7 +795,7 @@ final class Settings {
         meetingsDiarizeChoice = diarizeChoice
         meetingsDiarize = Self.diarizationDefault(
             stored: diarizeChoice,
-            modelsPresent: MeetingDiarizer.isDownloaded
+            modelsPresent: diarizeChoice == nil ? MeetingDiarizer.isDownloaded : false
         )
         meetingsDiarizeOfferDismissed = defaults.object(forKey: Keys.meetingsDiarizeOfferDismissed)
             as? Bool ?? false
