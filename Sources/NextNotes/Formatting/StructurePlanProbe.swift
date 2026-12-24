@@ -351,10 +351,4 @@ enum StructurePlanProbe {
         CleanupSelfTestLog.emit(line)
     }
 }
-#else
-import Foundation
-enum StructurePlanProbe {
-    static let isRequested = false
-    @MainActor static func run() async {}
-}
 #endif

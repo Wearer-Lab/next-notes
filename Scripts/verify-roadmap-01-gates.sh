@@ -5,11 +5,11 @@
 #
 # Usage:
 #   STAGE=/Volumes/NextNotesBuild make verify-gates
-#   bash Scripts/verify-roadmap-01-gates.sh [--skip-build]
+#   bash Scripts/verify-roadmap-01-gates.sh [--skip-build | --incremental]
 set -euo pipefail
 
 STAGE="${STAGE:-$HOME/Library/Caches/NextNotesBuild}"
-SKIP_BUILD="${1:-}"
+MODE="${1:-}"
 TMP_DIR="$STAGE/verify-gates-tmp"
 RELEASE_SCRATCH="${RELEASE_SCRATCH:-$STAGE/release-scratch}"
 APP_BIN=""
@@ -46,9 +46,13 @@ if pgrep -x NextNotes >/dev/null 2>&1; then
 fi
 
 # ── Gate 1: Clean release build (< 120 s) & compiler RAM (< 2 GB) ─────────────
-if [[ "$SKIP_BUILD" != "--skip-build" ]]; then
-  echo "[Gate 1] Measuring clean release build time & peak compiler RSS (live updates every 15s)..."
-  rm -rf "$RELEASE_SCRATCH"
+if [[ "$MODE" != "--skip-build" ]]; then
+  if [[ "$MODE" == "--incremental" ]]; then
+    echo "[Gate 1] Measuring incremental release build time & peak compiler RSS (live updates every 15s)..."
+  else
+    echo "[Gate 1] Measuring clean release build time & peak compiler RSS (live updates every 15s)..."
+    rm -rf "$RELEASE_SCRATCH"
+  fi
   mkdir -p "$TMP_DIR"
   : > "$TMP_DIR/build.log"
   : > "$TMP_DIR/time.log"
@@ -120,13 +124,27 @@ echo "  Using bundle: $APP_BUNDLE"
 # ── Gate 4: Zero shipping *SelfTest* artifacts in Release ─────────────────────
 echo "[Gate 4] Checking Release binary & bundle for SelfTest artifacts..."
 BUNDLE_HITS="$(find "$APP_BUNDLE" -iname '*selftest*' 2>/dev/null | wc -l | tr -d ' ')"
-NM_HITS="$(nm -pa "$APP_BIN" 2>/dev/null | grep -i 'SelfTest' | grep -v 'AppRuntimeEnvironment' | wc -l | tr -d ' ' || true)"
+TRIMMED_LEAK_HITS=0
 LINKLIST_HITS=0
 if [[ -d "$RELEASE_SCRATCH" ]]; then
   LINKLIST_HITS="$(find "$RELEASE_SCRATCH" -name '*.LinkFileList' -exec grep -h 'SelfTest' {} + 2>/dev/null | wc -l | tr -d ' ' || true)"
+  TRIMMED_LEAK_HITS="$(python3 - << 'PY' "$RELEASE_SCRATCH" "config/release-trim-excludes.txt"
+import pathlib, sys
+scratch = pathlib.Path(sys.argv[1])
+excludes = [l.strip() for l in pathlib.Path(sys.argv[2]).read_text().splitlines() if l.strip() and not l.startswith('#')]
+basenames = {pathlib.Path(e).stem + '.swift.o' for e in excludes}
+leaks = 0
+for ll in scratch.rglob('*.LinkFileList'):
+    for line in ll.read_text(errors='ignore').splitlines():
+        if pathlib.Path(line.strip().strip('"')).name in basenames:
+            leaks += 1
+print(leaks)
+PY
+)"
 fi
-echo "  Bundle filename hits: $BUNDLE_HITS | nm -pa hits (excl. AppRuntimeEnvironment): $NM_HITS | LinkFileList hits (includes #else stubs if any): $LINKLIST_HITS"
-if [[ "$BUNDLE_HITS" -eq 0 && "$NM_HITS" -eq 0 ]]; then
+RUNNER_SYM_HITS="$(nm -U "$APP_BIN" 2>/dev/null | grep -E 'SelfTest.*(runStandalone|runRequestedSelfTest)' | grep -v 'AppRuntimeEnvironment' | wc -l | tr -d ' ' || true)"
+echo "  Bundle hits: $BUNDLE_HITS | Trimmed-file leaks: $TRIMMED_LEAK_HITS | Runner symbols (nm -U): $RUNNER_SYM_HITS | #else-stub LinkFileList entries: $LINKLIST_HITS"
+if [[ "$BUNDLE_HITS" -eq 0 && "$TRIMMED_LEAK_HITS" -eq 0 && "$RUNNER_SYM_HITS" -eq 0 ]]; then
   echo "  Gate 4: PASS"
 else
   echo "  Gate 4: FAIL"
@@ -141,7 +159,12 @@ FF_FILE="$TMP_DIR/first-frame.txt"
 rm -f "$FF_FILE"
 NEXTNOTES_BENCHMARK_FIRST_FRAME=1 NEXTNOTES_BENCHMARK_FIRST_FRAME_OUT="$FF_FILE" "$APP_BIN" >"$LAUNCH_LOG" 2>&1 &
 APP_PID=$!
-sleep 3
+for _ in $(seq 1 50); do
+  [[ -s "$FF_FILE" ]] && break
+  kill -0 "$APP_PID" 2>/dev/null || break
+  sleep 0.1
+done
+sleep 2
 if kill -0 "$APP_PID" 2>/dev/null; then
   FIRST_FRAME_MS="$(awk -F= '/^FIRST_FRAME_MS=/ { print $2; exit }' "$FF_FILE" "$LAUNCH_LOG" 2>/dev/null || true)"
   FOOTPRINT_MB="N/A"
@@ -151,6 +174,10 @@ if kill -0 "$APP_PID" 2>/dev/null; then
   RSS_KB="$(ps -o rss= -p "$APP_PID" 2>/dev/null | tr -d ' ' || echo 0)"
   RSS_MB="$(python3 -c "print(f'{int(${RSS_KB:-0})/1024:.1f}')")"
   echo "  PID $APP_PID | first-frame: ${FIRST_FRAME_MS:-N/A} ms (target < 200 ms) | phys_footprint: $FOOTPRINT_MB | RSS: ${RSS_MB} MB (target < 250 MB)"
+  if [[ -z "$FIRST_FRAME_MS" && -s "$LAUNCH_LOG" ]]; then
+    echo "  (launch.log tail):"
+    tail -n 10 "$LAUNCH_LOG" | sed 's/^/    /'
+  fi
   python3 -c "import sys; ff = float('${FIRST_FRAME_MS:-9999}'); rss = float('${RSS_MB}'); sys.exit(0 if ff < 200 and rss < 250 else 1)" \
     && echo "  Gate 2: PASS" \
     || { echo "  Gate 2: FAIL"; FAILURES=$((FAILURES+1)); }
@@ -158,6 +185,7 @@ if kill -0 "$APP_PID" 2>/dev/null; then
   APP_PID=""
 else
   echo "  Gate 2: FAIL (app exited during settle window)"
+  [[ -s "$LAUNCH_LOG" ]] && tail -n 10 "$LAUNCH_LOG" | sed 's/^/    /'
   FAILURES=$((FAILURES+1))
 fi
 

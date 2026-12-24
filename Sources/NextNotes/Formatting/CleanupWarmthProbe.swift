@@ -194,14 +194,4 @@ enum ChunkWidthProbe {
         CleanupSelfTestLog.emit(line)
     }
 }
-#else
-import Foundation
-enum CleanupWarmthProbe {
-    static let isRequested = false
-    @MainActor static func run() async {}
-}
-enum ChunkWidthProbe {
-    static let isRequested = false
-    @MainActor static func run() async {}
-}
 #endif

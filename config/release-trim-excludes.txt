@@ -176,12 +176,15 @@ Core/AudioFrameLayoutSelfTest.swift
 Core/CommandKeySelfTest.swift
 Core/Compute/MeetingResourcePolicySelfTest.swift
 Formatting/CleanupRouter+SelfTests.swift
+Formatting/CleanupWarmthProbe.swift
+Formatting/DictationCleanupLatencySelfTest.swift
 Formatting/LLM/ChatTemplateSelfTest.swift
 Formatting/LLM/LlamaBackendWarmupSelfTest.swift
 Formatting/LLM/LocalVoiceFrontendSelfTest.swift
 Formatting/LLM/LocalVoiceFrontendSpeculationSelfTest.swift
 Formatting/LLM/LocalVoicePromptProbe.swift
 Formatting/LLM/PrefixCacheSelfTest.swift
+Formatting/StructurePlanProbe.swift
 IMessage/Agent/IMessageAuthoritySelfTest.swift
 IMessage/Approval/IMessageApprovalSelfTest.swift
 IMessage/Attachments/MessagesAttachmentSelfTest.swift

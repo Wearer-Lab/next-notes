@@ -488,9 +488,4 @@ enum DictationCleanupLatencySelfTest {
         return failures
     }
 }
-#else
-import Foundation
-enum DictationCleanupLatencySelfTest {
-    @MainActor static func failures() async -> [String] { [] }
-}
 #endif

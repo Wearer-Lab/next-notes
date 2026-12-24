@@ -170,11 +170,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 || NativeFinalTranscriptQuitSelfTest.isRequested || NativeDiarizationQuitSelfTest.isRequested)
                 ? MeetingStore.shared : MeetingStore.isolated())
             _meetings = instance
+            MeetingMenuBridge.shared.meetings = instance
             return instance
         }
         #endif
         let instance = MeetingController.shared
         _meetings = instance
+        MeetingMenuBridge.shared.meetings = instance
         return instance
     }
     var hud: HUDPanel?
@@ -460,11 +462,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // A regular app now: dock icon, app menu, standard windows.
         NSApp.setActivationPolicy(.regular)
 
-        installStatusItem()
-
         // Bring the main window onto a real Space immediately so first-frame interactive
-        // latency stays under 200 ms; auxiliary panels, hotkey activation, and background
-        // services defer until after the initial AppKit display turn completes.
+        // latency stays under 200 ms; status item (whose MenuContent references
+        // MeetingController/CalendarService), auxiliary panels, hotkey activation, and
+        // background services defer until after the initial AppKit display turn completes.
         Self.showMainWindow()
 
         // A4.1: Post-first-frame staggered lazy bootstrap.
@@ -488,7 +489,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let self, !self.isTerminating else { return }
                 AppLaunchTelemetry.emitFirstFrameIfBenchmarked()
 
-                // Stage 0 (post-first-frame): HUD, Island, dictation hotkey tap, and observers.
+                // Stage 0 (post-first-frame): status bar item, HUD, Island, dictation hotkey tap, and observers.
+                self.installStatusItem()
                 self.hud = HUDPanel(controller: self.controller)
                 self.island = IslandPanel()
                 IslandState.shared.start(dictation: self.controller)
@@ -807,12 +809,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// the controller: a menu item that says "Record Meeting" while one is recording is a menu
 /// item that lies. Application menus are only live while Next Notes is frontmost — starting a
 /// meeting from inside the call you are in is what the menu-bar item is for.
+@MainActor
+@Observable
+private final class MeetingMenuBridge {
+    static let shared = MeetingMenuBridge()
+    var meetings: MeetingController?
+}
+
 struct MeetingCommands: View {
-    @State var meetings = MeetingController.shared
+    @State private var bridge = MeetingMenuBridge.shared
 
     var body: some View {
-        Button(meetings.isRecording ? "Stop Meeting" : "Record Meeting") {
+        let isRecording = bridge.meetings?.isRecording == true
+        let isFinishing = bridge.meetings?.isFinishing == true
+        Button(isRecording ? "Stop Meeting" : "Record Meeting") {
             Task {
+                let meetings = AppDelegate.current?.meetings ?? MeetingController.shared
+                MeetingMenuBridge.shared.meetings = meetings
                 if meetings.isRecording {
                     await meetings.stop()
                 } else {
@@ -821,7 +834,7 @@ struct MeetingCommands: View {
             }
         }
         .keyboardShortcut("r", modifiers: [.command, .shift])
-        .disabled(meetings.isFinishing)
+        .disabled(isFinishing)
     }
 }
 
