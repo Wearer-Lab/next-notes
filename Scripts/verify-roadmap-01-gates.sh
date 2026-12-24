@@ -174,6 +174,8 @@ if kill -0 "$APP_PID" 2>/dev/null; then
   RSS_KB="$(ps -o rss= -p "$APP_PID" 2>/dev/null | tr -d ' ' || echo 0)"
   RSS_MB="$(python3 -c "print(f'{int(${RSS_KB:-0})/1024:.1f}')")"
   echo "  PID $APP_PID | first-frame: ${FIRST_FRAME_MS:-N/A} ms (target < 200 ms) | phys_footprint: $FOOTPRINT_MB | RSS: ${RSS_MB} MB (target < 250 MB)"
+  STAGES="$(grep "^LAUNCH_STAGE_" "$LAUNCH_LOG" 2>/dev/null | tr "\n" " " || true)"
+  if [[ -n "$STAGES" ]]; then echo "  Launch stages (ms): $STAGES"; fi
   if [[ -z "$FIRST_FRAME_MS" && -s "$LAUNCH_LOG" ]]; then
     echo "  (launch.log tail):"
     tail -n 10 "$LAUNCH_LOG" | sed 's/^/    /'
