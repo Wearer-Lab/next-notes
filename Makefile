@@ -12,7 +12,9 @@ CONFIG   ?= release
 ## 0% CPU. Moving the scratch path to ~/Library/Caches (never synced) removes the race.
 STAGE    ?= $(HOME)/Library/Caches/NextNotesBuild
 SCRATCH  := $(STAGE)/scratch
+RELEASE_SCRATCH ?= $(STAGE)/release-scratch
 TEST_SCRATCH := $(STAGE)/test-scratch
+NEXTNOTES_RELEASE_TRIM ?= 0
 ## Recursive, not `:=`, so a target-specific `CONFIG := release` actually changes
 ## which binary and framework get copied. Immediate expansion would bake `debug`
 ## in at parse time and `make release` would ship yesterday's debug build.
@@ -115,17 +117,18 @@ webrtc-audio:
 	@mkdir -p "$(STAGE)"
 	@NEXTNOTES_WEBRTC_CACHE="$(STAGE)/webrtc" bash Tools/build-webrtc-audio.sh > "$(STAGE)/webrtc-build.log" 2>&1 || { cat "$(STAGE)/webrtc-build.log"; exit 1; }
 
-SWIFT_BUILD_FLAGS ?= --jobs 2 -Xswiftc -no-whole-module-optimization -Xswiftc -enable-batch-mode -Xswiftc -driver-batch-count -Xswiftc 16
+SWIFT_RELEASE_JOBS ?= 4
+SWIFT_BUILD_FLAGS ?= --jobs $(SWIFT_RELEASE_JOBS) -Xswiftc -no-whole-module-optimization
 clean-appledouble:
 	@Scripts/clean-appledouble.sh
 
 build: webrtc-audio
 	@# Purge macOS AppleDouble (._*) sidecar files on exFAT/external drives before Clang/SwiftPM scans Sources/.
 	@Scripts/clean-appledouble.sh --quiet
-	@swift package resolve --scratch-path "$(SCRATCH)" >/dev/null 2>&1 || true
+	@NEXTNOTES_RELEASE_TRIM=$(NEXTNOTES_RELEASE_TRIM) swift package resolve --scratch-path "$(SCRATCH)" >/dev/null 2>&1 || true
 	@Scripts/dedup-rust-eh.sh "$(SCRATCH)"
 	# SwiftBuild flattens two binary dependencies' module maps into one output.
-	swift build -c $(CONFIG) --build-system native --scratch-path "$(SCRATCH)" $(SWIFT_BUILD_FLAGS)
+	NEXTNOTES_RELEASE_TRIM=$(NEXTNOTES_RELEASE_TRIM) swift build -c $(CONFIG) --build-system native --scratch-path "$(SCRATCH)" $(SWIFT_BUILD_FLAGS)
 	python3 Tools/package-resource-accessors.py "$(SCRATCH)" "$(CONFIG)"
 
 ## Two suites, named explicitly rather than matched by one regex.
@@ -290,6 +293,8 @@ acceptance:
 ## because both halves are then signed with the same Team ID. Without one, this is a
 ## release-optimized binary that Gatekeeper will still refuse to open from a download.
 release: CONFIG := release
+release: SCRATCH := $(RELEASE_SCRATCH)
+release: NEXTNOTES_RELEASE_TRIM := 1
 release: STAMP_VERSION := 1
 ifeq ($(SIGN_KIND),developer-id)
 release: TIMESTAMP := --timestamp
@@ -380,7 +385,11 @@ ci:
 	@! grep -q "mlx-audio-swift" Package.swift
 	@! grep -rnE "mlx-audio-swift|Kokoro|Whistle|Parakeet.*Redux|Qwen3-ASR|Qwen3-TTS" Sources/NextNotes --exclude="*SelfTest*" --exclude="*Probe*" --exclude="*Benchmark*" --exclude="*LiveEval*"
 	@echo "Checking all SelfTest/Probe/LiveEval files have balanced #if DEBUG || NEXTNOTES_SELFTEST ... #endif gating..."
-	@python3 Scripts/check-selftest-gating.py
+	@python3 Scripts/check-selftest-gating.py --check-release-trim config/release-trim-excludes.txt
+
+.PHONY: verify-gates
+verify-gates:
+	@STAGE="$(STAGE)" RELEASE_SCRATCH="$(RELEASE_SCRATCH)" bash Scripts/verify-roadmap-01-gates.sh
 	@echo "Checking no shipping Swift file exceeds 1,000 LOC..."
 	@python3 -c 'import pathlib, sys; root=pathlib.Path("Sources/NextNotes"); bad=[(str(p), len(p.read_text(encoding="utf-8", errors="ignore").splitlines())) for p in sorted(root.rglob("*.swift")) if not any(k in p.name for k in ("SelfTest","Probe","LiveEval")) and len(p.read_text(encoding="utf-8", errors="ignore").splitlines()) > 1000]; sys.exit("Oversized shipping files (>1000 LOC): " + str(bad)) if bad else print("All shipping Swift files <= 1,000 LOC.")'
 	@echo "Checking ALL shipping files have 0 direct SelfTest.isRunning/requested references..."

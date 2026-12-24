@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+# O.N.E.S. verification script for Roadmap #1 Exit Gates 1–4.
+# Non-destructive: never kills an already-running Next Notes instance and
+# stores temporary fixtures strictly inside $STAGE/verify-gates-tmp.
+#
+# Usage:
+#   STAGE=/Volumes/NextNotesBuild make verify-gates
+#   bash Scripts/verify-roadmap-01-gates.sh [--skip-build]
+set -euo pipefail
+
+STAGE="${STAGE:-$HOME/Library/Caches/NextNotesBuild}"
+SKIP_BUILD="${1:-}"
+TMP_DIR="$STAGE/verify-gates-tmp"
+RELEASE_SCRATCH="${RELEASE_SCRATCH:-$STAGE/release-scratch}"
+APP_BIN=""
+APP_BUNDLE=""
+APP_PID=""
+SAMPLER_PID=""
+
+cleanup() {
+  if [[ -n "$SAMPLER_PID" ]] && kill -0 "$SAMPLER_PID" 2>/dev/null; then
+    kill "$SAMPLER_PID" 2>/dev/null || true
+    wait "$SAMPLER_PID" 2>/dev/null || true
+  fi
+  if [[ -n "$APP_PID" ]] && kill -0 "$APP_PID" 2>/dev/null; then
+    kill -TERM "$APP_PID" 2>/dev/null || true
+    for _ in $(seq 1 10); do
+      kill -0 "$APP_PID" 2>/dev/null || break
+      sleep 0.2
+    done
+    kill -KILL "$APP_PID" 2>/dev/null || true
+  fi
+  rm -rf "$TMP_DIR"
+}
+trap cleanup EXIT INT TERM
+
+mkdir -p "$TMP_DIR"
+
+FAILURES=0
+printf "\n=== Roadmap #1 Exit Gate Verification (STAGE=%s) ===\n\n" "$STAGE"
+
+# Pre-flight: don't interfere with a running user session
+if pgrep -x NextNotes >/dev/null 2>&1; then
+  echo "PRE-FLIGHT ERROR: NextNotes is currently running. Quit it first so passive RAM/launch checks are clean."
+  exit 2
+fi
+
+# ── Gate 1: Clean release build (< 120 s) & compiler RAM (< 2 GB) ─────────────
+if [[ "$SKIP_BUILD" != "--skip-build" ]]; then
+  echo "[Gate 1] Measuring clean release build time & peak compiler RSS..."
+  rm -rf "$RELEASE_SCRATCH"
+  mkdir -p "$TMP_DIR"
+  PEAK_AGG_FILE="$TMP_DIR/peak-agg-rss-kb"
+  echo 0 > "$PEAK_AGG_FILE"
+  (
+    while true; do
+      agg_kb="$(ps -axo rss,comm 2>/dev/null | awk '$2 ~ /(swift-frontend|rustc|clang|ld)$/ { sum += $1 } END { print sum + 0 }')"
+      prev="$(cat "$PEAK_AGG_FILE" 2>/dev/null || echo 0)"
+      if [[ "${agg_kb:-0}" -gt "${prev:-0}" ]]; then
+        echo "$agg_kb" > "$PEAK_AGG_FILE"
+      fi
+      sleep 0.25
+    done
+  ) &
+  SAMPLER_PID=$!
+
+  if /usr/bin/time -l make release STAGE="$STAGE" RELEASE_SCRATCH="$RELEASE_SCRATCH" >"$TMP_DIR/build.log" 2>"$TMP_DIR/time.log"; then
+    kill "$SAMPLER_PID" 2>/dev/null || true
+    wait "$SAMPLER_PID" 2>/dev/null || true
+    SAMPLER_PID=""
+    REAL_SEC="$(awk '/ real$/ { print $1; exit }' "$TMP_DIR/time.log")"
+    MAX_RSS_BYTES="$(awk '/maximum resident set size/ { print $1; exit }' "$TMP_DIR/time.log")"
+    MAX_RSS_MB="$(python3 -c "print(f'{int(${MAX_RSS_BYTES:-0})/1048576:.1f}')")"
+    AGG_RSS_MB="$(python3 -c "print(f'{int($(cat "$PEAK_AGG_FILE"))/1024:.1f}')")"
+    WARN_THREADS="$(grep -c 'ignoring -num-threads' "$TMP_DIR/build.log" "$TMP_DIR/time.log" 2>/dev/null || true)"
+    echo "  Build time: ${REAL_SEC}s (target < 120s) | Single-proc RSS: ${MAX_RSS_MB} MB | Aggregate RSS: ${AGG_RSS_MB} MB (target < 2048 MB) | -num-threads warnings: ${WARN_THREADS}"
+    python3 -c "import sys; sys.exit(0 if float('${REAL_SEC:-9999}') < 120 and float('${AGG_RSS_MB:-9999}') < 2048 else 1)" \
+      && echo "  Gate 1: PASS" || { echo "  Gate 1: FAIL"; FAILURES=$((FAILURES+1)); }
+  else
+    echo "  Gate 1: FAIL (make release failed; see tail below)"
+    tail -n 25 "$TMP_DIR/build.log" || true
+    FAILURES=$((FAILURES+1))
+  fi
+else
+  echo "[Gate 1] SKIPPED (--skip-build)"
+fi
+
+# Locate newest built app bundle under $STAGE
+APP_BUNDLE="$(find "$STAGE" -maxdepth 2 -name 'Next Notes.app' -type d 2>/dev/null | head -n 1 || true)"
+if [[ -z "$APP_BUNDLE" && -d "/Applications/Next Notes.app" ]]; then
+  APP_BUNDLE="/Applications/Next Notes.app"
+fi
+if [[ -z "$APP_BUNDLE" ]]; then
+  echo "PRE-FLIGHT ERROR: Could not find Next Notes.app under $STAGE or /Applications."
+  exit 2
+fi
+APP_BIN="$APP_BUNDLE/Contents/MacOS/NextNotes"
+echo "  Using bundle: $APP_BUNDLE"
+
+# ── Gate 4: Zero shipping *SelfTest* artifacts in Release ─────────────────────
+echo "[Gate 4] Checking Release binary & bundle for SelfTest artifacts..."
+BUNDLE_HITS="$(find "$APP_BUNDLE" -iname '*selftest*' 2>/dev/null | wc -l | tr -d ' ')"
+NM_HITS="$(nm -pa "$APP_BIN" 2>/dev/null | grep -i 'SelfTest' | grep -v 'AppRuntimeEnvironment' | wc -l | tr -d ' ' || true)"
+LINKLIST_HITS=0
+if [[ -d "$RELEASE_SCRATCH" ]]; then
+  LINKLIST_HITS="$(find "$RELEASE_SCRATCH" -name '*.LinkFileList' -exec grep -h 'SelfTest' {} + 2>/dev/null | wc -l | tr -d ' ' || true)"
+fi
+echo "  Bundle filename hits: $BUNDLE_HITS | nm -pa hits (excl. AppRuntimeEnvironment): $NM_HITS | LinkFileList hits (includes #else stubs if any): $LINKLIST_HITS"
+if [[ "$BUNDLE_HITS" -eq 0 && "$NM_HITS" -eq 0 ]]; then
+  echo "  Gate 4: PASS"
+else
+  echo "  Gate 4: FAIL"
+  FAILURES=$((FAILURES+1))
+fi
+
+# ── Gate 2: Cold launch (< 200 ms) & passive RAM (< 250 MB) ───────────────────
+echo "[Gate 2] Measuring passive RAM (footprint + RSS) after 3s idle settle..."
+"$APP_BIN" >/dev/null 2>&1 &
+APP_PID=$!
+sleep 3
+if kill -0 "$APP_PID" 2>/dev/null; then
+  FOOTPRINT_MB="N/A"
+  if command -v footprint >/dev/null 2>&1; then
+    FOOTPRINT_MB="$(footprint "$APP_PID" 2>/dev/null | awk '/phys_footprint:/ { print $2, $3; exit }' || echo "N/A")"
+  fi
+  RSS_KB="$(ps -o rss= -p "$APP_PID" 2>/dev/null | tr -d ' ' || echo 0)"
+  RSS_MB="$(python3 -c "print(f'{int(${RSS_KB:-0})/1024:.1f}')")"
+  echo "  PID $APP_PID | phys_footprint: $FOOTPRINT_MB | RSS: ${RSS_MB} MB (target < 250 MB)"
+  python3 -c "import sys; sys.exit(0 if float('${RSS_MB}') < 250 else 1)" \
+    && echo "  Gate 2 (passive RAM): PASS (note: cold first-frame ms requires signpost/UI timing)" \
+    || { echo "  Gate 2 (passive RAM): FAIL"; FAILURES=$((FAILURES+1)); }
+  kill -TERM "$APP_PID" 2>/dev/null || true
+  APP_PID=""
+else
+  echo "  Gate 2: FAIL (app exited during settle window)"
+  FAILURES=$((FAILURES+1))
+fi
+
+# ── Gate 3: FileIndex incremental crawl ratchet reminder ──────────────────────
+echo "[Gate 3] FileIndex incremental crawl write target: < 10 MB / < 2 s"
+echo "  Run NextNotes with a fixture root and compare db + db-wal + db-shm delta (< 10 MB) and wall time (< 2 s)."
+
+printf "\n=== Summary: %d automated gate failure(s) ===\n" "$FAILURES"
+exit $((FAILURES > 0 ? 1 : 0))

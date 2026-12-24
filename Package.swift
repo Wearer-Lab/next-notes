@@ -1,5 +1,26 @@
 // swift-tools-version: 6.2
+import Foundation
 import PackageDescription
+
+// Manifest-level release trimming: when NEXTNOTES_RELEASE_TRIM=1 (set by
+// `make release`), exclude the exact checked-in list of zero-stub
+// `#if DEBUG || NEXTNOTES_SELFTEST` files so Release builds never parse them.
+// All 21 `#else`-stub files remain included; Debug, CI, and Xcode GUI are untouched.
+private func loadReleaseTrimExcludes() -> [String] {
+    guard ProcessInfo.processInfo.environment["NEXTNOTES_RELEASE_TRIM"] == "1" else {
+        return []
+    }
+    let listURL = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()
+        .appendingPathComponent("config/release-trim-excludes.txt")
+    guard let raw = try? String(contentsOf: listURL, encoding: .utf8) else {
+        fatalError("NEXTNOTES_RELEASE_TRIM=1 set, but missing \(listURL.path)")
+    }
+    return raw
+        .split(whereSeparator: \.isNewline)
+        .map { $0.trimmingCharacters(in: .whitespaces) }
+        .filter { !$0.isEmpty && !$0.hasPrefix("#") }
+}
 
 let package = Package(
     name: "NextNotes",
@@ -110,7 +131,7 @@ let package = Package(
             exclude: [
                 "UI/Components/ThinkingOrbs/LICENSE",
                 "IMessage/Database/TYPEDSTREAM-NOTES.md",
-            ],
+            ] + loadReleaseTrimExcludes(),
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
