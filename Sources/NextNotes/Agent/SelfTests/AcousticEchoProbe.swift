@@ -127,7 +127,7 @@ enum AcousticEchoProbe {
         try await Task.sleep(for: .seconds(1))
         let baseline = meter.take()
 
-        player.scheduleFile(file, at: nil)
+        player.scheduleFile(file, at: nil, completionHandler: nil)
         player.play()
         let duration = Double(file.length) / file.processingFormat.sampleRate
         try await Task.sleep(for: .milliseconds(Int((duration + 0.25) * 1000)))
