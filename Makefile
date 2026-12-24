@@ -116,9 +116,12 @@ webrtc-audio:
 	@NEXTNOTES_WEBRTC_CACHE="$(STAGE)/webrtc" bash Tools/build-webrtc-audio.sh > "$(STAGE)/webrtc-build.log" 2>&1 || { cat "$(STAGE)/webrtc-build.log"; exit 1; }
 
 SWIFT_BUILD_FLAGS ?= --jobs 2 -Xswiftc -no-whole-module-optimization -Xswiftc -enable-batch-mode -Xswiftc -driver-batch-count -Xswiftc 16 -Xswiftc -num-threads -Xswiftc 1
+clean-appledouble:
+	@Scripts/clean-appledouble.sh
+
 build: webrtc-audio
 	@# Purge macOS AppleDouble (._*) sidecar files on exFAT/external drives before Clang/SwiftPM scans Sources/.
-	@find Sources Tests Tools Vendor Resources Scripts -name '._*' -delete 2>/dev/null || true
+	@Scripts/clean-appledouble.sh --quiet
 	# SwiftBuild flattens two binary dependencies' module maps into one output.
 	swift build -c $(CONFIG) --build-system native --scratch-path "$(SCRATCH)" $(SWIFT_BUILD_FLAGS)
 	python3 Tools/package-resource-accessors.py "$(SCRATCH)" "$(CONFIG)"
@@ -359,10 +362,10 @@ selftest-app:
 	$(MAKE) app SWIFT_BUILD_FLAGS="$(SWIFT_BUILD_FLAGS) -Xswiftc -DNEXTNOTES_SELFTEST"
 
 # CI merge gate: modular tests, benchmark harness build check, static ratchets, BENCHMARKS.md freshness
-.PHONY: ci selftest-app
+.PHONY: ci selftest-app clean-appledouble
 ci:
 	@echo "=== Running CI merge gate ==="
-	@find Sources Tests Tools Vendor Resources Scripts Benchmarks -name '._*' -delete 2>/dev/null || true
+	@Scripts/clean-appledouble.sh --quiet
 	swift test --disable-sandbox --build-system native --scratch-path "$(SCRATCH)" --filter NextNotesCoreTests --filter VectorTests --filter SpokenFormsTests
 	cd Benchmarks/BenchmarksHarness && swift build --disable-sandbox
 	@echo "Checking RunLoop.main.run ratchet in shipping Sources/NextNotes (must be 0)..."
