@@ -135,6 +135,7 @@ extension AppDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        isTerminating = true
         deferredBootstrapTask?.cancel()
         deferredBootstrapTask = nil
         terminationFixtureForTesting?.willExit()

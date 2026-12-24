@@ -441,17 +441,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     var deferredBootstrapTask: Task<Void, Never>?
+    var didScheduleDeferredBootstrap = false
+    var isTerminating = false
 
     /// Staggered post-first-frame startup so the window and menu bar paint their first frame
     /// immediately (< 200 ms) without blocking on panels, Accessibility taps, or disk scans.
     func scheduleDeferredBootstrap() {
-        guard deferredBootstrapTask == nil else { return }
+        guard !didScheduleDeferredBootstrap, !isTerminating else { return }
+        didScheduleDeferredBootstrap = true
 
         // Yield until the current AppKit launch/display turn finishes so the initial window
         // frame commits before constructing auxiliary panels or activating event taps.
         DispatchQueue.main.async { [weak self] in
             MainActor.assumeIsolated {
-                guard let self else { return }
+                guard let self, !self.isTerminating else { return }
 
                 // Stage 0 (post-first-frame): HUD, Island, dictation hotkey tap, and observers.
                 self.hud = HUDPanel(controller: self.controller)
@@ -470,7 +473,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // Stage 1 (+50 ms): core interactive agent services.
                 self.deferredBootstrapTask = Task { @MainActor [weak self] in
                     guard (try? await Task.sleep(for: .milliseconds(50))) != nil,
-                          let self else { return }
+                          !Task.isCancelled,
+                          let self, !self.isTerminating else { return }
 
                     _ = AgentToolRegistry.shared
                     ActivationController.shared.start()
@@ -483,66 +487,70 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     Task { await Notifications.shared.requestAuthorization() }
 
                     // Stage 2 (+150 ms cumulative): calendar, meeting recovery, housekeeping.
-                    guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
-            _ = PrivateURLSession.purgeLegacyCache()
-            let retention = Settings.shared.dictationHistoryRetention
-            if retention != .forever {
-                let pruned = RunLog.pruneIfDue(policy: retention)
-                if pruned > 0 {
-                    Log.app.info("Dictation history · pruned \(pruned) old run(s) under the \(retention.rawValue) limit")
-                }
-            }
-            _ = await ModelRoleStore.shared.repairUnanswerableRoles()
-
-            let resumePlan = MeetingStore.shared.repairInterruptedMeetings()
-            if !AppRuntimeEnvironment.isSelfTestActive {
-                for (id, _) in resumePlan {
-                    if let meeting = MeetingStore.shared.meeting(id: id), meeting.captureSummary != nil {
-                        Notifications.shared.postMeetingRecovery(meeting: meeting)
-                    }
-                }
-                Task(priority: .utility) { @MainActor in
-                    await MeetingResumer(
-                        store: .shared,
-                        finalPass: { FinalTranscriptService.shared.process($0, store: .shared) },
-                        afterTranscript: { _ = MeetingPipeline.afterFinalPass($0, store: .shared) },
-                        diarize: { DiarizationService.shared.process($0) },
-                        notes: { NotesService.shared.summarize($0, announce: true) },
-                        isBusy: {
-                            LiveKnowledgeIndexEnvironment.isForegroundBusy(
-                                excludingMeetingIDs: Set(resumePlan.map(\.0))
-                            )
-                                || LiveKnowledgeIndexEnvironment.isVoiceBusy
+                    guard (try? await Task.sleep(for: .milliseconds(100))) != nil,
+                          !Task.isCancelled, !self.isTerminating else { return }
+                    _ = PrivateURLSession.purgeLegacyCache()
+                    let retention = Settings.shared.dictationHistoryRetention
+                    if retention != .forever {
+                        let pruned = RunLog.pruneIfDue(policy: retention)
+                        if pruned > 0 {
+                            Log.app.info("Dictation history · pruned \(pruned) old run(s) under the \(retention.rawValue) limit")
                         }
-                    ).resume(resumePlan)
-                }
-            }
-
-            CalendarService.shared.start()
-            MeetingScheduler.shared.start()
-
-            // Stage 3 (500 ms): background indexers, skills, Composio, memory.
-            try? await Task.sleep(for: .milliseconds(350))
-            Task(priority: .background) { await SkillLibrary.shared.rescan() }
-            MemoryReviewScheduler.shared.start()
-            KnowledgeIndexer.shared.start()
-            if IndexedFoldersStore.shared.isEnabled {
-                FileIndexer.shared.start()
-                FileIndexer.shared.scanAll()
-            }
-            NextMemory.shared.refreshFromActivity()
-            if ComposioProvider.isConfigured {
-                Task(priority: .utility) { @MainActor in
-                    do {
-                        _ = try await ComposioProvider.connectAndRefresh()
-                    } catch {
-                        Log.agent.error("Composio refresh failed: \(error.localizedDescription, privacy: .public)")
                     }
-                }
-            }
+                    _ = await ModelRoleStore.shared.repairUnanswerableRoles()
+                    guard !Task.isCancelled, !self.isTerminating else { return }
+
+                    let resumePlan = MeetingStore.shared.repairInterruptedMeetings()
+                    if !AppRuntimeEnvironment.isSelfTestActive {
+                        for (id, _) in resumePlan {
+                            if let meeting = MeetingStore.shared.meeting(id: id), meeting.captureSummary != nil {
+                                Notifications.shared.postMeetingRecovery(meeting: meeting)
+                            }
+                        }
+                        Task(priority: .utility) { @MainActor in
+                            await MeetingResumer(
+                                store: .shared,
+                                finalPass: { FinalTranscriptService.shared.process($0, store: .shared) },
+                                afterTranscript: { _ = MeetingPipeline.afterFinalPass($0, store: .shared) },
+                                diarize: { DiarizationService.shared.process($0) },
+                                notes: { NotesService.shared.summarize($0, announce: true) },
+                                isBusy: {
+                                    LiveKnowledgeIndexEnvironment.isForegroundBusy(
+                                        excludingMeetingIDs: Set(resumePlan.map(\.0))
+                                    )
+                                        || LiveKnowledgeIndexEnvironment.isVoiceBusy
+                                }
+                            ).resume(resumePlan)
+                        }
+                    }
+
+                    CalendarService.shared.start()
+                    MeetingScheduler.shared.start()
+
+                    // Stage 3 (+500 ms cumulative): background indexers, skills, Composio, memory.
+                    guard (try? await Task.sleep(for: .milliseconds(350))) != nil,
+                          !Task.isCancelled, !self.isTerminating else { return }
+                    Task(priority: .background) { await SkillLibrary.shared.rescan() }
+                    MemoryReviewScheduler.shared.start()
+                    KnowledgeIndexer.shared.start()
+                    if IndexedFoldersStore.shared.isEnabled {
+                        FileIndexer.shared.start()
+                        FileIndexer.shared.scanAll()
+                    }
+                    NextMemory.shared.refreshFromActivity()
+                    if ComposioProvider.isConfigured {
+                        Task(priority: .utility) { @MainActor in
+                            do {
+                                _ = try await ComposioProvider.connectAndRefresh()
+                            } catch {
+                                Log.agent.error("Composio refresh failed: \(error.localizedDescription, privacy: .public)")
+                            }
+                        }
+                    }
 
                     // Stage 4 (+1.5 s cumulative): memory-pressure-gated model warmups.
-                    guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+                    guard (try? await Task.sleep(for: .seconds(1))) != nil,
+                          !Task.isCancelled, !self.isTerminating else { return }
                     self.startDeferredModelWarmups()
                 }
             }
