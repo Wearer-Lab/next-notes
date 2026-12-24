@@ -6,7 +6,7 @@
 // that boundary is stitched at word level around a split time placed at the lowest-energy block of the overlap (see Stitcher).
 import Foundation
 
-public struct Window: Equatable {
+public struct Window: Equatable, Sendable {
     public let start: Int, end: Int          // samples
     public let overlapFromPrevious: Bool     // this window begins inside the previous one
     public let splitSample: Int?             // for an overlapped boundary: the absolute sample where ownership passes to this window

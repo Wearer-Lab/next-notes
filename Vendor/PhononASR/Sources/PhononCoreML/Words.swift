@@ -9,7 +9,7 @@ public struct Word: Codable, Equatable {
 }
 public struct Segment: Codable, Equatable { public let id: Int; public let start: Double; public let end: Double; public let text: String }
 
-public struct TimedToken { public let piece: String; public let start: Double; public let duration: Double }   // seconds, window-relative; piece has "▁" as " "
+public struct TimedToken: Sendable { public let piece: String; public let start: Double; public let duration: Double }   // seconds, window-relative; piece has "▁" as " "
 
 enum Words {
     static let frameS = 0.08   // 8 x 10 ms after the three stride-2 stages

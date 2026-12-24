@@ -12,6 +12,7 @@ public struct LogMel {
 
     let window: [Float]          // 512, Hann(400, symmetric) centred
     let melF: [Float]            // [128 * 257]
+    let melFT: [Float]           // [257 * 128] transposed for vDSP_mmul
     let fft: vDSP.FFT<DSPSplitComplex>
 
     public init() {
@@ -19,7 +20,14 @@ public struct LogMel {
         let l = (LogMel.nFFT - LogMel.win) / 2
         for i in 0..<LogMel.win { w[l + i] = Float(0.5 - 0.5 * cos(2.0 * Double.pi * Double(i) / Double(LogMel.win - 1))) }
         window = w
-        melF = LogMel.slaneyMel()
+        let mf = LogMel.slaneyMel()
+        melF = mf
+        let nb = LogMel.nFFT / 2 + 1
+        var mft = [Float](repeating: 0, count: nb * LogMel.nMels)
+        for m in 0..<LogMel.nMels {
+            for k in 0..<nb { mft[k * LogMel.nMels + m] = mf[m * nb + k] }
+        }
+        melFT = mft
         fft = vDSP.FFT(log2n: 9, radix: .radix2, ofType: DSPSplitComplex.self)!
     }
 
@@ -84,7 +92,7 @@ public struct LogMel {
         }
         // mel [T x 128] = power [T x 257] @ melF^T
         var mel = [Float](repeating: 0, count: T * LogMel.nMels)
-        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, Int32(T), Int32(LogMel.nMels), Int32(nb), 1.0, power, Int32(nb), melF, Int32(nb), 0.0, &mel, Int32(LogMel.nMels))
+        vDSP_mmul(power, 1, melFT, 1, &mel, 1, vDSP_Length(T), vDSP_Length(LogMel.nMels), vDSP_Length(nb))
         for i in 0..<mel.count { mel[i] = log(mel[i] + LogMel.logGuard) }
         // per-feature normalisation over T frames (unbiased variance), then transpose to [128][T]
         var out = [Float](repeating: 0, count: LogMel.nMels * T)

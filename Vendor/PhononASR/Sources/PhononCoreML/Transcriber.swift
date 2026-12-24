@@ -28,7 +28,7 @@ public struct Transcript {
     public var windows: Int
 }
 
-public final class Transcriber {
+public final class Transcriber: @unchecked Sendable {
     public struct Options {
         public var computeUnits: MLComputeUnits = .cpuAndNeuralEngine
         public var decoderThreads: Int32 = 1          // threads inside ONE decode for the long-audio workers
@@ -121,9 +121,10 @@ public final class Transcriber {
             let par = o.parallelLoad
             bgLoads.enter()
             DispatchQueue.global(qos: .utility).async { [weak self] in
-                if par { DispatchQueue.concurrentPerform(iterations: rest.count) { i in guard let self else { return }; _ = try? self.loadFunction(rest[i]); self.modelLock.lock(); self.loading.remove(rest[i]); self.modelLock.unlock() } }
-                else { for k in rest { guard let self else { break }; _ = try? self.loadFunction(k); self.modelLock.lock(); self.loading.remove(k); self.modelLock.unlock() } }
-                self?.bgLoads.leave()
+                guard let strongSelf = self else { return }
+                if par { DispatchQueue.concurrentPerform(iterations: rest.count) { i in _ = try? strongSelf.loadFunction(rest[i]); strongSelf.modelLock.lock(); strongSelf.loading.remove(rest[i]); strongSelf.modelLock.unlock() } }
+                else { for k in rest { _ = try? strongSelf.loadFunction(k); strongSelf.modelLock.lock(); strongSelf.loading.remove(k); strongSelf.modelLock.unlock() } }
+                strongSelf.bgLoads.leave()
             }
         }
     }
@@ -291,38 +292,47 @@ public final class Transcriber {
             guard let e = try encode(samples[...]) else { results[todo[0]] = []; return }
             fastLock.lock(); results[todo[0]] = decode(fastDecoder, e); fastLock.unlock(); return
         }
-        let lock = NSLock(); let group = DispatchGroup()
+        final class BatchState: @unchecked Sendable {
+            let lock = NSLock()
+            var free: [Int]
+            var firstError: Error?
+            var local: [[TimedToken]?]
+            let source: any AudioSource
+            init(free: [Int], local: [[TimedToken]?], source: any AudioSource) {
+                self.free = free; self.local = local; self.source = source
+            }
+        }
+        let state = BatchState(free: Array(decoders.indices), local: results, source: source)
+        let group = DispatchGroup()
         let encQ = DispatchQueue(label: "phonon.encode", qos: .userInitiated, attributes: .concurrent)
         let decQ = DispatchQueue(label: "phonon.decode", qos: .userInitiated, attributes: .concurrent)
         let encSlots = DispatchSemaphore(value: max(1, options.encoderInFlight))
         let decSlots = DispatchSemaphore(value: decoders.count)
-        var free = Array(decoders.indices); var firstError: Error? = nil
-        var local = results
         for i in todo {
             let w = windows[i]
             let samples = try source.read(w.start..<w.end)
-            if Segmenter.isSilent(samples[...]) { lock.lock(); local[i] = []; lock.unlock(); continue }
+            if Segmenter.isSilent(samples[...]) { state.lock.lock(); state.local[i] = []; state.lock.unlock(); continue }
             let (feats, n) = mel(samples[...])
             encSlots.wait()
             group.enter()
             encQ.async { [self] in
                 let e: ([Float], Int)
-                do { e = try encodeFeatures(feats, n: n) } catch { lock.lock(); firstError = firstError ?? error; lock.unlock(); encSlots.signal(); group.leave(); return }
+                do { e = try encodeFeatures(feats, n: n) } catch { state.lock.lock(); state.firstError = state.firstError ?? error; state.lock.unlock(); encSlots.signal(); group.leave(); return }
                 encSlots.signal()
                 decSlots.wait()
-                lock.lock(); let di = free.removeLast(); lock.unlock()
+                state.lock.lock(); let di = state.free.removeLast(); state.lock.unlock()
                 decQ.async { [self] in
                     let d = decoders[di]
                     var toks = decode(d, e)
-                    if options.rescue && longAudio, let better = try? rescue(samples[...], tokens: toks, decoder: d, windowStart: w.start, source: source) { toks = better }
-                    lock.lock(); local[i] = toks; free.append(di); lock.unlock()
+                    if options.rescue && longAudio, let better = try? rescue(samples[...], tokens: toks, decoder: d, windowStart: w.start, source: state.source) { toks = better }
+                    state.lock.lock(); state.local[i] = toks; state.free.append(di); state.lock.unlock()
                     decSlots.signal(); group.leave()
                 }
             }
         }
         group.wait()
-        if let e = firstError { throw e }
-        results = local
+        if let e = state.firstError { throw e }
+        results = state.local
     }
     func finishTranscript(windows: [Window], results: [[TimedToken]?], count n: Int, tStart: Date) -> Transcript {
         var words: [Word] = []; var segments: [Segment] = []; var overlapped = 0

@@ -73,7 +73,7 @@ localize_thin_archive() {
     while IFS= read -r member; do
       [[ -n "$member" && "$member" != "__SINGLE_MEMBER__" ]] || continue
       ar x "$orig_archive" "$member"
-      ld -r -unexported_symbol _rust_eh_personality "$member" -o "${member}.local"
+      ld -r -S -unexported_symbol _rust_eh_personality "$member" -o "${member}.local"
       mv "${member}.local" "$member"
       ar r "$orig_archive" "$member"
     done <<< "$members"
