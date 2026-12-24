@@ -12,7 +12,7 @@ extension AppDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if nativeTerminationTask != nil { return observedTerminationReply(.terminateLater) }
         let stopRecording = recordingQuitFixtureForTesting?.isRecording
-            ?? (!AppRuntimeEnvironment.isSelfTestActive && meetings.isRecording)
+            ?? (!AppRuntimeEnvironment.isSelfTestActive && meetingsIfLoaded?.isRecording == true)
         if stopRecording, recordingQuitFixtureForTesting == nil {
             let alert = NSAlert()
             alert.messageText = "A meeting is being recorded"
@@ -151,7 +151,7 @@ extension AppDelegate {
         // Termination can't await, so the meeting is closed with what has already been
         // transcribed; windows still in flight are lost. Better than a meeting whose file
         // says it is still recording.
-        meetings.endForTermination()
+        meetingsIfLoaded?.endForTermination()
         if AppRuntimeEnvironment.isSelfTestActive && SelfTest.failed {
             exit(1)
         }

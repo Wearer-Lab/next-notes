@@ -8,10 +8,27 @@ import NextNotesDictionary
 import os
 import SwiftUI
 
+private enum AppLaunchTelemetry {
+    nonisolated(unsafe) private static var entryNanos: UInt64 = 0
+
+    nonisolated static func markProcessEntry() {
+        entryNanos = DispatchTime.now().uptimeNanoseconds
+    }
+
+    nonisolated static func emitFirstFrameIfBenchmarked() {
+        guard ProcessInfo.processInfo.environment["NEXTNOTES_BENCHMARK_FIRST_FRAME"] == "1",
+              entryNanos > 0 else { return }
+        let elapsedMs = Double(DispatchTime.now().uptimeNanoseconds &- entryNanos) / 1_000_000.0
+        print(String(format: "FIRST_FRAME_MS=%.1f", elapsedMs))
+        fflush(stdout)
+    }
+}
+
 @main
 @MainActor
 enum NextNotesEntryPoint {
     static func main() {
+        AppLaunchTelemetry.markProcessEntry()
         if CommandLine.arguments.dropFirst().contains(UsageReport.flag) {
             exit(UsageReport.runStandalone(arguments: Array(CommandLine.arguments.dropFirst())))
         }
@@ -136,16 +153,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// tree (the reminder presence rule). The SwiftUI adaptor hides it from `NSApp.delegate`.
     static weak var current: AppDelegate?
     /// Meetings run from a singleton because the menu bar, the Meetings section and the
-    /// scheduler all have to reach the same session. The delegate holds it so a running
-    /// recording is closed out when the app quits.
-    let meetings: MeetingController = {
+    /// scheduler all have to reach the same session. Lazily initialized so cold launch
+    /// never constructs `MeetingController.shared` before the first frame paints.
+    private var _meetings: MeetingController?
+    var meetingsIfLoaded: MeetingController? { _meetings }
+    var meetings: MeetingController {
+        if let existing = _meetings { return existing }
+        #if DEBUG || NEXTNOTES_SELFTEST
         if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-native-termination" {
-            return MeetingController(store: (NativeRecordingQuitSelfTest.isRequested
+            let instance = MeetingController(store: (NativeRecordingQuitSelfTest.isRequested
                 || NativeFinalTranscriptQuitSelfTest.isRequested || NativeDiarizationQuitSelfTest.isRequested)
                 ? MeetingStore.shared : MeetingStore.isolated())
+            _meetings = instance
+            return instance
         }
-        return MeetingController.shared
-    }()
+        #endif
+        let instance = MeetingController.shared
+        _meetings = instance
+        return instance
+    }
     var hud: HUDPanel?
     /// The notch island. Created once and kept for the life of the process: it is a window
     /// that shows and hides itself, not one that is made and thrown away.
@@ -455,6 +481,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.async { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, !self.isTerminating else { return }
+                AppLaunchTelemetry.emitFirstFrameIfBenchmarked()
 
                 // Stage 0 (post-first-frame): HUD, Island, dictation hotkey tap, and observers.
                 self.hud = HUDPanel(controller: self.controller)

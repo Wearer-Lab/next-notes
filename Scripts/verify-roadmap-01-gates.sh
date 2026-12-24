@@ -114,21 +114,24 @@ else
 fi
 
 # ── Gate 2: Cold launch (< 200 ms) & passive RAM (< 250 MB) ───────────────────
-echo "[Gate 2] Measuring passive RAM (footprint + RSS) after 3s idle settle..."
-"$APP_BIN" >/dev/null 2>&1 &
+echo "[Gate 2] Measuring cold launch (FIRST_FRAME_MS) & passive RAM (footprint + RSS)..."
+LAUNCH_LOG="$TMP_DIR/launch.log"
+: > "$LAUNCH_LOG"
+NEXTNOTES_BENCHMARK_FIRST_FRAME=1 "$APP_BIN" >"$LAUNCH_LOG" 2>&1 &
 APP_PID=$!
 sleep 3
 if kill -0 "$APP_PID" 2>/dev/null; then
+  FIRST_FRAME_MS="$(awk -F= '/^FIRST_FRAME_MS=/ { print $2; exit }' "$LAUNCH_LOG" || true)"
   FOOTPRINT_MB="N/A"
   if command -v footprint >/dev/null 2>&1; then
     FOOTPRINT_MB="$(footprint "$APP_PID" 2>/dev/null | awk '/phys_footprint:/ { print $2, $3; exit }' || echo "N/A")"
   fi
   RSS_KB="$(ps -o rss= -p "$APP_PID" 2>/dev/null | tr -d ' ' || echo 0)"
   RSS_MB="$(python3 -c "print(f'{int(${RSS_KB:-0})/1024:.1f}')")"
-  echo "  PID $APP_PID | phys_footprint: $FOOTPRINT_MB | RSS: ${RSS_MB} MB (target < 250 MB)"
-  python3 -c "import sys; sys.exit(0 if float('${RSS_MB}') < 250 else 1)" \
-    && echo "  Gate 2 (passive RAM): PASS (note: cold first-frame ms requires signpost/UI timing)" \
-    || { echo "  Gate 2 (passive RAM): FAIL"; FAILURES=$((FAILURES+1)); }
+  echo "  PID $APP_PID | first-frame: ${FIRST_FRAME_MS:-N/A} ms (target < 200 ms) | phys_footprint: $FOOTPRINT_MB | RSS: ${RSS_MB} MB (target < 250 MB)"
+  python3 -c "import sys; ff = float('${FIRST_FRAME_MS:-9999}'); rss = float('${RSS_MB}'); sys.exit(0 if ff < 200 and rss < 250 else 1)" \
+    && echo "  Gate 2: PASS" \
+    || { echo "  Gate 2: FAIL"; FAILURES=$((FAILURES+1)); }
   kill -TERM "$APP_PID" 2>/dev/null || true
   APP_PID=""
 else
