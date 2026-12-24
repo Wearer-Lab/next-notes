@@ -11,16 +11,13 @@ if [[ -z "$SCRATCH_DIR" || ! -d "$SCRATCH_DIR" ]]; then
   exit 0
 fi
 
-localize_thin_archive() {
+# Note: never pipe `nm -gU` into `grep -q` under `set -o pipefail` — on large
+# multi-hundred-member Rust archives, `grep -q` closes the pipe on first match,
+# causing `nm` to exit 141 (SIGPIPE) and silently skipping localization.
+# `awk` always drains stdin to EOF so SIGPIPE cannot happen.
+find_eh_members() {
   local archive="$1"
-  if ! nm -gU "$archive" 2>/dev/null | grep -qE ' [A-Z] _rust_eh_personality$'; then
-    return 0
-  fi
-
-  # Find exact archive member(s) exporting global `_rust_eh_personality`.
-  # On macOS, `nm -gU` prints either `member.o:` or `archive.a(member.o):` headers.
-  local members
-  members="$(nm -gU "$archive" 2>/dev/null | awk '
+  nm -gU "$archive" 2>/dev/null | awk '
     /:$/ {
       hdr = $0
       sub(/:$/, "", hdr)
@@ -32,17 +29,37 @@ localize_thin_archive() {
       next
     }
     / [A-Z] _rust_eh_personality$/ {
-      if (cur != "") print cur
+      if (cur != "") {
+        print cur
+      } else {
+        print "__SINGLE_MEMBER__"
+      }
     }
-  ' | sort -u)"
+  ' | sort -u
+}
 
-  # Fallback for single-member archives where `nm -gU` may omit the header line.
-  if [[ -z "$members" ]]; then
-    members="$(ar t "$archive" 2>/dev/null | grep -v '^__.SYMDEF' | head -n 1 || true)"
-  fi
+has_global_eh_personality() {
+  local archive="$1"
+  nm -gU "$archive" 2>/dev/null | awk '
+    / [A-Z] _rust_eh_personality$/ { found = 1 }
+    END { exit(found ? 0 : 1) }
+  '
+}
+
+localize_thin_archive() {
+  local archive="$1"
+  local members
+  members="$(find_eh_members "$archive")"
 
   if [[ -z "$members" ]]; then
     return 0
+  fi
+
+  if [[ "$members" == "__SINGLE_MEMBER__" ]]; then
+    members="$(ar t "$archive" 2>/dev/null | grep -v '^__.SYMDEF' | head -n 1 || true)"
+    if [[ -z "$members" ]]; then
+      return 0
+    fi
   fi
 
   local orig_archive
@@ -54,7 +71,7 @@ localize_thin_archive() {
   (
     cd "$tmpdir"
     while IFS= read -r member; do
-      [[ -n "$member" ]] || continue
+      [[ -n "$member" && "$member" != "__SINGLE_MEMBER__" ]] || continue
       ar x "$orig_archive" "$member"
       ld -r -unexported_symbol _rust_eh_personality "$member" -o "${member}.local"
       mv "${member}.local" "$member"
@@ -79,8 +96,7 @@ localize_archive() {
     return 0
   fi
 
-  # Universal archive: split by arch, localize each slice, recombine.
-  if ! nm -gU "$archive" 2>/dev/null | grep -qE ' [A-Z] _rust_eh_personality$'; then
+  if ! has_global_eh_personality "$archive"; then
     return 0
   fi
 
