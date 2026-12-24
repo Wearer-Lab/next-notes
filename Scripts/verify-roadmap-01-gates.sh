@@ -47,17 +47,31 @@ fi
 
 # ── Gate 1: Clean release build (< 120 s) & compiler RAM (< 2 GB) ─────────────
 if [[ "$SKIP_BUILD" != "--skip-build" ]]; then
-  echo "[Gate 1] Measuring clean release build time & peak compiler RSS..."
+  echo "[Gate 1] Measuring clean release build time & peak compiler RSS (live updates every 15s)..."
   rm -rf "$RELEASE_SCRATCH"
   mkdir -p "$TMP_DIR"
+  : > "$TMP_DIR/build.log"
+  : > "$TMP_DIR/time.log"
   PEAK_AGG_FILE="$TMP_DIR/peak-agg-rss-kb"
   echo 0 > "$PEAK_AGG_FILE"
+  START_EPOCH="$(date +%s)"
   (
+    tick=0
     while true; do
       agg_kb="$(ps -axo rss,comm 2>/dev/null | awk '$2 ~ /(swift-frontend|rustc|clang|ld)$/ { sum += $1 } END { print sum + 0 }')"
       prev="$(cat "$PEAK_AGG_FILE" 2>/dev/null || echo 0)"
       if [[ "${agg_kb:-0}" -gt "${prev:-0}" ]]; then
         echo "$agg_kb" > "$PEAK_AGG_FILE"
+        prev="$agg_kb"
+      fi
+      tick=$((tick + 1))
+      if (( tick % 60 == 0 )); then
+        elapsed=$(( $(date +%s) - START_EPOCH ))
+        cur_mb=$(( ${agg_kb:-0} / 1024 ))
+        peak_mb=$(( ${prev:-0} / 1024 ))
+        last_line="$(grep -E '^\[[0-9]+/[0-9]+\]|^(Building|Linking|Build complete|===)' "$TMP_DIR/build.log" 2>/dev/null | tail -n 1 || true)"
+        printf "  ... %ds elapsed | compiler RSS: %d MB (peak %d MB) | %s\n" \
+          "$elapsed" "$cur_mb" "$peak_mb" "${last_line:-planning build...}"
       fi
       sleep 0.25
     done
@@ -68,17 +82,23 @@ if [[ "$SKIP_BUILD" != "--skip-build" ]]; then
     kill "$SAMPLER_PID" 2>/dev/null || true
     wait "$SAMPLER_PID" 2>/dev/null || true
     SAMPLER_PID=""
-    REAL_SEC="$(awk '/ real$/ { print $1; exit }' "$TMP_DIR/time.log")"
+    END_EPOCH="$(date +%s)"
+    REAL_SEC="$(awk '/ real / { print $1; exit }' "$TMP_DIR/time.log")"
+    if [[ -z "$REAL_SEC" ]]; then REAL_SEC="$((END_EPOCH - START_EPOCH))"; fi
     MAX_RSS_BYTES="$(awk '/maximum resident set size/ { print $1; exit }' "$TMP_DIR/time.log")"
     MAX_RSS_MB="$(python3 -c "print(f'{int(${MAX_RSS_BYTES:-0})/1048576:.1f}')")"
     AGG_RSS_MB="$(python3 -c "print(f'{int($(cat "$PEAK_AGG_FILE"))/1024:.1f}')")"
-    WARN_THREADS="$(grep -c 'ignoring -num-threads' "$TMP_DIR/build.log" "$TMP_DIR/time.log" 2>/dev/null || true)"
+    WARN_THREADS="$( (grep -h 'ignoring -num-threads' "$TMP_DIR/build.log" "$TMP_DIR/time.log" 2>/dev/null || true) | wc -l | tr -d ' ' )"
     echo "  Build time: ${REAL_SEC}s (target < 120s) | Single-proc RSS: ${MAX_RSS_MB} MB | Aggregate RSS: ${AGG_RSS_MB} MB (target < 2048 MB) | -num-threads warnings: ${WARN_THREADS}"
     python3 -c "import sys; sys.exit(0 if float('${REAL_SEC:-9999}') < 120 and float('${AGG_RSS_MB:-9999}') < 2048 else 1)" \
       && echo "  Gate 1: PASS" || { echo "  Gate 1: FAIL"; FAILURES=$((FAILURES+1)); }
   else
+    kill "$SAMPLER_PID" 2>/dev/null || true
+    wait "$SAMPLER_PID" 2>/dev/null || true
+    SAMPLER_PID=""
     echo "  Gate 1: FAIL (make release failed; see tail below)"
     tail -n 25 "$TMP_DIR/build.log" || true
+    tail -n 15 "$TMP_DIR/time.log" || true
     FAILURES=$((FAILURES+1))
   fi
 else
@@ -86,7 +106,7 @@ else
 fi
 
 # Locate newest built app bundle under $STAGE
-APP_BUNDLE="$(find "$STAGE" -maxdepth 2 -name 'Next Notes.app' -type d 2>/dev/null | head -n 1 || true)"
+APP_BUNDLE="$(ls -dt "$STAGE"/install-*/"Next Notes.app" "$STAGE"/"Next Notes.app" 2>/dev/null | head -n 1 || true)"
 if [[ -z "$APP_BUNDLE" && -d "/Applications/Next Notes.app" ]]; then
   APP_BUNDLE="/Applications/Next Notes.app"
 fi
@@ -116,12 +136,14 @@ fi
 # ── Gate 2: Cold launch (< 200 ms) & passive RAM (< 250 MB) ───────────────────
 echo "[Gate 2] Measuring cold launch (FIRST_FRAME_MS) & passive RAM (footprint + RSS)..."
 LAUNCH_LOG="$TMP_DIR/launch.log"
+FF_FILE="$TMP_DIR/first-frame.txt"
 : > "$LAUNCH_LOG"
-NEXTNOTES_BENCHMARK_FIRST_FRAME=1 "$APP_BIN" >"$LAUNCH_LOG" 2>&1 &
+rm -f "$FF_FILE"
+NEXTNOTES_BENCHMARK_FIRST_FRAME=1 NEXTNOTES_BENCHMARK_FIRST_FRAME_OUT="$FF_FILE" "$APP_BIN" >"$LAUNCH_LOG" 2>&1 &
 APP_PID=$!
 sleep 3
 if kill -0 "$APP_PID" 2>/dev/null; then
-  FIRST_FRAME_MS="$(awk -F= '/^FIRST_FRAME_MS=/ { print $2; exit }' "$LAUNCH_LOG" || true)"
+  FIRST_FRAME_MS="$(awk -F= '/^FIRST_FRAME_MS=/ { print $2; exit }' "$FF_FILE" "$LAUNCH_LOG" 2>/dev/null || true)"
   FOOTPRINT_MB="N/A"
   if command -v footprint >/dev/null 2>&1; then
     FOOTPRINT_MB="$(footprint "$APP_PID" 2>/dev/null | awk '/phys_footprint:/ { print $2, $3; exit }' || echo "N/A")"

@@ -16,11 +16,16 @@ private enum AppLaunchTelemetry {
     }
 
     nonisolated static func emitFirstFrameIfBenchmarked() {
-        guard ProcessInfo.processInfo.environment["NEXTNOTES_BENCHMARK_FIRST_FRAME"] == "1",
+        let env = ProcessInfo.processInfo.environment
+        let outPath = env["NEXTNOTES_BENCHMARK_FIRST_FRAME_OUT"]
+        guard (env["NEXTNOTES_BENCHMARK_FIRST_FRAME"] == "1" || outPath != nil),
               entryNanos > 0 else { return }
         let elapsedMs = Double(DispatchTime.now().uptimeNanoseconds &- entryNanos) / 1_000_000.0
-        print(String(format: "FIRST_FRAME_MS=%.1f", elapsedMs))
-        fflush(stdout)
+        let line = String(format: "FIRST_FRAME_MS=%.1f\n", elapsedMs)
+        FileHandle.standardOutput.write(Data(line.utf8))
+        if let outPath, !outPath.isEmpty {
+            try? line.write(toFile: outPath, atomically: true, encoding: .utf8)
+        }
     }
 }
 
