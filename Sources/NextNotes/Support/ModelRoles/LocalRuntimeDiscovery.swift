@@ -100,7 +100,7 @@ enum LocalRuntimeDiscovery {
     /// Used only to word the UI: "Ollama is installed but not running" is a useful thing
     /// to say, and "Ollama isn't installed" should not be said to someone who has it.
     static func isInstalled(_ kind: LocalRuntimeKind) -> Bool {
-        guard SelfTest.requested != "--selftest-settings-sheet" else { return false }
+        guard AppRuntimeEnvironment.requestedSelfTestFlag != "--selftest-settings-sheet" else { return false }
         let manager = FileManager.default
         let home = manager.homeDirectoryForCurrentUser.path
         switch kind {
@@ -164,7 +164,7 @@ enum LocalRuntimeDiscovery {
     /// Asks one server what it can run. Never throws: an absent server is a normal answer.
     static func probe(_ endpoint: LocalRuntimeEndpoint) async -> ProbeResult {
         // Empty visual input, not a measured running/not-running server verdict.
-        guard SelfTest.requested != "--selftest-settings-sheet" else { return ProbeResult(models: [], problem: nil) }
+        guard AppRuntimeEnvironment.requestedSelfTestFlag != "--selftest-settings-sheet" else { return ProbeResult(models: [], problem: nil) }
         guard endpoint.isLoopback else {
             return ProbeResult(models: [], problem: .notLoopback)
         }
@@ -279,7 +279,7 @@ final class LocalRuntimeCatalog {
     private(set) var customAddresses: [String]
 
     init(customAddresses: [String]? = nil) {
-        let defaults = SelfTest.requested == "--selftest-settings-sheet" ? SelfTestHarnessDefaults.suite : UserDefaults.standard
+        let defaults = AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-settings-sheet" ? SelfTestHarnessDefaults.suite : UserDefaults.standard
         self.defaults = defaults
         self.customAddresses = customAddresses
             ?? defaults.stringArray(forKey: Self.customDefaultsKey)
@@ -341,7 +341,7 @@ final class LocalRuntimeCatalog {
     /// Re-asks every server. Cheap enough to call when the Settings tab opens and when the
     /// user presses "Check again"; it is never on a turn's critical path.
     func refresh() async {
-        guard SelfTest.requested != "--selftest-settings-sheet" else { return }
+        guard AppRuntimeEnvironment.requestedSelfTestFlag != "--selftest-settings-sheet" else { return }
         guard !isChecking else { return }
         isChecking = true
         defer { isChecking = false }
@@ -358,7 +358,7 @@ final class LocalRuntimeCatalog {
     }
 
     func settingsSheetIsolationFailures() -> [String] {
-        guard SelfTest.requested == "--selftest-settings-sheet" else { return ["Wrong local runtime fixture scope"] }
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-settings-sheet" else { return ["Wrong local runtime fixture scope"] }
         var failures: [String] = []
         if defaults !== SelfTestHarnessDefaults.suite { failures.append("Local runtime addresses used owner preferences") }
         if !customAddresses.isEmpty || !models.isEmpty || !problems.isEmpty { failures.append("Local runtime input is not empty") }

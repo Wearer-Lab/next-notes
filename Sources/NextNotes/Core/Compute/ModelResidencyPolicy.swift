@@ -144,7 +144,7 @@ final class ModelResidencyGuardian: @unchecked Sendable {
         _ observer: @escaping @Sendable (ModelResidencyPolicy.PressureSnapshot) -> Void
     ) -> Bool {
         guard releaseForTesting != nil || Self.isFloorPressureDiagnostic(
-            requested: SelfTest.requested, arguments: CommandLine.arguments) else { return false }
+            requested: AppRuntimeEnvironment.requestedSelfTestFlag, arguments: CommandLine.arguments) else { return false }
         lock.lock()
         defer { lock.unlock() }
         guard floorPressureObservation == nil else { return false }

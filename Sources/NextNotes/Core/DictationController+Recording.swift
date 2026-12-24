@@ -7,7 +7,7 @@ import OSLog
 
 extension DictationController {
     static func incrementalClosureFailures() async -> [String] {
-        guard SelfTest.isRunning, Settings.shared.usesHarnessPreferencesForTesting else {
+        guard AppRuntimeEnvironment.isSelfTestActive, Settings.shared.usesHarnessPreferencesForTesting else {
             return ["incremental closure fixture requires isolated preferences"]
         }
         struct RecordingFormatter: TextFormatter {
@@ -83,7 +83,7 @@ extension DictationController {
     /// Actual tail/router/UI data path, held before layout completion. No owner
     /// history, microphone or destination is touched.
     static func finishingPreviewFailures() async -> [String] {
-        guard SelfTest.isRunning, Settings.shared.usesHarnessPreferencesForTesting else {
+        guard AppRuntimeEnvironment.isSelfTestActive, Settings.shared.usesHarnessPreferencesForTesting else {
             return ["finishing preview fixture requires isolated preferences"]
         }
         struct Polish: TextFormatter {
@@ -162,7 +162,7 @@ extension DictationController {
         path: String, choice: CleanupEngineChoice, warmFirst: Bool,
         maximumWER: Double? = nil, log: @MainActor (String) -> Void
     ) async -> Bool {
-        guard SelfTest.isRunning, Settings.shared.usesHarnessPreferencesForTesting else { return false }
+        guard AppRuntimeEnvironment.isSelfTestActive, Settings.shared.usesHarnessPreferencesForTesting else { return false }
         let rate = 16_000
         guard let samples = try? AudioConversion.monoSamples(
             fromFileAt: URL(fileURLWithPath: (path as NSString).expandingTildeInPath),
@@ -307,7 +307,7 @@ extension DictationController {
     /// Actual finishing path with an already recognized sentence; tests context admission,
     /// narrowing, dictionary, tagging, history and delivery without a microphone or model.
     static func fileTaggingLatencyFailures() async -> [String] {
-        guard SelfTest.isRunning, Settings.shared.usesHarnessPreferencesForTesting else {
+        guard AppRuntimeEnvironment.isSelfTestActive, Settings.shared.usesHarnessPreferencesForTesting else {
             return ["file-tag fixture requires isolated self-test preferences"]
         }
         let settings = Settings.shared

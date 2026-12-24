@@ -18,7 +18,7 @@ final class ActionOrchestrator {
         let safe = root.resolvingSymlinksInPath().standardizedFileURL
         let temporary = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL
         var directory: ObjCBool = false
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-task-worker-attempt",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-task-worker-attempt",
               root.isFileURL, root.standardizedFileURL.path == safe.path,
               safe.path.hasPrefix(temporary.path + "/"), !safe.pathComponents.contains("Application Support"),
               FileManager.default.fileExists(atPath: safe.path, isDirectory: &directory), directory.boolValue,
@@ -96,7 +96,7 @@ final class ActionOrchestrator {
             receipt.events.append(ActionReceiptEvent(stage: stage, detail: detail))
             let admitted = receiptStore.record(receipt)
             if !admitted, let observed = receiptStore.sourceObservation {
-                if SelfTest.isRunning {
+                if AppRuntimeEnvironment.isSelfTestActive {
                     SelfTest.diagnostic("RECEIPT_SOURCE_DIAGNOSTIC: load=\(observed.loadQuality.rawValue) writeCheck=\(observed.lastWriteSourceCheck.rawValue)")
                 }
                 Log.agent.debug("Receipt save refused: load \(observed.loadQuality.rawValue, privacy: .public), last source check \(observed.lastWriteSourceCheck.rawValue, privacy: .public)")
@@ -126,7 +126,7 @@ final class ActionOrchestrator {
                 evidence: intent.evidence, risk: tool.risk, status: .prepared
             )
             receipt.preparedAction = prepared
-            if !add(.prepared, title), !SelfTest.isRunning {
+            if !add(.prepared, title), !AppRuntimeEnvironment.isSelfTestActive {
                 throw AgentError.backendUnavailable("Could not save the prepared action; it was not run.")
             }
 
@@ -238,7 +238,7 @@ final class ActionOrchestrator {
                         "The action ran, but its result could not be saved. Check it before trying again.")
                 }
             }
-            if SelfTest.isRunning, SelfTest.requested == "--selftest-task-worker-attempt",
+            if AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-task-worker-attempt",
                let root = resultVerificationRootForTesting,
                let reference = result.reference, reference.hasPrefix(root.path + "/"),
                let context = TaskEventJournal.current, context.taskID == routing.taskID,
@@ -459,7 +459,7 @@ final class ActionOrchestrator {
             let observedURL: String?
             // This diagnostic readback is the same admitted authored page binding used
             // before permission. It never reaches an owner tab or claims native DOM evidence.
-            let fixture = SelfTest.isRunning
+            let fixture = AppRuntimeEnvironment.isSelfTestActive
                 ? await AgentToolExecutor.browserPageReadbackForTesting() : (isFixture: false, url: nil as String?)
             if fixture.isFixture {
                 observedURL = fixture.url

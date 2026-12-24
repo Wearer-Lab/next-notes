@@ -782,7 +782,7 @@ final class SkillLibrary {
     /// `~/Library/Application Support/Next Notes/Skills`, or a per-process temporary folder
     /// under a self-test so the user's own installs are never touched.
     nonisolated static var defaultInstallDirectory: URL {
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             return FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-skills-\(ProcessInfo.processInfo.processIdentifier)",
                                         isDirectory: true)

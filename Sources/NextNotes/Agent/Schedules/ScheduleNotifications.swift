@@ -42,7 +42,7 @@ final class ScheduleNotifications: ReminderSystemRegistering {
 
     /// Same guard as `Notifications.center`: a process without a bundle identifier traps.
     private var center: UNUserNotificationCenter? {
-        guard Bundle.main.bundleIdentifier != nil, !SelfTest.isRunning else { return nil }
+        guard Bundle.main.bundleIdentifier != nil, !AppRuntimeEnvironment.isSelfTestActive else { return nil }
         return UNUserNotificationCenter.current()
     }
 

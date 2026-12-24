@@ -43,7 +43,7 @@ struct ModelRoleSection: View {
             SettingsNote(text: footer)
         }
         .task {
-            if !SelfTest.isRunning { await roles.refreshAvailability() }
+            if !AppRuntimeEnvironment.isSelfTestActive { await roles.refreshAvailability() }
         }
     }
 

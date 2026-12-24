@@ -73,7 +73,7 @@ final class SherpaKeywordSpotter: @unchecked Sendable {
     }
 
     static func independentAudioResetFailuresForTesting() -> Int32 {
-        guard SelfTest.isRunning else { return 1 }
+        guard AppRuntimeEnvironment.isSelfTestActive else { return 1 }
         return nn_wake_independent_audio_failures_for_testing()
     }
 

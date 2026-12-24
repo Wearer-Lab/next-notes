@@ -17,7 +17,7 @@ enum AgentDeliveryPrompts {
     static let carriedOverRule = "They were away when this finished. Begin While you were away, and continue."
     static func resultInstructions(carriedOver: Bool) -> String {
         let rules = resultRules + (carriedOver ? "\n" + carriedOverRule : "")
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             // Explicit admitted harness context: never use owner identity, frozen
             // memory or Now facts populated by an earlier flag consumer. The SAME
             // persona assembler still uses its existing guarded temporary base.

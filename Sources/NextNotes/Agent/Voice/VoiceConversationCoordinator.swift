@@ -16,12 +16,12 @@ final class VoiceConversationCoordinator {
 
     /// Exact existing isolated lifecycle diagnostic only; nil normal routing stays shared.
     var taskBridgeOverrideForTesting: TaskBridge? {
-        guard SelfTest.isRunning, ["--selftest-voice-work-lifecycle", "--selftest-voice-turn-routing", "--selftest-voice-delivery", "--selftest-island", "--selftest-voice-duplex-work", "--selftest-task-recovery"].contains(SelfTest.requested ?? ""),
+        guard AppRuntimeEnvironment.isSelfTestActive, ["--selftest-voice-work-lifecycle", "--selftest-voice-turn-routing", "--selftest-voice-delivery", "--selftest-island", "--selftest-voice-duplex-work", "--selftest-task-recovery"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""),
               AgentSession.shared.fileURL == nil else { return nil }
         return injectedTaskBridge
     }
     func installTaskBridgeForTesting(_ bridge: TaskBridge?) -> Bool {
-        guard SelfTest.isRunning, ["--selftest-voice-work-lifecycle", "--selftest-voice-turn-routing", "--selftest-voice-delivery", "--selftest-island", "--selftest-voice-duplex-work"].contains(SelfTest.requested ?? ""),
+        guard AppRuntimeEnvironment.isSelfTestActive, ["--selftest-voice-work-lifecycle", "--selftest-voice-turn-routing", "--selftest-voice-delivery", "--selftest-island", "--selftest-voice-duplex-work"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""),
               AgentSession.shared.fileURL == nil, bridge == nil || bridge?.permitsHarness == true else { return false }
         injectedTaskBridge = bridge
         return true
@@ -30,7 +30,7 @@ final class VoiceConversationCoordinator {
     /// Observation only. Original delegates the ORIGINAL Coordinator Task; fixed
     /// observes SAME Manager Task. There is no COMMON ownership migration.
     func captureVoiceWorkerForTesting(id: UUID) -> VoiceWorkerTestCapture? {
-        guard SelfTest.isRunning, let observed = taskBridge.liveVoiceWorker(id, owner: self) else { return nil }
+        guard AppRuntimeEnvironment.isSelfTestActive, let observed = taskBridge.liveVoiceWorker(id, owner: self) else { return nil }
         return VoiceWorkerTestCapture(id: observed.id, work: observed.work, worker: observed.worker,
                                       task: observed.task, bridge: observed.bridge ?? taskBridge)
     }
@@ -87,7 +87,7 @@ final class VoiceConversationCoordinator {
     static var correctorForTesting: DictionaryCorrector?
     /// Authored dictionary rules only; never redirects or reads the owner dictionary.
     static func installCorrectorForTesting(_ corrector: DictionaryCorrector?) -> Bool {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-latency",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-latency",
               CommandLine.arguments.contains("--voice-latency-partials"),
               AgentSession.shared.fileURL == nil else { return false }
         correctorForTesting = corrector
@@ -238,7 +238,7 @@ final class VoiceConversationCoordinator {
     /// end-of-utterance. This path records no turn and has no speech/tool sink.
     /// The frontend reuses it only for an exact final request/context match.
     func prepareResponseIfUseful(_ partial: String) {
-        guard !(SelfTest.isRunning && CommandLine.arguments.contains("--voice-no-speculation")) else { return }
+        guard !(AppRuntimeEnvironment.isSelfTestActive && CommandLine.arguments.contains("--voice-no-speculation")) else { return }
         guard streamForTesting == nil else { return }
         let text = Self.corrected(partial, audit: false).trimmingCharacters(in: .whitespacesAndNewlines)
         guard VoiceTranscriptCanonical.key(text) != VoiceTranscriptCanonical.key(provisionalText) else { return }
@@ -257,7 +257,7 @@ final class VoiceConversationCoordinator {
             await FrontendResponder.shared.cancelSpeculation(through: epoch - 1)
             guard !text.isEmpty, epoch == self.preparationEpoch, !Task.isCancelled,
                   AgentCaptureController.shared.isSessionActive else { return }
-            if !SelfTest.isRunning {
+            if !AppRuntimeEnvironment.isSelfTestActive {
                 try? await Task.sleep(for: .milliseconds(350))
                 guard epoch == self.preparationEpoch, !Task.isCancelled,
                       AgentCaptureController.shared.isSessionActive else { return }
@@ -356,7 +356,7 @@ final class VoiceConversationCoordinator {
             prewarmObserverForTesting()
             return
         }
-        guard !SelfTest.isRunning, streamForTesting == nil else { return }
+        guard !AppRuntimeEnvironment.isSelfTestActive, streamForTesting == nil else { return }
         didPrewarmWorker = true
         Task { @MainActor in
             guard AgentCaptureController.shared.isSessionActive else { return }

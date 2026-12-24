@@ -77,7 +77,7 @@ enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
 @Observable
 final class NavigationState {
     static let shared = NavigationState(
-        defaults: SelfTest.isRunning ? SelfTestHarnessDefaults.shared : .standard)
+        defaults: AppRuntimeEnvironment.isSelfTestActive ? SelfTestHarnessDefaults.shared : .standard)
 
     private var section: SidebarSection
 

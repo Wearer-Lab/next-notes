@@ -30,7 +30,7 @@ final class IslandState {
     static func installSharedContextForTesting(root: URL, bridge: TaskBridge, store: MeetingStore) -> Bool {
         let meetingRoot = store.directory(for: UUID()).deletingLastPathComponent().standardizedFileURL
         let temp = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL
-        guard SelfTest.isRunning, ["--selftest-island", "--selftest-voice-duplex-work", "--selftest-task-recovery"].contains(SelfTest.requested ?? ""), sharedIfLoaded == nil,
+        guard AppRuntimeEnvironment.isSelfTestActive, ["--selftest-island", "--selftest-voice-duplex-work", "--selftest-task-recovery"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""), sharedIfLoaded == nil,
               sharedFactoryForTesting == nil,
               VoiceCapabilitySnapshot.contextIsAdmittedForTesting(root: root, bridge: bridge),
               meetingRoot.path == meetingRoot.resolvingSymlinksInPath().standardizedFileURL.path,
@@ -57,7 +57,7 @@ final class IslandState {
     }
     @discardableResult
     static func finishSharedContextForTesting(root: URL) -> Bool {
-        guard SelfTest.isRunning, ["--selftest-island", "--selftest-voice-duplex-work", "--selftest-task-recovery"].contains(SelfTest.requested ?? ""), sharedRootForTesting == root else { return false }
+        guard AppRuntimeEnvironment.isSelfTestActive, ["--selftest-island", "--selftest-voice-duplex-work", "--selftest-task-recovery"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""), sharedRootForTesting == root else { return false }
         sharedFactoryForTesting = nil; sharedRootForTesting = nil; sharedBridgeForTesting = nil
         return true
     }
@@ -878,7 +878,7 @@ final class IslandState {
     func installNoticeLogForTesting(_ observer: ((String) -> Void)?, root: URL) -> Bool {
         let temporary = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL
         let canonical = root.resolvingSymlinksInPath().standardizedFileURL
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-delivery",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-delivery",
               root.standardizedFileURL.path == canonical.path,
               canonical.deletingLastPathComponent().path == temporary.path,
               UUID(uuidString: canonical.lastPathComponent) != nil,
@@ -897,7 +897,7 @@ final class IslandState {
         refresh()
         rearmNotice()
         let noticeLogValue = kind.noticeLogKind
-        if SelfTest.isRunning, SelfTest.requested == "--selftest-voice-delivery" { noticeLogForTesting?(noticeLogValue) }
+        if AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-delivery" { noticeLogForTesting?(noticeLogValue) }
         Log.island.info("island notice: \(noticeLogValue, privacy: .public)")
     }
 

@@ -202,7 +202,7 @@ final class WakeWordAudioMonitor {
         guard !terminationRequested else { return }
         // Scripted session teardown must not load the live keyword model,
         // rewrite its keywords or subscribe to the owner's microphone.
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             harnessSyncSkipCount += 1
             return
         }
@@ -369,7 +369,7 @@ final class WakeWordAudioMonitor {
             },
             onFinished: { [weak self] in self?.wakeTasks.removeValue(forKey: startID) })
         wakeTasks[startID] = starting
-        if SelfTest.isRunning { sessionStartForTesting = starting }
+        if AppRuntimeEnvironment.isSelfTestActive { sessionStartForTesting = starting }
         let span = trace.end(note: keyword)
         lastDetection = Detection(
             keyword: keyword,
@@ -407,7 +407,7 @@ final class WakeWordAudioMonitor {
                 // Explicit authored-corpus diagnostic only; live wake callers have
                 // no observer and retain no recognized audio text in their reports.
                 let observe: (@MainActor (String, WakePhraseConfirmation.Result) -> Void)?
-                if SelfTest.isRunning, CommandLine.arguments.contains("--selftest-wake-live"),
+                if AppRuntimeEnvironment.isSelfTestActive, CommandLine.arguments.contains("--selftest-wake-live"),
                    CommandLine.arguments.contains("--wake-corpus-only"),
                    CommandLine.arguments.contains("--wake-confirmation-details"), let observation {
                     observe = { text, checked in observation(window.count, end, text, checked) }
@@ -421,7 +421,7 @@ final class WakeWordAudioMonitor {
 
     /// Resident-only: this cannot initialize/download an ASR engine on a wake hit.
     private func recognizeWindow(_ samples: [Float]) async throws -> String? {
-        if SelfTest.isRunning, let recognizeForTesting {
+        if AppRuntimeEnvironment.isSelfTestActive, let recognizeForTesting {
             return try await recognizeForTesting(samples)
         }
         guard let manager = await ParakeetModels.shared.residentManager() else { return nil }
@@ -461,7 +461,7 @@ final class WakeWordAudioMonitor {
         recognize: @escaping @MainActor ([Float]) async throws -> String?,
         accept: @escaping @Sendable ([Float]) -> String? = { _ in "hey will" },
         callbackHandled: @escaping @MainActor () -> Void) throws {
-        precondition(SelfTest.isRunning)
+        precondition(AppRuntimeEnvironment.isSelfTestActive)
         suspended = false
         lastFire = nil
         lastDetection = nil
@@ -592,7 +592,7 @@ private final class WakeCallbackProbe {
 
 extension WakeWordAudioMonitor {
     static func audioCallbackRegressionFailures() async -> [String] {
-        precondition(SelfTest.isRunning)
+        precondition(AppRuntimeEnvironment.isSelfTestActive)
         var failures: [String] = []
         func check(_ name: String, _ value: Bool) {
             if !value { failures.append("audio callback: " + name) }

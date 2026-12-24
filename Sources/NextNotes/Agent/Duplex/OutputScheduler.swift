@@ -97,35 +97,35 @@ final class OutputScheduler {
     private var phraseTaskObserverForTesting: (@MainActor (Task<Void, Never>) -> Void)?
     @discardableResult
     func observePhraseTaskForTesting(_ observer: (@MainActor (Task<Void, Never>) -> Void)?) -> Bool {
-        guard SelfTest.isRunning, ["--selftest-voice-duplex-work", "--selftest-island"].contains(SelfTest.requested ?? ""),
+        guard AppRuntimeEnvironment.isSelfTestActive, ["--selftest-voice-duplex-work", "--selftest-island"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""),
               suppliedBridge?.permitsHarness == true else { return false }
         phraseTaskObserverForTesting = observer; return true
     }
     func setPhraseForTesting(_ phrase: (@MainActor @Sendable ([DeliveryItem]) async -> String?)?) {
-        guard SelfTest.isRunning, ["--selftest-voice-delivery", "--selftest-voice-turn-routing", "--selftest-island", "--selftest-voice-duplex-work"].contains(SelfTest.requested ?? ""), bridge.permitsHarness else { return }
+        guard AppRuntimeEnvironment.isSelfTestActive, ["--selftest-voice-delivery", "--selftest-voice-turn-routing", "--selftest-island", "--selftest-voice-duplex-work"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""), bridge.permitsHarness else { return }
         phraseOverrideForTesting = phrase
     }
     /// Diagnostic join of the actual existing phrase Task; ordinary flush is
     /// synchronous and no user turn waits on this method.
     func flushAndJoinForTesting(userHasFloor: Bool) async -> Bool {
-        guard SelfTest.isRunning, ["--selftest-voice-delivery", "--selftest-voice-turn-routing", "--selftest-island"].contains(SelfTest.requested ?? ""), bridge.permitsHarness else { return false }
+        guard AppRuntimeEnvironment.isSelfTestActive, ["--selftest-voice-delivery", "--selftest-voice-turn-routing", "--selftest-island"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""), bridge.permitsHarness else { return false }
         let admitted = flush(userHasFloor: userHasFloor)
         let owned = phraseTask
         await owned?.value
         return admitted
     }
     var ownedPhraseTaskForTesting: Task<Void, Never>? {
-        guard SelfTest.isRunning, ["--selftest-voice-delivery", "--selftest-voice-turn-routing", "--selftest-island"].contains(SelfTest.requested ?? ""), bridge.permitsHarness else { return nil }
+        guard AppRuntimeEnvironment.isSelfTestActive, ["--selftest-voice-delivery", "--selftest-voice-turn-routing", "--selftest-island"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""), bridge.permitsHarness else { return nil }
         return phraseTask
     }
     private var nowForTesting: Date?
     private init(bridge: TaskBridge?) { suppliedBridge = bridge }
     static func isolatedForTesting(_ bridge: TaskBridge) -> OutputScheduler? {
-        guard SelfTest.isRunning, ["--selftest-voice-delivery", "--selftest-voice-work-lifecycle", "--selftest-voice-turn-routing", "--selftest-island", "--selftest-voice-duplex-work"].contains(SelfTest.requested ?? ""), bridge.permitsHarness else { return nil }
+        guard AppRuntimeEnvironment.isSelfTestActive, ["--selftest-voice-delivery", "--selftest-voice-work-lifecycle", "--selftest-voice-turn-routing", "--selftest-island", "--selftest-voice-duplex-work"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""), bridge.permitsHarness else { return nil }
         return OutputScheduler(bridge: bridge)
     }
     func setNowForTesting(_ date: Date?) {
-        guard SelfTest.isRunning, ["--selftest-voice-delivery", "--selftest-voice-turn-routing", "--selftest-island"].contains(SelfTest.requested ?? ""), bridge.permitsHarness else { return }
+        guard AppRuntimeEnvironment.isSelfTestActive, ["--selftest-voice-delivery", "--selftest-voice-turn-routing", "--selftest-island"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""), bridge.permitsHarness else { return }
         nowForTesting = date
     }
     private var now: Date { nowForTesting ?? Date() }
@@ -188,11 +188,11 @@ final class OutputScheduler {
         return OutputHandle(output: token.output, token: token)
     }
     static func tokenForTesting() -> OutputToken {
-        precondition(SelfTest.isRunning)
+        precondition(AppRuntimeEnvironment.isSelfTestActive)
         return OutputToken(VoiceIDMint.shared.nextOutput())
     }
     static func currentTokenForTesting() -> OutputToken {
-        precondition(SelfTest.isRunning)
+        precondition(AppRuntimeEnvironment.isSelfTestActive)
         guard let output = RealtimeAudioSession.shared.retainedOutputID else {
             preconditionFailure("No current output for this stream fixture")
         }
@@ -442,7 +442,7 @@ final class OutputScheduler {
     }
     @discardableResult
     func flush(userHasFloor: Bool) -> Bool {
-        if SelfTest.isRunning, ["--selftest-voice-conversation", "--selftest-voice-session-reducer"].contains(SelfTest.requested ?? "") {
+        if AppRuntimeEnvironment.isSelfTestActive, ["--selftest-voice-conversation", "--selftest-voice-session-reducer"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? "") {
             print("OUTPUT_SCHEDULER_LEGACY_FLUSH phase=entry queueCount=\(queue.count) legacyCount=\(queue.filter { $0.item == nil }.count) activePresent=\(active != nil) activeIDPresent=\(active?.id != nil) synthGeneration=\(AgentSpeechSynthesizer.shared.outputGeneration) audioSpeaking=\(RealtimeAudioSession.shared.isSpeaking) synthSpeaking=\(AgentSpeechSynthesizer.shared.isSpeaking) inputActive=\(RealtimeAgent.shared.voiceInputActive) thinking=\(RealtimeAgent.shared.isThinking) sessionActive=\(AgentCaptureController.shared.isSessionActive) userFloor=\(userHasFloor)")
         }
         if userHasFloor { cancelPhrasing(); lastFloorAt = now }
@@ -475,7 +475,7 @@ final class OutputScheduler {
                 && !VoiceConversationCoordinator.shared.inputPending
                 && AgentCaptureController.shared.voiceShadowQueuedTurn == nil
                 && max(lastFloorAt ?? .distantPast, lastOutputEndAt ?? .distantPast).addingTimeInterval(0.350) <= now)
-        if SelfTest.isRunning, SelfTest.requested == "--selftest-voice-delivery", permitsHarness,
+        if AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-delivery", permitsHarness,
            queue.contains(where: { $0.approvalID != nil }) {
             SelfTest.diagnostic("APPROVAL_WINDOW_METADATA quietSeconds=\(now.timeIntervalSince(max(lastFloorAt ?? .distantPast, lastOutputEndAt ?? .distantPast))) canonicalWindow=\(canonicalWindowOpen) inputPending=\(VoiceConversationCoordinator.shared.inputPending) queuedInput=\(AgentCaptureController.shared.voiceShadowQueuedTurn != nil)")
         }
@@ -509,7 +509,7 @@ final class OutputScheduler {
         }
         let entries = selected.map { queue[$0] }
         let ids = entries.compactMap { $0.item?.task }
-        if SelfTest.isRunning, ["--selftest-voice-conversation", "--selftest-voice-session-reducer"].contains(SelfTest.requested ?? "") {
+        if AppRuntimeEnvironment.isSelfTestActive, ["--selftest-voice-conversation", "--selftest-voice-session-reducer"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? "") {
             print("OUTPUT_SCHEDULER_LEGACY_FLUSH phase=selected canonicalCount=\(ids.count) entryCount=\(entries.count) firstLegacy=\(entries.first?.item == nil) pendingApproval=\(PermissionGate.shared.pending != nil) inputPending=\(VoiceConversationCoordinator.shared.inputPending) queuedTurn=\(AgentCaptureController.shared.voiceShadowQueuedTurn != nil) quietElapsed=\(max(lastFloorAt ?? .distantPast, lastOutputEndAt ?? .distantPast).addingTimeInterval(0.350) <= now)")
         }
         if !ids.isEmpty {
@@ -555,7 +555,7 @@ final class OutputScheduler {
                 let candidate = response.flatMap { $0 }.flatMap(AgentDeliveryPrompts.acceptedPhrase)
                 self.speakEntries(entries, spoken: candidate ?? DeliveryFallbackRenderer.spoken(batch))
             }
-            if SelfTest.isRunning, ["--selftest-voice-duplex-work", "--selftest-island"].contains(SelfTest.requested ?? ""),
+            if AppRuntimeEnvironment.isSelfTestActive, ["--selftest-voice-duplex-work", "--selftest-island"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""),
                suppliedBridge?.permitsHarness == true, let owned = phraseTask {
                 phraseTaskObserverForTesting?(owned)
             }

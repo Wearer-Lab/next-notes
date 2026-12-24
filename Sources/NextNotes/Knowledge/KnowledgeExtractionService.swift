@@ -279,7 +279,7 @@ enum ActionItemReminders {
 final class ReminderSuggestionStore {
     /// A self-test never touches the user's file.
     static let shared: ReminderSuggestionStore = {
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             return ReminderSuggestionStore(directory: FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-reminders-\(ProcessInfo.processInfo.processIdentifier)",
                                         isDirectory: true))

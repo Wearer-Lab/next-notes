@@ -170,7 +170,7 @@ final class GoogleConnection {
 
     init(dependencies: Dependencies = .live) {
         self.dependencies = dependencies
-        if !SelfTest.isRunning { Task { await refresh() } }
+        if !AppRuntimeEnvironment.isSelfTestActive { Task { await refresh() } }
     }
 
     /// Re-reads where things stand. Cheap; called when a Settings pane appears.
@@ -230,7 +230,7 @@ final class GoogleConnection {
     /// Fetches the tool in the background after a sign-in that is already complete — for
     /// instance the app was quit while it was being fetched. Never during a self-test.
     func prepareTool() {
-        guard !preparing, !SelfTest.isRunning else { return }
+        guard !preparing, !AppRuntimeEnvironment.isSelfTestActive else { return }
         preparing = true
         Task {
             defer { preparing = false }

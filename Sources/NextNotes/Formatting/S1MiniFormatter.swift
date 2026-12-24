@@ -277,6 +277,7 @@ actor S1MiniRuntime {
         if allowMetal {
             contextParameters.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_AUTO
         } else {
+            contextParameters.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_DISABLED
             contextParameters.op_offload = false
             contextParameters.offload_kqv = false
         }

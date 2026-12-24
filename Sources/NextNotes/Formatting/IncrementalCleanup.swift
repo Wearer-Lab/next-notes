@@ -346,7 +346,7 @@ private struct HeldSemantic: TextFormatter {
         return await condition()
     }
     static func cancelledLaneFailures() async -> [String] {
-        guard SelfTest.isRunning else { return ["pre-clean cancellation fixture requires SelfTest"] }
+        guard AppRuntimeEnvironment.isSelfTestActive else { return ["pre-clean cancellation fixture requires SelfTest"] }
         var failures: [String] = []
         let gate = Hold()
         let calls = LockedBox<[String]>([])

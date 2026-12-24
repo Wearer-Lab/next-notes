@@ -27,7 +27,7 @@ struct LocalVoiceDecision {
 
 enum LocalVoiceTypedResponse {
     static var isEnabled: Bool {
-        SelfTest.isRunning && CommandLine.arguments.contains("--voice-legacy-envelope")
+        AppRuntimeEnvironment.isSelfTestActive && CommandLine.arguments.contains("--voice-legacy-envelope")
             && CommandLine.arguments.contains("--voice-typed-response")
     }
 
@@ -94,7 +94,7 @@ enum LocalVoiceSplitResponse {
     static var isEnabled: Bool {
         // Production always uses the verified route/answer boundary. The old
         // variants remain available only for explicit causal self-test probes.
-        !SelfTest.isRunning || !CommandLine.arguments.contains("--voice-legacy-envelope")
+        !AppRuntimeEnvironment.isSelfTestActive || !CommandLine.arguments.contains("--voice-legacy-envelope")
     }
 
     /// The previous complete exchange is bounded, labelled context inside the

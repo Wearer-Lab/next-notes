@@ -92,9 +92,9 @@ enum WakeWordRoomRecorder {
     private static var interruptSource: DispatchSourceSignal?
 
     private static func run() async -> Int32 {
-        guard !SelfTest.isRunning else {
+        guard !AppRuntimeEnvironment.isSelfTestActive else {
             say("wake-mic-record: refusing to run under the self-test harness"
-                + " (\(SelfTest.requested ?? "a --selftest flag") was also passed) — this is interactive.")
+                + " (\(AppRuntimeEnvironment.requestedSelfTestFlag ?? "a --selftest flag") was also passed) — this is interactive.")
             return 2
         }
 

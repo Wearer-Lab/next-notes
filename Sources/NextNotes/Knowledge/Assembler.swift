@@ -265,7 +265,7 @@ struct KnowledgeAssembler {
     /// Application Support when the app runs for the person; a temp folder under a
     /// self-test, which never writes into their folder.
     static var directory: URL {
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             return FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-assembled-\(ProcessInfo.processInfo.processIdentifier)",
                                         isDirectory: true)
@@ -454,7 +454,7 @@ enum AssemblerToolExecutor {
     static func compose(system: String, user: String) async -> String? {
         if let scripted = composeForSelfTest { return await scripted(system, user) }
         let provider: any LLMProvider
-        if SelfTest.requested == "--selftest-assemble", let supplied = composeProviderForSelfTest {
+        if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-assemble", let supplied = composeProviderForSelfTest {
             provider = supplied
         } else if let resolved = await AgentModelRouting.provider(for: user, voice: false) {
             provider = resolved

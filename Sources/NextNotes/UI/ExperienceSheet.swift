@@ -8,7 +8,7 @@ import SwiftUI
 @MainActor
 enum ExperienceSheet {
     static func write(to directory: String) -> Bool {
-        guard SelfTest.isRunning else {
+        guard AppRuntimeEnvironment.isSelfTestActive else {
             SelfTest.diagnostic("EXPERIENCE_SHEET_FAILED: isolated self-test harness required")
             return false
         }

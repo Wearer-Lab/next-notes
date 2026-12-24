@@ -68,11 +68,11 @@ enum NotesPrompts {
 
     static let replayPromptArm: ReplayPromptArm? = {
         // Read the explicit modifier only for the requested isolated replay.
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-meeting-notes-replay" else {
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-meeting-notes-replay" else {
             return nil
         }
         return configuredReplayPromptArm(arguments: CommandLine.arguments,
-            isRunning: SelfTest.isRunning, requested: SelfTest.requested)
+            isRunning: AppRuntimeEnvironment.isSelfTestActive, requested: AppRuntimeEnvironment.requestedSelfTestFlag)
     }()
 
     // MARK: - Single pass

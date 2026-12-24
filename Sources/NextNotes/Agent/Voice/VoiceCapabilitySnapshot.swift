@@ -171,8 +171,8 @@ struct VoiceCapabilitySnapshot: Sendable, Equatable {
 
     @MainActor
     static func permitsContextRootForTesting(_ root: URL) -> Bool {
-        guard SelfTest.isRunning,
-              ["--selftest-voice-turn-routing-live", "--selftest-voice-duplex-work", "--selftest-voice-work-lifecycle", "--selftest-voice-delivery", "--selftest-island", "--selftest-task-recovery"].contains(SelfTest.requested ?? "") else { return false }
+        guard AppRuntimeEnvironment.isSelfTestActive,
+              ["--selftest-voice-turn-routing-live", "--selftest-voice-duplex-work", "--selftest-voice-work-lifecycle", "--selftest-voice-delivery", "--selftest-island", "--selftest-task-recovery"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? "") else { return false }
         let temp = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL
         let resolved = root.resolvingSymlinksInPath().standardizedFileURL
         var directory: ObjCBool = false

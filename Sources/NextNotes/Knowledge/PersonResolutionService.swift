@@ -38,7 +38,7 @@ struct PersonResolutionReport: Equatable, Sendable {
 final class PersonResolutionService {
     /// A self-test never touches the user's decisions file.
     static let shared: PersonResolutionService = {
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             return PersonResolutionService(
                 indexer: .shared,
                 decisions: PersonDecisionLog(directory: FileManager.default.temporaryDirectory

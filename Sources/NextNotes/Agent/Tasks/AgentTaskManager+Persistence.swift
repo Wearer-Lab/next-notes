@@ -188,7 +188,7 @@ extension AgentTaskManager {
                     voiceJobOwner?.voiceWorkerFinished(id: voiceID, request: task.objective, outcome: .failed(reason))
                 }
             }
-            if SelfTest.isRunning && store.allowsHarnessPersistence { backendExitForTesting?() }
+            if AppRuntimeEnvironment.isSelfTestActive && store.allowsHarnessPersistence { backendExitForTesting?() }
         }
 
         do {
@@ -197,7 +197,7 @@ extension AgentTaskManager {
             usageIDs.taskID = UsageLog.sanitiseTaskID(id)
             outcome = try await ModelPassRecorder.$correlation.withValue(usageIDs) {
                 try await TaskEventJournal.$current.withValue(journalContext(taskID: id)) {
-                    if SelfTest.isRunning && store.allowsHarnessPersistence {
+                    if AppRuntimeEnvironment.isSelfTestActive && store.allowsHarnessPersistence {
                         backendStartsForTesting += 1
                         try backendEntryForTesting?()
                     }
@@ -244,7 +244,7 @@ extension AgentTaskManager {
                 voiceJobOwner?.voiceWorkerFinished(id: voiceID, request: task.objective, outcome: outcome)
                 voiceTerminalObserved = [.completed, .failed].contains(outcome.status)
                 if canonicalVoiceCompletion {
-                    if SelfTest.isRunning, ["--selftest-voice-delivery", "--selftest-voice-work-lifecycle"].contains(SelfTest.requested ?? ""), store.allowsHarnessPersistence {
+                    if AppRuntimeEnvironment.isSelfTestActive, ["--selftest-voice-delivery", "--selftest-voice-work-lifecycle"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""), store.allowsHarnessPersistence {
                         completionDeliveryForTesting?(TaskID(voiceID))
                     }
                     if projectsActivity { _ = OutputScheduler.shared.enqueueCompletion(TaskID(voiceID)) }
@@ -379,7 +379,7 @@ extension AgentTaskManager {
     /// Intentional legal-table probes only over a real admitted isolated voice row.
     /// This does not create work, manufacture a state owner or suppress public errors.
     func transitionForTesting(id: UUID, status: AgentTaskStatus) -> Bool? {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-work-lifecycle",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-work-lifecycle",
               store.allowsHarnessPersistence, task(id: id.uuidString)?.hasVoiceOrigin == true else { return nil }
         return update(id.uuidString, assertInvalidTransition: false) { $0.status = status }.primaryCommitted
     }
@@ -563,7 +563,7 @@ extension AgentTaskManager {
                 if let typedOperation {
                     guard let id = UUID(uuidString: taskID), self.typedWorkerSnapshot(id: id)?.task == typedOperation else { return false }
                 }
-                if SelfTest.isRunning && !self.store.allowsHarnessPersistence { return true }
+                if AppRuntimeEnvironment.isSelfTestActive && !self.store.allowsHarnessPersistence { return true }
                 let observed = self.store.workerPrimaryObservation(expected)
                 // Primary acceptance is authority only while this exact live handle remains bound.
                 guard let currentWorker = self.running[taskID], !currentWorker.handle.isCancelled,
@@ -597,7 +597,7 @@ extension AgentTaskManager {
                       prior.binding == binding, prior.receiptID == receiptID,
                       prior.toolID == toolID, prior.state == .entryAdmitted else { return }
                 self.running[taskID]?.toolBackingObservation?.invocationInFlight = entered
-                if SelfTest.isRunning, self.store.allowsHarnessPersistence,
+                if AppRuntimeEnvironment.isSelfTestActive, self.store.allowsHarnessPersistence,
                    let observed = self.running[taskID]?.toolBackingObservation {
                     self.toolInvocationForTesting?(observed)
                 }
@@ -705,7 +705,7 @@ extension AgentTaskManager {
     }
 
     func progressDate() -> Date {
-        if SelfTest.isRunning, let clock = progressDateForTesting, store.allowsHarnessPersistence {
+        if AppRuntimeEnvironment.isSelfTestActive, let clock = progressDateForTesting, store.allowsHarnessPersistence {
             return clock()
         }
         return Date()
@@ -717,7 +717,7 @@ extension AgentTaskManager {
         guard historyReadFailure == nil else { return .loadFailed }
         // Existing uninjected harness simulations never write the owner store. This
         // accepted simulation result is not evidence of a durable production commit.
-        guard !SelfTest.isRunning || store.allowsHarnessPersistence else { return .saved }
+        guard !AppRuntimeEnvironment.isSelfTestActive || store.allowsHarnessPersistence else { return .saved }
         let result: AgentTaskPersistenceResult
         if let before = activityBefore, let worker, events.count == 1 {
             result = store.saveActivity(tasks, before: before, event: events[0], worker: worker)
@@ -726,7 +726,7 @@ extension AgentTaskManager {
         }
         lastPersistenceResult = result
         if let diagnostic = result.diagnostic {
-            if SelfTest.isRunning { SelfTest.diagnostic("TASK_PERSISTENCE_DIAGNOSTIC: \(diagnostic)") }
+            if AppRuntimeEnvironment.isSelfTestActive { SelfTest.diagnostic("TASK_PERSISTENCE_DIAGNOSTIC: \(diagnostic)") }
             else { Log.app.error("\(diagnostic, privacy: .public)") }
         }
         return result
@@ -749,8 +749,8 @@ extension AgentTaskManager {
     /// Background work used to finish only in the task list. A failure the conversation
     /// never hears is the same shape as a turn that never replied.
     func announce(_ text: String, queueSpeech: Bool = true) {
-        if SelfTest.isRunning && store.allowsHarnessPersistence { announcementForTesting?(text) }
-        if SelfTest.isRunning, SelfTest.requested == "--selftest-voice-delivery",
+        if AppRuntimeEnvironment.isSelfTestActive && store.allowsHarnessPersistence { announcementForTesting?(text) }
+        if AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-delivery",
            store.allowsHarnessPersistence, queueSpeech,
            let output = announcementOutputForTesting, output.permitsHarness {
             output.enqueue(text)
@@ -769,7 +769,7 @@ extension AgentTaskManager {
     /// The artifact half of a finished run, persisted in the conversation (P1-5).
     /// Never spoken: a URL read out loud is noise, and the links are for the result card.
     func announceArtifacts(taskID: String) {
-        if SelfTest.isRunning && store.allowsHarnessPersistence,
+        if AppRuntimeEnvironment.isSelfTestActive && store.allowsHarnessPersistence,
            let task = task(id: taskID), !task.artifacts.isEmpty {
             announcementForTesting?("fixture artifact announcement: \(task.artifacts.count)")
         }

@@ -79,7 +79,7 @@ final class ACPConfirmationGate {
 
     private init() {}
     var voiceWaiterForTesting: Bool? {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-work-lifecycle" else { return nil }
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-work-lifecycle" else { return nil }
         return waiter != nil
     }
 

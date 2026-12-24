@@ -50,7 +50,7 @@ final class FirstIngestionGate {
 
     private init() {
         let directory: URL
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-first-use-\(ProcessInfo.processInfo.processIdentifier)",
                                         isDirectory: true)

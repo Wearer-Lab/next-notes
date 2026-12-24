@@ -154,7 +154,7 @@ struct ACPAgentBackend: AgentBackend {
                 task: task,
                 // The isolated fixture may exercise the actual nested approval UI
                 // instead of the old harness-only fast allow. Product behavior is unchanged.
-                approvePermissions: SelfTest.isRunning
+                approvePermissions: AppRuntimeEnvironment.isSelfTestActive
                     && task.arguments["acpFixtureAskPermission"] != "true"
             )
         }
@@ -390,10 +390,10 @@ struct ACPAgentBackend: AgentBackend {
         let token = await session.subscribe { event in
             Task { @MainActor in
                 var activityAdmitted: Bool? = nil
-                let activityBegan: ContinuousClock.Instant? = SelfTest.isRunning
+                let activityBegan: ContinuousClock.Instant? = AppRuntimeEnvironment.isSelfTestActive
                     && event.kind == "activity" && Self.activityHandledForTesting != nil ? ContinuousClock.now : nil
                 defer {
-                    if SelfTest.isRunning, event.kind == "activity" {
+                    if AppRuntimeEnvironment.isSelfTestActive, event.kind == "activity" {
                         let milliseconds = activityBegan.map {
                             Double(ModelPassRecorder.milliseconds($0.duration(to: .now)))
                         } ?? 0

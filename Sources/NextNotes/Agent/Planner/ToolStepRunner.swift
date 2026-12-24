@@ -150,7 +150,7 @@ final class ToolStepRunner: ToolStepExecuting {
     ) {
         self.agent = agent
         self.owner = owner
-        if SelfTest.isRunning, let taskIDForTesting {
+        if AppRuntimeEnvironment.isSelfTestActive, let taskIDForTesting {
             self.workID = taskIDForTesting
             if let context = TaskEventJournal.current, context.taskID == taskIDForTesting,
                context.attempt > 0, context.leaseOwner == String(ProcessInfo.processInfo.processIdentifier),

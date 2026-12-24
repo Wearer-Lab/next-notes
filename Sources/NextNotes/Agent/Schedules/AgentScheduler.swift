@@ -216,7 +216,7 @@ final class AgentScheduler {
     var pendingPasses = 0
     /// Metadata-only diagnostic of the SAME retained pass owner. No new registry.
     var pendingPassesForTesting: Int? {
-        guard SelfTest.isRunning,
+        guard AppRuntimeEnvironment.isSelfTestActive,
               store.directory.standardizedFileURL.resolvingSymlinksInPath().path.hasPrefix(FileManager.default.temporaryDirectory.standardizedFileURL.resolvingSymlinksInPath().path + "/") else { return nil }
         return pendingPasses
     }
@@ -323,7 +323,7 @@ final class AgentScheduler {
         }
         guard !Task.isCancelled,
               let manager = heartbeatTaskManager
-                ?? (!SelfTest.isRunning ? AgentTaskManager.sharedIfLoaded : nil) else { return }
+                ?? (!AppRuntimeEnvironment.isSelfTestActive ? AgentTaskManager.sharedIfLoaded : nil) else { return }
         await manager.monitorTaskHeartbeats(now: now)
     }
 

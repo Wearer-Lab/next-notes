@@ -166,7 +166,7 @@ actor LocalVoiceTurnDetector {
 
     init(producerProbeForTesting: VoiceInputProducerProbe? = nil) {
         // An ordinary app invocation cannot suspend production operations.
-        self.producerProbeForTesting = SelfTest.isRunning ? producerProbeForTesting : nil
+        self.producerProbeForTesting = AppRuntimeEnvironment.isSelfTestActive ? producerProbeForTesting : nil
     }
     // FluidAudio's actor awaits Core ML during process and can reenter reset
     // while its encoder cache is live. Serialize whole operations, not just
@@ -265,7 +265,7 @@ actor LocalVoiceTurnDetector {
         defer { releaseOperation() }
         guard !ready else { return }
         guard ModelResidencyPolicy.pressureSnapshot.allowsOptionalWork else { return }
-        if SelfTest.isRunning, let probe { producerProbeForTesting = probe }
+        if AppRuntimeEnvironment.isSelfTestActive, let probe { producerProbeForTesting = probe }
         await setCallbacks({ _, _ in }, onPartial: { _, _ in })
         try await loadAndPrime(from: directory)
         try Task.checkCancellation()
@@ -283,7 +283,7 @@ actor LocalVoiceTurnDetector {
     ) async throws {
         guard await acquireOperation() else { throw CancellationError() }
         defer { releaseOperation() }
-        if SelfTest.isRunning, let probe { producerProbeForTesting = probe }
+        if AppRuntimeEnvironment.isSelfTestActive, let probe { producerProbeForTesting = probe }
         preparedSessionID = sessionID
         let admission = supplied ?? progress.invalidate(sessionID: sessionID, epoch: epoch)
         if ready {

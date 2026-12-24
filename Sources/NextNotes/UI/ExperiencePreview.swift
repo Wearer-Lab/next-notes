@@ -9,7 +9,7 @@ enum ExperiencePreview {
     private static var retained: Controller?
 
     static func show() -> Bool {
-        guard SelfTest.isRunning else {
+        guard AppRuntimeEnvironment.isSelfTestActive else {
             SelfTest.diagnostic("EXPERIENCE_PREVIEW_FAILED: isolated self-test harness required")
             return false
         }

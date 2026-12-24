@@ -302,7 +302,7 @@ final class MeetingConsoleWindowController: NSObject, NSWindowDelegate {
     private var meetingID: UUID?
 
     func show(session: MeetingSession) {
-        guard MeetingConsolePolicy.shouldPresent(isSelfTest: SelfTest.isRunning) else { return }
+        guard MeetingConsolePolicy.shouldPresent(isSelfTest: AppRuntimeEnvironment.isSelfTestActive) else { return }
         if let window, meetingID == session.meeting.id {
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)

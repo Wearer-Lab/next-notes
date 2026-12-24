@@ -178,7 +178,7 @@ enum PlannerBackends {
         for provider: any LLMProvider, manifest: AgentCapabilityManifest,
         forced: PlannerMode? = nil
     ) async -> PlannerBackendChoice {
-        if SelfTest.isRunning, let wholeTurn = wholeTurnOverrideForTesting {
+        if AppRuntimeEnvironment.isSelfTestActive, let wholeTurn = wholeTurnOverrideForTesting {
             return .wholeTurn(wholeTurn)
         }
         let mode = forced ?? requestedMode ?? (Settings.shared.agentNativeToolCalling ? .native : .prompt)
@@ -214,7 +214,7 @@ enum PlannerBackends {
     /// run cannot change a preference. Read from the command line rather than stored: the
     /// live eval launches the app with the flag and nothing else needs to set it.
     static var requestedMode: PlannerMode? {
-        guard SelfTest.isRunning, let raw = SelfTest.value(after: "--planner") else { return nil }
+        guard AppRuntimeEnvironment.isSelfTestActive, let raw = SelfTest.value(after: "--planner") else { return nil }
         return PlannerMode(rawValue: raw)
     }
 }

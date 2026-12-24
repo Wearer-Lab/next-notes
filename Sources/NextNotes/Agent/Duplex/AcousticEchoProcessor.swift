@@ -25,18 +25,18 @@ final class AcousticEchoProcessor: @unchecked Sendable {
     static let shared = AcousticEchoProcessor()
     let lock = NSLock()
     let conversionLock = NSLock()
-    let aec3Requested = SelfTest.isRunning
+    let aec3Requested = AppRuntimeEnvironment.isSelfTestActive
         && CommandLine.arguments.contains("--acoustic-aec3")
     /// Evaluation-only Speex path. The normal production path keeps the
     /// soundcard-delay playback queue; this flag compares the direct API
     /// against it without changing trust, timing, or adaptation policy.
-    let synchronousSpeexRequested = SelfTest.isRunning
+    let synchronousSpeexRequested = AppRuntimeEnvironment.isSelfTestActive
         && CommandLine.arguments.contains("--acoustic-speex-synchronous")
         && !CommandLine.arguments.contains("--acoustic-aec3")
     /// Evaluation-only reference bookkeeping. The production path deliberately
     /// retains its existing accounting until the paired-reference regression is
     /// measured on the real output routes.
-    let activeReferenceAccountingRequested = SelfTest.isRunning
+    let activeReferenceAccountingRequested = AppRuntimeEnvironment.isSelfTestActive
         && CommandLine.arguments.contains("--acoustic-active-reference-accounting")
         && !CommandLine.arguments.contains("--acoustic-aec3")
     var aec3: AEC3ProbeBridge?
@@ -656,7 +656,7 @@ final class AcousticEchoProcessor: @unchecked Sendable {
         let trainedFrames = min(referenceFrames, adaptedMicFrames)
         let trainedTrust = Float(max(0, min(1, Double(trainedFrames - 16_000) / 16_000)))
         let echoCoherence = Self.echoCoherence(microphone: coherenceMic, reference: coherenceFar)
-        let diagnostic = SelfTest.isRunning
+        let diagnostic = AppRuntimeEnvironment.isSelfTestActive
             ? Self.bestEchoCoherence(microphone: coherenceMic,
                 consumedReference: coherenceFar,
                 futureReference: Array(playback.prefix(2_400)))
@@ -788,7 +788,7 @@ final class AcousticEchoProcessor: @unchecked Sendable {
     /// if the echo remains or double-talk loses the local speaker. It executes
     /// the exact production processor and rendered-reference entry point.
     static func runReplaySelfTest() -> (Bool, String) {
-        if SelfTest.isRunning && CommandLine.arguments.contains(
+        if AppRuntimeEnvironment.isSelfTestActive && CommandLine.arguments.contains(
             "--acoustic-active-reference-accounting") {
             return runActiveReferenceAccountingSelfTest()
         }

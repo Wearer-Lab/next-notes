@@ -105,7 +105,7 @@ extension AgentCaptureController {
     /// Explicit acoustic probe diagnostics only; never persist live user
     /// transcripts through this channel during ordinary conversation.
     func echoProbeDiagnostic(_ detail: @autoclosure () -> String) {
-        guard SelfTest.isRunning,
+        guard AppRuntimeEnvironment.isSelfTestActive,
               CommandLine.arguments.contains("--selftest-voice-echo-live") else { return }
         SelfTest.diagnostic("VOICE_ECHO_EVENT=\(Date().timeIntervalSince1970) epoch=\(turnEpoch) \(detail())")
     }

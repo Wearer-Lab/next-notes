@@ -12,7 +12,7 @@ extension AppDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if nativeTerminationTask != nil { return observedTerminationReply(.terminateLater) }
         let stopRecording = recordingQuitFixtureForTesting?.isRecording
-            ?? (!SelfTest.isRunning && meetings.isRecording)
+            ?? (!AppRuntimeEnvironment.isSelfTestActive && meetings.isRecording)
         if stopRecording, recordingQuitFixtureForTesting == nil {
             let alert = NSAlert()
             alert.messageText = "A meeting is being recorded"
@@ -63,7 +63,7 @@ extension AppDelegate {
         let embedding: EmbeddingRuntime
         if let selected = otherLlamaTerminationFixtureForTesting?.embedding {
             embedding = selected
-        } else if SelfTest.requested == "--selftest-native-termination",
+        } else if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-native-termination",
                   startupTerminationFixtureForTesting != nil || recordingQuitFixtureForTesting != nil {
             // Scope-preserving COMMON fixture selection ONLY for existing confined
             // standalone modes which never load Notes. This actor holds values,
@@ -135,6 +135,8 @@ extension AppDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        deferredBootstrapTask?.cancel()
+        deferredBootstrapTask = nil
         terminationFixtureForTesting?.willExit()
         startupTerminationFixtureForTesting?.willExit()
         recordingQuitFixtureForTesting?.willExit()
@@ -149,7 +151,7 @@ extension AppDelegate {
         // transcribed; windows still in flight are lost. Better than a meeting whose file
         // says it is still recording.
         meetings.endForTermination()
-        if SelfTest.isRunning && SelfTest.failed {
+        if AppRuntimeEnvironment.isSelfTestActive && SelfTest.failed {
             exit(1)
         }
     }

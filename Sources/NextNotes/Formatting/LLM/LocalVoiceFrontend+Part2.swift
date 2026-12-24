@@ -43,7 +43,7 @@ extension FrontendResponder {
         // Log the decision boundary, not private conversation content. A live
         // routing failure must be distinguishable from an answer-stage failure.
         Log.agent.info("voice route · \(String(describing: route.intent), privacy: .public)")
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             print("VOICE_SPLIT_ROUTE intent=\(route.intent) task=\(route.taskNumber.map(String.init) ?? "none")")
         }
 
@@ -254,7 +254,7 @@ extension FrontendResponder {
         }
 
         guard let selectedIntent else { throw FrontendError.typedDecisionIncomplete }
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             print("VOICE_TYPED_DECISION intent=\(selectedIntent) task=\(latestTaskNumber.map(String.init) ?? "none") speech_chars=\(previousSpeech.count)")
         }
         switch selectedIntent {

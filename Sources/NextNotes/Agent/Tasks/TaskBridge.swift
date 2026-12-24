@@ -37,7 +37,7 @@ final class TaskBridge {
     }
 
     func runTypedObjective(_ text: String, agent: RealtimeAgent) async -> AgentTurn {
-        guard !SelfTest.isRunning || permitsHarness else {
+        guard !AppRuntimeEnvironment.isSelfTestActive || permitsHarness else {
             return AgentTurn(reply: "The typed test has no isolated task owner.", delegated: false)
         }
         let session = AgentSession.shared.sessionID
@@ -122,7 +122,7 @@ final class TaskBridge {
     }
     /// Explicit held-row action; the displayed revision is not a retry token.
     func continueRecoveredRead(id: UUID, displayedRevision: Int, agent: RealtimeAgent) -> Task<AgentTurn, Never>? {
-        guard !SelfTest.isRunning || permitsHarness else { return nil }
+        guard !AppRuntimeEnvironment.isSelfTestActive || permitsHarness else { return nil }
         return manager.continueRecoveredRead(id: id, displayedRevision: displayedRevision,
             agent: agent, bridge: self, sessionID: AgentSession.shared.sessionID)
     }
@@ -135,7 +135,7 @@ final class TaskBridge {
 
 #if DEBUG || NEXTNOTES_SELFTEST
     func typedWorkerForTesting(_ id: UUID) -> TypedWorkerTestCapture? {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-duplex-work", permitsHarness else { return nil }
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-duplex-work", permitsHarness else { return nil }
         guard let live = manager.typedWorkerSnapshot(id: id), live.bridge === self else { return nil }
         return TypedWorkerTestCapture(id: live.id, work: live.work, worker: live.worker, task: live.task)
     }
@@ -265,7 +265,7 @@ final class TaskBridge {
     /// Synchronous receipt of the SAME Manager's primary admission. No second row owner.
     func spawnVoiceObjective(id: UUID, objective: String, userWords: String,
                              origin: TaskOrigin?, backend: AgentBackendKind? = nil) -> TaskReceipt {
-        let observe = SelfTest.isRunning && SelfTest.requested == "--selftest-voice-work-lifecycle"
+        let observe = AppRuntimeEnvironment.isSelfTestActive && AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-work-lifecycle"
             && permitsHarness ? manager.voiceJobOwner?.voiceReceiptTimingForTesting : nil
         let began = observe.map { _ in ContinuousClock.now }
         defer { if let began { observe?("bridgeTotal", began.duration(to: .now)) } }

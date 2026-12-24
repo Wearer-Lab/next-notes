@@ -10,7 +10,7 @@ import Observation
 final class AgentSession {
     /// A self-test never reads or writes the user's `agent-conversation.json`.
     static let shared = AgentSession(
-        fileURL: SelfTest.isRunning ? nil : AppIdentity.applicationSupportDirectory
+        fileURL: AppRuntimeEnvironment.isSelfTestActive ? nil : AppIdentity.applicationSupportDirectory
             .appendingPathComponent(fileName),
         idleMinutes: { AgentSessionBoundary.defaultsIdleMinutes },
         beginMemorySession: { NextMemory.shared.beginSession() }

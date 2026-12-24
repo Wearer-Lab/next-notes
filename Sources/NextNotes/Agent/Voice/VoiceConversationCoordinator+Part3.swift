@@ -149,7 +149,7 @@ extension VoiceConversationCoordinator {
     /// Inspect the actual outgoing composer without input correction, inference or capture.
     /// Only the existing exact isolated conversation diagnostic may use this seam.
     func frontendMessagesForTesting(_ text: String) -> [LLMChatMessage]? {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-turn-routing",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-turn-routing",
               AgentSession.shared.fileURL == nil else { return nil }
         return frontendRequest(text).messages
     }
@@ -257,7 +257,7 @@ extension VoiceConversationCoordinator {
     func startAdmittedVoiceObjective(bridge: TaskBridge, id: UUID, objective: String, receipt: TaskReceipt) -> Bool {
         guard bridge === taskBridge, receipt.status == .accepted, receipt.id == TaskID(id),
               let row = bridge.record(TaskID(id)), row.status == .running else { return false }
-        let observe = SelfTest.isRunning && SelfTest.requested == "--selftest-voice-work-lifecycle"
+        let observe = AppRuntimeEnvironment.isSelfTestActive && AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-work-lifecycle"
             && bridge.permitsHarness ? voiceReceiptTimingForTesting : nil
         let prewarmBegan = observe.map { _ in ContinuousClock.now }
         prewarmWorkerModel()

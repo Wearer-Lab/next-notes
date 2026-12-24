@@ -110,7 +110,7 @@ enum UsageReport {
             guard isolatedRoot(root) else { return ["USAGE_REPORT_FAILED: isolated source refused"] }
             selected = root.standardizedFileURL
         } else {
-            guard !SelfTest.isRunning else { return ["USAGE_REPORT_FAILED: owner history unavailable under harness"] }
+            guard !AppRuntimeEnvironment.isSelfTestActive else { return ["USAGE_REPORT_FAILED: owner history unavailable under harness"] }
             selected = AppIdentity.applicationSupportDirectoryURL
         }
         if let raw = turnValue(in: arguments), UUID(uuidString: raw) == nil {

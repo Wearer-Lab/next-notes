@@ -327,7 +327,7 @@ struct ActivityView: View {
         }
 
         private func observe(_ rows: [AgentSavedJobRow], copy: [String]) {
-            guard SelfTest.isRunning, SelfTest.requested == "--selftest-activity" else { return }
+            guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-activity" else { return }
             observedRowsForTesting?(rows)
             observedCopyForTesting?(copy)
         }
@@ -350,7 +350,7 @@ struct ActivityView: View {
             }
         }
         private func observe(_ date: String) {
-            guard SelfTest.isRunning, SelfTest.requested == "--selftest-activity" else { return }
+            guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-activity" else { return }
             observedDateForTesting?(date)
         }
     }
@@ -403,7 +403,7 @@ struct ActivityView: View {
         }
 
         private func observe() {
-            guard SelfTest.isRunning, SelfTest.requested == "--selftest-activity" else { return }
+            guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-activity" else { return }
             observedEntryForTesting?(entry)
         }
 

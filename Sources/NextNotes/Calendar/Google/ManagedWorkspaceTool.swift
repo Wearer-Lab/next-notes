@@ -77,7 +77,7 @@ enum ManagedWorkspaceTool {
     }
     private static let cache = VerifiedCache()
     static func executable(root: URL = defaultRoot, version: String = version, asset: Asset = currentAsset) -> URL? {
-        if SelfTest.isRunning, root == defaultRoot { return nil }
+        if AppRuntimeEnvironment.isSelfTestActive, root == defaultRoot { return nil }
         let url = root.appendingPathComponent(version).appendingPathComponent("gws")
         let witness = url.deletingLastPathComponent().appendingPathComponent("verified.json")
         guard FileManager.default.isExecutableFile(atPath: url.path),

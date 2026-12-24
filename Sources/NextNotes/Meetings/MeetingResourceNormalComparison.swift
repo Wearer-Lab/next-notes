@@ -11,7 +11,7 @@ import Foundation
 @MainActor
 enum MeetingResourceNormalComparison {
     static func run(arm: String, log: (String) -> Void) async -> Bool {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-meeting-resources-live",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-meeting-resources-live",
               ["former", "removed"].contains(arm), Settings.shared.usesHarnessPreferencesForTesting else {
             log("MEETING_RESOURCES_LIVE_FAILED: isolated former/removed comparison required")
             return false

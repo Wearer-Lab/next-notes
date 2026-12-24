@@ -112,7 +112,7 @@ final class MeetingSession {
     /// Generated replay stamps packets on the same actual capture timeline.
     /// Reading the origin adds no work or alternative audio path in the product.
     var captureHostOriginForTesting: UInt64? {
-        SelfTest.isRunning && hasBegunCapture ? startedHostTime : nil
+        AppRuntimeEnvironment.isSelfTestActive && hasBegunCapture ? startedHostTime : nil
     }
 
     /// The capture facts the pure coverage evaluator reads (MR-02 / MR-04).
@@ -225,8 +225,8 @@ final class MeetingSession {
         self.store = store
         self.captureHub = captureHub
         self.writerFactory = writerFactory
-        self.diskCapacityForTesting = SelfTest.isRunning ? diskCapacityForTesting : nil
-        self.finalTranscriptServiceForTesting = SelfTest.isRunning ? finalTranscriptServiceForTesting : nil
+        self.diskCapacityForTesting = AppRuntimeEnvironment.isSelfTestActive ? diskCapacityForTesting : nil
+        self.finalTranscriptServiceForTesting = AppRuntimeEnvironment.isSelfTestActive ? finalTranscriptServiceForTesting : nil
     }
 
     var isRecording: Bool { meeting.status == .recording }
@@ -444,7 +444,7 @@ final class MeetingSession {
 
         // Warming Parakeet after capture is running rather than before means the first
         // seconds of the meeting are already on disk while the model loads.
-        if !SelfTest.isRunning {
+        if !AppRuntimeEnvironment.isSelfTestActive {
             Task.detached(priority: .utility) {
                 try? await TranscriptionQueue.shared.warmUp()
             }

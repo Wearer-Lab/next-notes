@@ -94,13 +94,13 @@ struct OpenRouterModelSelection: View {
                 .foregroundStyle(DS.Color.textSecondary)
         }
         .task {
-            if !SelfTest.isRunning && catalog.models.isEmpty {
+            if !AppRuntimeEnvironment.isSelfTestActive && catalog.models.isEmpty {
                 let hasKey = await OpenRouterKeyStore.hasKeyAsync()
                 if hasKey { await catalog.refresh() }
             }
         }
         .task(id: visibleModels.map(\.id)) {
-            if !SelfTest.isRunning {
+            if !AppRuntimeEnvironment.isSelfTestActive {
                 await catalog.loadSpeeds(for: visibleModels.map(\.id))
             }
         }

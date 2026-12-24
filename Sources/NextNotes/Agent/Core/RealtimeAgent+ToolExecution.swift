@@ -521,7 +521,7 @@ extension RealtimeAgent {
         let context = AgentPromptContext.assemble(
             .toolLoop, rules: plannerRules(manifest: manifest, voice: voice, catalogue: catalogue),
             contextTokens: contextTokens, capabilities: capabilities, volatileTail: earned, skills: skills)
-        if SelfTest.requested == "--selftest-toolloop-live" {
+        if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-toolloop-live" {
             SelfTest.diagnostic("TOOLLOOP_LIVE_CONTEXT_CHARS "
                 + "persona=\(context.persona.count) grounding=\(context.grounding.count) "
                 + "rules=\(context.rules.count) memory=\(context.memory.count) "

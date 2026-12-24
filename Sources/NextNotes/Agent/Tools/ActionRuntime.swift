@@ -422,7 +422,7 @@ final class ActionReceiptStore {
     init() {
         fileURL = Self.defaultFileURL
         injectedFile = false
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             receipts = []
             loadedSafely = true
             sourceObservationValue = ActionReceiptSourceObservation(loadQuality: .harnessMemoryOnly,
@@ -442,7 +442,7 @@ final class ActionReceiptStore {
     init(fileURL: URL) {
         self.fileURL = fileURL
         injectedFile = true
-        guard !SelfTest.isRunning || Self.permitsHarnessFile(fileURL) else {
+        guard !AppRuntimeEnvironment.isSelfTestActive || Self.permitsHarnessFile(fileURL) else {
             receipts = []
             loadedSafely = false
             sourceObservationValue = ActionReceiptSourceObservation(loadQuality: .harnessRefused,
@@ -461,8 +461,8 @@ final class ActionReceiptStore {
 
     @discardableResult
     func record(_ receipt: ActionReceipt) -> Bool {
-        let memoryOnly = SelfTest.isRunning && !injectedFile
-        guard memoryOnly || (loadedSafely && (!SelfTest.isRunning || Self.permitsHarnessFile(fileURL))) else {
+        let memoryOnly = AppRuntimeEnvironment.isSelfTestActive && !injectedFile
+        guard memoryOnly || (loadedSafely && (!AppRuntimeEnvironment.isSelfTestActive || Self.permitsHarnessFile(fileURL))) else {
             return false
         }
         let before = receipts
@@ -496,7 +496,7 @@ final class ActionReceiptStore {
         }
         guard !taskID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               attempt > 0, !leaseOwner.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              !SelfTest.isRunning || (injectedFile && Self.permitsHarnessFile(fileURL)),
+              !AppRuntimeEnvironment.isSelfTestActive || (injectedFile && Self.permitsHarnessFile(fileURL)),
               let retained = sourceFingerprint else { return observation(.unavailable) }
         guard let observed = Self.fingerprint(of: fileURL) else { return observation(.unavailable) }
         guard observed == retained else { return observation(.changed, observed: observed) }
@@ -526,7 +526,7 @@ final class ActionReceiptStore {
     }
 
     func save() -> Bool {
-        guard loadedSafely, !SelfTest.isRunning || (injectedFile && Self.permitsHarnessFile(fileURL)) else { return false }
+        guard loadedSafely, !AppRuntimeEnvironment.isSelfTestActive || (injectedFile && Self.permitsHarnessFile(fileURL)) else { return false }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601

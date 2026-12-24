@@ -34,7 +34,7 @@ struct MeetingLiveView: View {
 
     /// A self-test must not end up with a button that opens a window.
     private var showsConsole: Bool {
-        MeetingConsolePolicy.shouldPresent(isSelfTest: SelfTest.isRunning)
+        MeetingConsolePolicy.shouldPresent(isSelfTest: AppRuntimeEnvironment.isSelfTestActive)
     }
 
     // MARK: - Header

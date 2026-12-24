@@ -17,7 +17,7 @@ actor GoogleAccessTokens {
         invalidate()
     }
     nonisolated static var testHooksAdmitted: Bool {
-        hooksAdmitted(isRunning: SelfTest.isRunning, requested: SelfTest.requested)
+        hooksAdmitted(isRunning: AppRuntimeEnvironment.isSelfTestActive, requested: AppRuntimeEnvironment.requestedSelfTestFlag)
     }
     nonisolated static func hooksAdmitted(isRunning: Bool, requested: String?) -> Bool {
         isRunning && requested == "--selftest-google-connect"

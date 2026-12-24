@@ -434,7 +434,7 @@ extension NotesModelRuntime {
         vocabulary: OpaquePointer, grammar: GBNFGrammar?
     ) throws -> UnsafeMutablePointer<llama_sampler>? {
         let sampling = Self.samplerParametersForProcess(
-            arguments: CommandLine.arguments, requested: SelfTest.requested)
+            arguments: CommandLine.arguments, requested: AppRuntimeEnvironment.requestedSelfTestFlag)
         guard sampling.arm != "minicpm-vendor" || family == .minicpm5 else {
             throw LlamaError.samplerFailed
         }

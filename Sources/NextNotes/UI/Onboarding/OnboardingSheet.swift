@@ -32,7 +32,7 @@ private struct OnboardingVisualFixtureKey: EnvironmentKey {
 
 extension EnvironmentValues {
     var onboardingVisualFixture: OnboardingVisualFixture? {
-        get { SelfTest.isRunning ? self[OnboardingVisualFixtureKey.self] : nil }
+        get { AppRuntimeEnvironment.isSelfTestActive ? self[OnboardingVisualFixtureKey.self] : nil }
         set { self[OnboardingVisualFixtureKey.self] = newValue }
     }
 }
@@ -44,7 +44,7 @@ extension EnvironmentValues {
 @MainActor
 enum OnboardingSheet {
     static func write(to directory: String, controller: DictationController) -> Bool {
-        guard SelfTest.isRunning else {
+        guard AppRuntimeEnvironment.isSelfTestActive else {
             SelfTest.diagnostic("ONBOARDING_SHEET_FAILED: isolated self-test harness required")
             return false
         }

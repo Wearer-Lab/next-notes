@@ -263,7 +263,7 @@ extension VoiceConversationCoordinator {
         // The voice frontend *is* Apple's system model, and the planner's own
         // `noteModel` covers the worker path. Saying so here is what lets the per-turn
         // usage row name the answering model without a second field of its own.
-        if SelfTest.isRunning, SelfTest.requested == "--selftest-voice-latency",
+        if AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-latency",
            let provider = await FrontendResponder.shared.voiceLatencyAnswerProvider() {
             tracker.noteModel(provider)
         } else {
@@ -389,7 +389,7 @@ extension VoiceConversationCoordinator {
                                                  turn: turn, streamed: false)
             case .spawn(let proposed, let acknowledgment):
                 tracker.cancel()
-                guard !SelfTest.isRunning || workerForTesting != nil || workerProviderForTesting != nil else {
+                guard !AppRuntimeEnvironment.isSelfTestActive || workerForTesting != nil || workerProviderForTesting != nil else {
                     SelfTest.failed = true
                     resolveClassified(epoch: inputEpoch, userMessageID: userMessageID, userWords: text)
                     return agent.finishVoiceFrontend("The voice test requested a tool, so it was stopped.", turn: turn, streamed: false)
@@ -409,7 +409,7 @@ extension VoiceConversationCoordinator {
                 return agent.finishVoiceFrontend(ReceiptAck.reply(for: receipt, modelAck: faithful ? acknowledgment : nil), turn: turn, streamed: false)
             case .newWork:
                 tracker.cancel()
-                guard !SelfTest.isRunning || workerForTesting != nil || workerProviderForTesting != nil else {
+                guard !AppRuntimeEnvironment.isSelfTestActive || workerForTesting != nil || workerProviderForTesting != nil else {
                     SelfTest.failed = true
                     resolveClassified(epoch: inputEpoch, userMessageID: userMessageID, userWords: text)
                     return agent.finishVoiceFrontend("The voice test requested a tool, so it was stopped.",

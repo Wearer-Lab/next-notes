@@ -616,7 +616,7 @@ enum AgentCapabilityManifestRuntime {
     /// The manifest for a reader, from the app's own state. Cached by fingerprint; the
     /// registry walk and the two `UserDefaults` reads happen only when something moved.
     static func current(reader: AgentCapabilityManifest.Reader) -> AgentCapabilityManifest {
-        if let override = AgentCapabilityManifestBuilder.inputsOverrideForTesting, SelfTest.isRunning {
+        if let override = AgentCapabilityManifestBuilder.inputsOverrideForTesting, AppRuntimeEnvironment.isSelfTestActive {
             return override.manifest(request: "")
         }
         let live = AgentCapabilityInputs.live(reader: reader)

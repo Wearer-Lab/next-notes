@@ -143,7 +143,7 @@ extension AgentCaptureController {
         // cleaned one, and stamped where the feeder already keeps its own dates.
         VoiceLatencyTimeline.shared.fileFedOwnsVoiceMarks = true
         guard let captureID = captureSessionID else { throw TranscriptionError.notRunning }
-        let eouFirst = SelfTest.isRunning && prepareResources
+        let eouFirst = AppRuntimeEnvironment.isSelfTestActive && prepareResources
             && CommandLine.arguments.contains("--voice-eou-first")
         deferFrontendForEOU = eouFirst
         if prepareResources && !eouFirst { prepareVoiceFrontend() }
@@ -394,9 +394,9 @@ extension AgentCaptureController {
     func prepareResidentVoiceActivity() -> Bool {
         let fastPresent = VoiceTurnAssets.enabled
             && FileManager.default.fileExists(atPath: VoiceTurnAssets.directory(.silero).path)
-        let cached = CaptureVoiceActivityInput.cachedModelURL(offline: SelfTest.isRunning)
+        let cached = CaptureVoiceActivityInput.cachedModelURL(offline: AppRuntimeEnvironment.isSelfTestActive)
         guard !eouTerminationRequested, !isSessionActive,
-              !SelfTest.isRunning || (SelfTest.requested == "--selftest-voice-turns"
+              !AppRuntimeEnvironment.isSelfTestActive || (AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-turns"
                 && CommandLine.arguments.contains("--voice-duck-resident")),
               ModelResidencyPolicy.pressureSnapshot.allowsOptionalWork,
               ProcessInfo.processInfo.thermalState == .nominal,
@@ -440,7 +440,7 @@ extension AgentCaptureController {
         // Preparation/inference stays off the audio/ASR lanes. Diagnostics are
         // cache-only unless an explicit isolated model root is supplied.
         let semantic = VoiceTurnAssets.enabled ? SmartTurnEndpoint(captureID: captureID, epoch: turnEpoch,
-            cachedOnly: SelfTest.isRunning, retiring: smartTurnDrain) : nil
+            cachedOnly: AppRuntimeEnvironment.isSelfTestActive, retiring: smartTurnDrain) : nil
         smartTurn = semantic
         consumeTask = Task { @MainActor [weak self] in
             do {
@@ -461,7 +461,7 @@ extension AgentCaptureController {
         )
         let turnAudioBacklog = TurnAudioBacklog()
         let turnAudioSequence = TurnAudioSequence()
-        let producerProbeForTesting = SelfTest.isRunning ? inputProducerProbeForTesting : nil
+        let producerProbeForTesting = AppRuntimeEnvironment.isSelfTestActive ? inputProducerProbeForTesting : nil
         let retiringDecoderTask = turnDetectorTask
         let detector = turnDetector ?? LocalVoiceTurnDetector(producerProbeForTesting: producerProbeForTesting)
         turnDetector = detector
@@ -689,7 +689,7 @@ extension AgentCaptureController {
                 if let converter {
                     guard let converted = AudioConversion.convert(chunk.buffer,
                         to: format, using: converter) else { continue }
-                    if SelfTest.isRunning {
+                    if AppRuntimeEnvironment.isSelfTestActive {
                         let peak = Self.pcmPeak(converted)
                         let frames = Int(converted.frameLength)
                         Task { @MainActor in
@@ -702,7 +702,7 @@ extension AgentCaptureController {
                     }
                     await engine.feed(AudioChunk(buffer: converted))
                 } else {
-                    if SelfTest.isRunning {
+                    if AppRuntimeEnvironment.isSelfTestActive {
                         let peak = Self.pcmPeak(chunk.buffer)
                         let frames = Int(chunk.buffer.frameLength)
                         Task { @MainActor in

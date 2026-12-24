@@ -78,7 +78,7 @@ enum VoiceTurnBenchmark {
         exit(1)
     }
     static func run() async throws {
-        guard SelfTest.isRunning,
+        guard AppRuntimeEnvironment.isSelfTestActive,
               let manifestPath = SelfTest.value(after: "--turn-fixtures"),
               let outputPath = SelfTest.value(after: "--turn-output"),
               let modelRoot = SelfTest.value(after: "--turn-model-root"),

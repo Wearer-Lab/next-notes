@@ -492,7 +492,7 @@ struct AgentCapabilityInputs: Sendable {
     static func live(reader: AgentCapabilityManifest.Reader, service: AgentService = .shared) -> AgentCapabilityInputs {
         // The production planner builds from these inputs, not Runtime.current.
         // Keep a fixture turn independent of this Mac's grants and account state.
-        if SelfTest.isRunning,
+        if AppRuntimeEnvironment.isSelfTestActive,
            var fixture = AgentCapabilityManifestBuilder.inputsOverrideForTesting {
             fixture.reader = reader
             return fixture

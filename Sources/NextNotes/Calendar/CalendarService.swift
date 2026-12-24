@@ -369,7 +369,7 @@ final class CalendarService {
 
     func refreshGoogleCalendars(enabledForTesting: Bool? = nil) async {
         // Offscreen fixture lifecycle must not read credentials or refresh an account.
-        guard SelfTest.requested != "--selftest-settings-sheet" else { return }
+        guard AppRuntimeEnvironment.requestedSelfTestFlag != "--selftest-settings-sheet" else { return }
         precondition(enabledForTesting == nil || GoogleAccessTokens.testHooksAdmitted)
         googleCalendarsEpoch &+= 1
         let epoch = googleCalendarsEpoch

@@ -19,7 +19,7 @@ enum AgentToolExecutor {
         let temporary = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL
         let resolved = root.resolvingSymlinksInPath().standardizedFileURL
         var directory: ObjCBool = false
-        return SelfTest.isRunning && SelfTest.requested == "--selftest-toolloop-production"
+        return AppRuntimeEnvironment.isSelfTestActive && AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-toolloop-production"
             && fireOverrideForTesting != nil && fakeForTesting == nil
             && root.standardizedFileURL.path == resolved.path
             && resolved.deletingLastPathComponent().path == temporary.path
@@ -29,7 +29,7 @@ enum AgentToolExecutor {
     // A nil URL under an installed fixture must not fall back to the owner's browser.
     @MainActor
     static func browserPageReadbackForTesting() -> (isFixture: Bool, url: String?) {
-        guard SelfTest.isRunning, let provider = browserPageURLForTesting else { return (false, nil) }
+        guard AppRuntimeEnvironment.isSelfTestActive, let provider = browserPageURLForTesting else { return (false, nil) }
         guard let root = browserPageRootForTesting, browserPageFixtureIsAdmitted(root) else { return (true, nil) }
         return (true, provider())
     }
@@ -48,7 +48,7 @@ enum AgentToolExecutor {
     @MainActor private static var fireProjectionAdmissionForTesting: ((String?) -> Bool)?
     @MainActor
     static func installFireProjectionForTesting(root: URL, bridge: TaskBridge) -> Bool {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-duplex-work",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-duplex-work",
               fireProjectionAdmissionForTesting == nil, fireProjectionRootForTesting == nil,
               VoiceCapabilitySnapshot.contextIsAdmittedForTesting(root: root, bridge: bridge),
               IslandState.sharedContextMatchesForTesting(root: root, bridge: bridge),
@@ -59,7 +59,7 @@ enum AgentToolExecutor {
                   let progress = AgentWorkPresentationScope.voiceProgress,
                   progress.bridge === bridge, progress.taskID == taskID,
                   progress.currentRevision(taskID: taskID) != nil else { return false }
-            return SelfTest.isRunning && SelfTest.requested == "--selftest-voice-duplex-work"
+            return AppRuntimeEnvironment.isSelfTestActive && AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-duplex-work"
                 && VoiceCapabilitySnapshot.contextIsAdmittedForTesting(root: root, bridge: bridge)
                 && IslandState.sharedContextMatchesForTesting(root: root, bridge: bridge)
                 && VoiceConversationCoordinator.shared.taskBridgeOverrideForTesting === bridge
@@ -68,7 +68,7 @@ enum AgentToolExecutor {
     }
     @MainActor
     static func finishFireProjectionForTesting(root: URL) -> Bool {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-duplex-work",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-duplex-work",
               fireProjectionRootForTesting == root else { return false }
         fireProjectionAdmissionForTesting = nil; fireProjectionRootForTesting = nil
         return true
@@ -107,11 +107,11 @@ enum AgentToolExecutor {
         // production would have done rather than what the caller claimed. A write records
         // `false` whatever the caller passed, which is the half that stops this becoming a
         // licence to auto-approve anything.
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             recordedReadApprovalsForTesting.append(
                 (tool: tool.id, autoApproved: autoApproveReads && tool.risk <= .read))
         }
-        if SelfTest.isRunning, let fake = fakeForTesting {
+        if AppRuntimeEnvironment.isSelfTestActive, let fake = fakeForTesting {
             return try await fake(tool, arguments)
         }
         // A well-formed stand-in is not an argument, and neither is an absent one. This is
@@ -145,8 +145,8 @@ enum AgentToolExecutor {
             }
         }
 
-        let capturedWorkspaceCLI = SelfTest.isRunning ? workspaceCLIForTesting : nil
-        var effective = SelfTest.isRunning ? (policyOverrideForTesting ?? policy) : policy
+        let capturedWorkspaceCLI = AppRuntimeEnvironment.isSelfTestActive ? workspaceCLIForTesting : nil
+        var effective = AppRuntimeEnvironment.isSelfTestActive ? (policyOverrideForTesting ?? policy) : policy
         if autoApproveReads, tool.risk <= .read {
             effective.autoRead = true
             effective.autoObserve = true
@@ -166,7 +166,7 @@ enum AgentToolExecutor {
         authorizedArguments.removeValue(forKey: "_browserBackend")
         authorizedArguments.removeValue(forKey: "_authorizedPageURL")
         if tool.namespace == .browser {
-            if SelfTest.isRunning, let fixtureURL = browserPageURLForTesting {
+            if AppRuntimeEnvironment.isSelfTestActive, let fixtureURL = browserPageURLForTesting {
                 guard let root = browserPageRootForTesting, browserPageFixtureIsAdmitted(root),
                       authorizedArguments["targetId"] == nil else {
                     throw AgentError.backendUnavailable("The isolated browser fixture is no longer available.")
@@ -331,7 +331,7 @@ enum AgentToolExecutor {
                         completedJournalAccepted = TaskEventJournal.toolCompleted(journal, tool: tool.id,
                             succeeded: backingReturned, receiptID: prepared.id)
                     }
-                    let overridden = SelfTest.isRunning && fireOverrideForTesting != nil
+                    let overridden = AppRuntimeEnvironment.isSelfTestActive && fireOverrideForTesting != nil
                     let scopedProjection = overridden && VoiceWorkerScope.isWorker && fireProjectionAdmissionForTesting != nil
                     if scopedProjection, fireProjectionAdmissionForTesting?(taskID) != true {
                         throw AgentError.backendUnavailable("The isolated tool presentation context is no longer available.")
@@ -359,7 +359,7 @@ enum AgentToolExecutor {
                             }
                         }
                     }
-                    if SelfTest.isRunning, let fire = fireOverrideForTesting {
+                    if AppRuntimeEnvironment.isSelfTestActive, let fire = fireOverrideForTesting {
                         journal?.observeToolInvocation?(prepared.id, tool.id, true)
                         defer { journal?.observeToolInvocation?(prepared.id, tool.id, false) }
                         let result = try await fire(tool, prepared.executionPlan.arguments)
@@ -540,7 +540,7 @@ enum AgentToolExecutor {
 
         switch tool.namespace {
         case .workspace:
-            if SelfTest.isRunning, let cli = workspaceCLIForTesting {
+            if AppRuntimeEnvironment.isSelfTestActive, let cli = workspaceCLIForTesting {
                 let proposal = AgentProposal(id: preparedActionID.uuidString, meetingID: UUID(), tool: tool.name,
                     arguments: arguments, rationale: "", accountTag: nil,
                     startsAt: proposalStartsAt(toolName: tool.name, arguments: arguments))
@@ -565,7 +565,7 @@ enum AgentToolExecutor {
             // nobody can answer — a scheduled run — the look does not happen at all, and the
             // refusal says so. A self-test must not raise a card over the person's screen
             // for an account it may legitimately hold, so the gate is skipped there.
-            if tool.risk <= .read, !SelfTest.isRunning,
+            if tool.risk <= .read, !AppRuntimeEnvironment.isSelfTestActive,
                let account = await FirstIngestionGate.unreviewedWorkspaceAccount() {
                 if authority?.isScheduled == true {
                     return WorkspaceToolResult(summary: FirstIngestionGate.noConsentPathLine(toolID: tool.id))

@@ -55,7 +55,7 @@ struct FastListeningSection: View {
         // Status starts at `.off` and is only correct once something has looked at the disk.
         // The watcher refreshes it at launch; this covers a Settings window opened after a
         // download finished, or after the notes model was deleted.
-        .task { if !SelfTest.isRunning { await store.refreshStatus() } }
+        .task { if !AppRuntimeEnvironment.isSelfTestActive { await store.refreshStatus() } }
     }
 
     private var footer: String {

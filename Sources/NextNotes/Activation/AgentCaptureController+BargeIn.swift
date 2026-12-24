@@ -296,7 +296,7 @@ extension AgentCaptureController {
     /// This checks residency and native probe consumption, never a wall-clock duck threshold.
     @MainActor
     static func voiceDuckResidentCases() async -> [String] {
-        guard SelfTest.requested == "--selftest-voice-turns",
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-turns",
               CommandLine.arguments.contains("--voice-duck-resident") else {
             return ["resident VAD fixture requires its exact self-test modifier"]
         }

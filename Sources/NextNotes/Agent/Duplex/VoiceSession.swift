@@ -28,9 +28,9 @@ import Foundation
     /// Preparation only. Normal product publication stays legacy until the
     /// complete P3-09 sole-writer contracts qualify; no default promotion.
     func admitIslandProjectionForTesting() -> Bool {
-        guard SelfTest.isRunning,
+        guard AppRuntimeEnvironment.isSelfTestActive,
               ["--selftest-voice-playback-projection", "--selftest-voice-playback-resume-receipt",
-               "--selftest-apple-resume-owner"].contains(SelfTest.requested ?? ""),
+               "--selftest-apple-resume-owner"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""),
               !islandProjectionForTesting, !AgentCaptureController.shared.isSessionActive,
               !AgentSpeechSynthesizer.shared.isSpeaking,
               !VoiceConversationCoordinator.shared.hasActiveWork,
@@ -39,9 +39,9 @@ import Foundation
         return true
     }
     func finishIslandProjectionForTesting() -> Bool {
-        guard SelfTest.isRunning,
+        guard AppRuntimeEnvironment.isSelfTestActive,
               ["--selftest-voice-playback-projection", "--selftest-voice-playback-resume-receipt",
-               "--selftest-apple-resume-owner"].contains(SelfTest.requested ?? ""),
+               "--selftest-apple-resume-owner"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""),
               !AgentCaptureController.shared.isSessionActive,
               publishedIsland?.voiceProjection == nil else { return false }
         islandProjectionForTesting = false
@@ -56,7 +56,7 @@ import Foundation
     }
 
     private init() {
-        guard SelfTest.isRunning, let index = CommandLine.arguments.firstIndex(of: "--record-voice-trace"),
+        guard AppRuntimeEnvironment.isSelfTestActive, let index = CommandLine.arguments.firstIndex(of: "--record-voice-trace"),
               CommandLine.arguments.indices.contains(index + 1) else { return }
         let url = URL(fileURLWithPath: CommandLine.arguments[index + 1]).standardizedFileURL.resolvingSymlinksInPath()
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.resolvingSymlinksInPath()
@@ -180,7 +180,7 @@ import Foundation
         if let event { comparisonEvent = String(describing: event).split(separator: "(").first.map(String.init) ?? "event" }
     }
     func resetDiagnosticsForTesting() {
-        guard SelfTest.isRunning else { return }
+        guard AppRuntimeEnvironment.isSelfTestActive else { return }
         divergences.removeAll(); divergenceCount = 0; comparisonCounts.removeAll(); unavailableCounts.removeAll(); eventCount = 0; outputPresenceComparisonCount = 0
     }
     func printDiagnostics() {

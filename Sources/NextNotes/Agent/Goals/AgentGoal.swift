@@ -79,7 +79,7 @@ struct AgentGoal: Codable, Identifiable, Equatable, Sendable {
 @Observable
 final class GoalStore {
     static let shared: GoalStore = {
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             let directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-goals-\(ProcessInfo.processInfo.processIdentifier)",
                                         isDirectory: true)

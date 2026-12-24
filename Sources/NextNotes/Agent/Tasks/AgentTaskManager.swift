@@ -71,11 +71,11 @@ final class AgentTaskManager {
     }
     /// Observation of the SAME sole live map; does not install or retain an owner.
     func voiceOwnedOperationForTesting(id: UUID) -> Task<Void, Never>? {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-work-lifecycle" else { return nil }
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-work-lifecycle" else { return nil }
         return voiceWorkerSnapshot(id: id)?.task
     }
     func voiceWorkHeldForTesting(id: UUID) -> Bool {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-work-lifecycle" else { return false }
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-work-lifecycle" else { return false }
         return voiceWorkerSnapshot(id: id) != nil
     }
 
@@ -104,7 +104,7 @@ final class AgentTaskManager {
     @ObservationIgnored let store: AgentTaskStore
     // Optional: constructing the manager must not load the shared receipt history.
     @ObservationIgnored let receiptStore: ActionReceiptStore?
-    var projectsActivity: Bool { !SelfTest.isRunning || !store.allowsHarnessPersistence }
+    var projectsActivity: Bool { !AppRuntimeEnvironment.isSelfTestActive || !store.allowsHarnessPersistence }
 
     init(store: AgentTaskStore = .shared, receiptStore: ActionReceiptStore? = nil) {
         self.store = store
@@ -115,7 +115,7 @@ final class AgentTaskManager {
             lastPersistenceResult = .loadFailed
             preparedRepairAvailable = store.canRepairPreparedHistory
             if let diagnostic = historyReadFailure {
-                if SelfTest.isRunning { SelfTest.diagnostic("TASK_HISTORY_DIAGNOSTIC: \(diagnostic)") }
+                if AppRuntimeEnvironment.isSelfTestActive { SelfTest.diagnostic("TASK_HISTORY_DIAGNOSTIC: \(diagnostic)") }
                 else { Log.app.error("\(diagnostic, privacy: .public)") }
             }
             return
@@ -126,7 +126,7 @@ final class AgentTaskManager {
     /// Display-only retained source metadata. Empty is unknown/unavailable, never no effect.
     /// Uses only an injected store or the SAME already-loaded singleton; no receipt decode.
     func basedOnReferences(taskID: String) -> [ActionContextReference] {
-        guard historyReadFailure == nil, !SelfTest.isRunning || receiptStore != nil,
+        guard historyReadFailure == nil, !AppRuntimeEnvironment.isSelfTestActive || receiptStore != nil,
               let task = task(id: taskID), let durability = task.durability,
               durability.attempt > 0, let owner = durability.leaseOwner, !owner.isEmpty,
               let receipts = receiptStore ?? ActionReceiptStore.sharedIfLoaded,
@@ -207,7 +207,7 @@ final class AgentTaskManager {
     /// metadata, not an atomic lease. No execution path waits on this observation.
     /// Unknown health/effect coverage never becomes a stale verdict or retry authority.
     func workerHeartbeatObservation(taskID: String, now: Date = Date()) async -> TaskWorkerHeartbeatObservation? {
-        guard !SelfTest.isRunning || store.allowsHarnessPersistence,
+        guard !AppRuntimeEnvironment.isSelfTestActive || store.allowsHarnessPersistence,
               let binding = workerBinding(taskID: taskID) else { return nil }
         let session = running[taskID]?.acpSession
         let runtime: JSONRPCStdioObservation?
@@ -225,7 +225,7 @@ final class AgentTaskManager {
         if let receiptStore {
             receipts = receiptStore.currentSourceObservation(taskID: taskID, attempt: binding.attempt,
                 leaseOwner: binding.leaseOwner, receiptIDs: primary.durability?.receiptIDs ?? [])
-        } else if !SelfTest.isRunning {
+        } else if !AppRuntimeEnvironment.isSelfTestActive {
             receipts = ActionReceiptStore.shared.currentSourceObservation(taskID: taskID, attempt: binding.attempt,
                 leaseOwner: binding.leaseOwner, receiptIDs: primary.durability?.receiptIDs ?? [])
         } else { receipts = nil }
@@ -267,7 +267,7 @@ final class AgentTaskManager {
 
     func monitorTaskHeartbeats(now: Date) async {
         guard historyReadFailure == nil,
-              !SelfTest.isRunning || store.allowsHarnessPersistence else { return }
+              !AppRuntimeEnvironment.isSelfTestActive || store.allowsHarnessPersistence else { return }
         // Capture the SAME running map, not another registry or persisted owner PID.
         let bindings = running.keys.sorted().compactMap { workerBinding(taskID: $0) }
         for binding in bindings {
@@ -285,9 +285,9 @@ final class AgentTaskManager {
                 + " tool=" + observed.evidence.toolInFlight.rawValue
                 + " receipt=" + observed.evidence.receiptCreated.rawValue
             Log.app.debug("Task monitor: \(label, privacy: .public)")
-            if SelfTest.isRunning { heartbeatMonitorForTesting?(observed, label) }
+            if AppRuntimeEnvironment.isSelfTestActive { heartbeatMonitorForTesting?(observed, label) }
             let admitted = recordPeriodicHeartbeat(observed, session: session, now: now)
-            if SelfTest.isRunning { periodicHeartbeatForTesting?(binding, admitted) }
+            if AppRuntimeEnvironment.isSelfTestActive { periodicHeartbeatForTesting?(binding, admitted) }
         }
     }
 
@@ -296,7 +296,7 @@ final class AgentTaskManager {
     func recordPeriodicHeartbeat(_ observed: TaskWorkerHeartbeatObservation,
                                          session: ACPSession?, now: Date) -> Bool? {
         guard !Task.isCancelled, historyReadFailure == nil,
-              !SelfTest.isRunning || store.allowsHarnessPersistence,
+              !AppRuntimeEnvironment.isSelfTestActive || store.allowsHarnessPersistence,
               workerBinding(taskID: observed.binding.taskID) == observed.binding,
               let session, running[observed.binding.taskID]?.acpSession === session,
               observed.primary.outcome == .accepted, observed.primary.state == .running,
@@ -503,7 +503,7 @@ final class AgentTaskManager {
             tasks.removeFirst() // SAME synchronous insertion; retain the prior exact order.
             return false
         }
-        guard !SelfTest.isRunning else { return true }
+        guard !AppRuntimeEnvironment.isSelfTestActive else { return true }
         AgentActivityStore.shared.begin(task: task, title: task.objective)
         IslandState.shared.showBackgroundAgentWork(title: task.objective)
         return true
@@ -545,7 +545,7 @@ final class AgentTaskManager {
 
     /// Test-only retained SAME slot, including terminal rows; no filtered liveness claim.
     func retainsScheduledRunOwnerForTesting(taskID: String) -> Bool? {
-        guard SelfTest.isRunning, ["--selftest-task-worker-attempt", "--selftest-island"].contains(SelfTest.requested ?? ""),
+        guard AppRuntimeEnvironment.isSelfTestActive, ["--selftest-task-worker-attempt", "--selftest-island"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""),
               store.allowsHarnessPersistence else { return nil }
         guard let worker = running[taskID] else { return false }
         if case .scheduled = worker.handle { return true }
@@ -613,7 +613,7 @@ final class AgentTaskManager {
             task.failure = failure
         }
         guard admitted.primaryCommitted else { return false }
-        if !SelfTest.isRunning { AgentActivityStore.shared.finish(taskID: id, title: result ?? failure ?? "Finished") }
+        if !AppRuntimeEnvironment.isSelfTestActive { AgentActivityStore.shared.finish(taskID: id, title: result ?? failure ?? "Finished") }
         return true
     }
 
@@ -658,7 +658,7 @@ final class AgentTaskManager {
     /// Captures the SAME existing unbound operation for the confined late-return diagnostic.
     /// No admission, persistence or worker lifetime follows from this getter.
     func capturedACPTaskForTesting(id: String) -> Task<Void, Never>? {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-task-worker-attempt",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-task-worker-attempt",
               store.allowsHarnessPersistence, let row = task(id: id), isTypedOwner(row),
               row.backend == AgentBackendKind.acp.rawValue, row.scheduleID == nil,
               row.compatibilityCLI == nil, row.compatibilityCommand == nil,
@@ -667,7 +667,7 @@ final class AgentTaskManager {
     }
     /// SAME local Task, scoped fixture cleanup only; no liveness or effect authority.
     func capturedReceiptMutationWorkerForTesting(id: String) -> Task<Void, Never>? {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-task-worker-attempt",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-task-worker-attempt",
               store.allowsHarnessPersistence, let row = task(id: id),
               row.backend == AgentBackendKind.local.rawValue, row.source == "selftest", row.scheduleID == nil,
               ["filesystem.write", "filesystem.read", "create_event"].contains(row.tool ?? ""),
@@ -676,14 +676,14 @@ final class AgentTaskManager {
     }
 
     func capturedUnboundWorkerForTesting(id: String) -> Task<Void, Never>? {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-task-worker-attempt",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-task-worker-attempt",
               store.allowsHarnessPersistence, let row = task(id: id), !ownsWorkerAttempt(row),
               case .worker(let operation)? = running[id]?.handle else { return nil }
         return operation
     }
 
     var permitsTaskBridgeHarness: Bool {
-        SelfTest.isRunning && ["--selftest-voice-work-lifecycle", "--selftest-voice-turn-routing", "--selftest-voice-delivery", "--selftest-voice-duplex-work", "--selftest-island", "--selftest-task-recovery"].contains(SelfTest.requested ?? "") && store.allowsHarnessPersistence
+        AppRuntimeEnvironment.isSelfTestActive && ["--selftest-voice-work-lifecycle", "--selftest-voice-turn-routing", "--selftest-voice-delivery", "--selftest-voice-duplex-work", "--selftest-island", "--selftest-task-recovery"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? "") && store.allowsHarnessPersistence
     }
 
     @discardableResult
@@ -700,7 +700,7 @@ final class AgentTaskManager {
             tasks.removeAll { $0.id == task.id }
             return false
         }
-        if !SelfTest.isRunning {
+        if !AppRuntimeEnvironment.isSelfTestActive {
             AgentActivityStore.shared.begin(task: task, title: objective)
             IslandState.shared.showBackgroundAgentWork(title: objective)
         }
@@ -803,7 +803,7 @@ final class AgentTaskManager {
     }
     func continueRecoveredRead(id: UUID, displayedRevision: Int, agent: RealtimeAgent,
                                bridge: TaskBridge, sessionID: UUID) -> Task<AgentTurn, Never>? {
-        guard historyReadFailure == nil, !SelfTest.isRunning || bridge.permitsHarness,
+        guard historyReadFailure == nil, !AppRuntimeEnvironment.isSelfTestActive || bridge.permitsHarness,
               running[id.uuidString] == nil, let shown = task(id: id.uuidString),
               canRequestRecoveredRead(shown), shown.revision == displayedRevision,
               let history = try? store.recoveredReadHistory(),
@@ -816,7 +816,7 @@ final class AgentTaskManager {
         guard Darwin.kill(pid, 0) == -1, errno == ESRCH else { return nil }
         let receiptOwner: ActionReceiptStore
         if let receiptStore { receiptOwner = receiptStore }
-        else { guard !SelfTest.isRunning else { return nil }; receiptOwner = .shared }
+        else { guard !AppRuntimeEnvironment.isSelfTestActive else { return nil }; receiptOwner = .shared }
         // This SAME file fingerprint covers retained receipts from every read attempt.
         // Its bound observation still names only the latest attempt, including an empty group.
         let latestIDs = d.receiptIDs.filter { value in

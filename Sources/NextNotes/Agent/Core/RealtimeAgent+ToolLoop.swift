@@ -358,7 +358,7 @@ extension RealtimeAgent {
         // `--selftest-realtime` calls `handle` with a named harness and
         // expects a delegated reply. It cannot press the card. ACP confirm
         // tests `voiceEntryAction` + the gate directly instead.
-        if SelfTest.isRunning { return .continueHandle }
+        if AppRuntimeEnvironment.isSelfTestActive { return .continueHandle }
 
         let outcome = await ACPConfirmationGate.shared.request(choice, utterance: utterance)
         switch ACPConfirmation.entryAction(choice, outcome: outcome) {

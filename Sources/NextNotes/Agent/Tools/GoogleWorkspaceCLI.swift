@@ -231,7 +231,7 @@ actor GoogleWorkspaceCLI {
         let temporary = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL
         let admitted = executable.resolvingSymlinksInPath().standardizedFileURL
         var directory: ObjCBool = false
-        guard SelfTest.isRunning, ["--selftest-task-worker-attempt", "--selftest-gws", "--selftest-mac-accounts"].contains(SelfTest.requested ?? ""),
+        guard AppRuntimeEnvironment.isSelfTestActive, ["--selftest-task-worker-attempt", "--selftest-gws", "--selftest-mac-accounts"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""),
               safe.path.hasPrefix(temporary.path + "/"), !safe.pathComponents.contains("Application Support"),
               FileManager.default.fileExists(atPath: safe.path, isDirectory: &directory), directory.boolValue,
               admitted.path == executable.standardizedFileURL.path,
@@ -253,15 +253,15 @@ actor GoogleWorkspaceCLI {
         }
         // These fixture checks never discover or start the owner's Google setup. Explicit
         // isolated executables return above, preserving the real spawn/exit-code test seam.
-        if SelfTest.isRunning, [
+        if AppRuntimeEnvironment.isSelfTestActive, [
             "--selftest-mac-accounts", "--selftest-google-connect", "--selftest-settings",
             "--selftest-capability-manifest", "--selftest-ui-strings", "--selftest-store-isolation",
             "--selftest-task-worker-attempt",
-        ].contains(SelfTest.requested ?? "") || (
-            SelfTest.requested == "--selftest-gws" && SelfTest.value(after: "--gws-fixture-root") != nil
+        ].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? "") || (
+            AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-gws" && SelfTest.value(after: "--gws-fixture-root") != nil
         ) { return nil }
         // The fixture Settings pane must not launch an owner-auth or login-shell probe.
-        guard SelfTest.requested != "--selftest-settings-sheet" else { return nil }
+        guard AppRuntimeEnvironment.requestedSelfTestFlag != "--selftest-settings-sheet" else { return nil }
         if let cachedPath, FileManager.default.isExecutableFile(atPath: cachedPath.path) {
             return cachedPath
         }

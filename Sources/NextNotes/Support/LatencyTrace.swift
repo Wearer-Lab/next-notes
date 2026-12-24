@@ -427,8 +427,8 @@ struct LatencyTrace: Sendable {
         // the process are a writer's work, and the actor that ended a voice span is
         // usually the main actor.
         store.recordAsync(span)
-        if SelfTest.requested == "--selftest-voice-pipeline"
-            || SelfTest.requested == "--selftest-voice-latency" {
+        if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-pipeline"
+            || AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-latency" {
             let summary = "VOICE_PIPELINE_SPAN=\(span.name.rawValue) "
                 + "\(String(format: "%.3f", span.durationSeconds))s \(span.note ?? "")"
             Task { @MainActor in SelfTest.diagnostic(summary) }

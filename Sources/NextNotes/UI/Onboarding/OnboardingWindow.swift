@@ -225,7 +225,7 @@ enum OnboardingPresenter {
     static func presentIfNeeded(controller: DictationController) {
         guard OnboardingPolicy.shouldPresent(
             hasCompleted: OnboardingModel.shared.isComplete,
-            isSelfTest: SelfTest.isRunning
+            isSelfTest: AppRuntimeEnvironment.isSelfTestActive
         ) else { return }
         windows.show(controller: controller)
     }

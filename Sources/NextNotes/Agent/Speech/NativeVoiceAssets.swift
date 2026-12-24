@@ -15,7 +15,7 @@ enum NativeVoiceAssets {
     // The headless runner owns and removes one model, and independently monitors
     // actual free disk. Ordinary downloads retain the existing 4 GiB reserve.
     @MainActor static var downloadReserve: Int64 {
-        benchmarkRoot != nil && SelfTest.requested == "--selftest-tts-benchmark"
+        benchmarkRoot != nil && AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-tts-benchmark"
             ? 2 * 1_024 * 1_024 * 1_024 : ModelDownloader.minimumFreeBytesAfterDownload
     }
     @MainActor static func isPresent(_ spec: ModelSpec) -> Bool {

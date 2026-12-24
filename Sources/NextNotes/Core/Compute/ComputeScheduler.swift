@@ -280,7 +280,7 @@ actor ComputeScheduler: ComputeScheduling {
 
     /// Test-only observation of the existing registered parked wait, not a lane grant.
     func hasCheckpointWaiterForTesting(_ workClass: WorkClass) -> Bool {
-        guard SelfTest.isRunning else { return false }
+        guard AppRuntimeEnvironment.isSelfTestActive else { return false }
         return parked.contains { $0.workClass == workClass && resumeWaiters[$0.id] != nil }
     }
 

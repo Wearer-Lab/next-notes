@@ -17,7 +17,7 @@ final class ModelPassRecorder: @unchecked Sendable {
     /// Immutable identity for explicitly requested copied-fixture diagnostics only.
     /// This neither snapshots mutable usage nor creates another recorder/history.
     var replayIdentity: (feature: String, pass: String)? {
-        SelfTest.isRunning ? (feature.rawValue, pass) : nil
+        AppRuntimeEnvironment.isSelfTestActive ? (feature.rawValue, pass) : nil
     }
 
     /// Correlation for a pass whose call site cannot thread ids through directly. A routine's

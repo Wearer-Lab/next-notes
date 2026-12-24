@@ -87,7 +87,7 @@ final class MacAccounts: MacWorkspace, Sendable {
     /// The real Mac under the app; an inert one under a self-test, so no test run reads the
     /// owner's mail or calendar by accident. `--selftest-mac-accounts-live` is the one that does.
     static let shared: MacAccounts = {
-        if SelfTest.isRunning, SelfTest.requested != "--selftest-mac-accounts-live" {
+        if AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag != "--selftest-mac-accounts-live" {
             return MacAccounts(
                 mailRoot: FileManager.default.temporaryDirectory.appendingPathComponent("NextNotesNoMail-\(ProcessInfo.processInfo.processIdentifier)"),
                 calendar: InertMacCalendar(), script: InertScriptRunner())

@@ -35,7 +35,7 @@ enum OnboardingModelResume {
 
     /// Called once, from `applicationDidFinishLaunching`.
     static func start() {
-        guard !SelfTest.isRunning, observer == nil else { return }
+        guard !AppRuntimeEnvironment.isSelfTestActive, observer == nil else { return }
         observer = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification,
             object: nil,
@@ -56,7 +56,7 @@ enum OnboardingModelResume {
         let now = Date()
         guard shouldResume(
             wasPromised: OnboardingModel.shared.hasPromisedTheAssistant,
-            isSelfTest: SelfTest.isRunning,
+            isSelfTest: AppRuntimeEnvironment.isSelfTestActive,
             // Any installed brain, not only the built-in file: someone who has since
             // installed and activated a different model from the library has already
             // kept the promise this screen made, and the stalled built-in transfer is

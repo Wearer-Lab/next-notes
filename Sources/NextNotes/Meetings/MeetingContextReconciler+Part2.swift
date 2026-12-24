@@ -278,7 +278,7 @@ extension MeetingContextReconciler {
     /// Actual optional producer paths with private pressure state and scripted inference.
     @MainActor
     static func runResourceAdmissionSelfTest(log: (String) -> Void) async -> Bool {
-        guard SelfTest.isRunning, Settings.shared.usesHarnessPreferencesForTesting else {
+        guard AppRuntimeEnvironment.isSelfTestActive, Settings.shared.usesHarnessPreferencesForTesting else {
             log("MEETING_RECONCILE_RESOURCE_WRONG: isolated preferences required")
             return false
         }

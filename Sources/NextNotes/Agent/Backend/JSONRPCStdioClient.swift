@@ -57,7 +57,7 @@ final class JSONRPCStdioClient: @unchecked Sendable {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: command)
         process.arguments = arguments
-        if SelfTest.isRunning, command == AgentStdioFixtures.python, let script = arguments.first {
+        if AppRuntimeEnvironment.isSelfTestActive, command == AgentStdioFixtures.python, let script = arguments.first {
             // Foundation creates the fixture in macOS's per-user temp directory.
             // Give the Python peer the same root when the test launcher has its own TMPDIR.
             let temporary = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()

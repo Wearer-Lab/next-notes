@@ -94,7 +94,7 @@ final class RealtimeAgent {
     /// Uninjected harness turns retain their existing no-dispatch behavior.
     @ObservationIgnored var taskManagerForTesting: AgentTaskManager?
     var readsRunWithoutAsking: Bool {
-        if SelfTest.isRunning, let override = readApprovalOverrideForTesting { return override }
+        if AppRuntimeEnvironment.isSelfTestActive, let override = readApprovalOverrideForTesting { return override }
         return Settings.shared.agentAutoRunReadTools
     }
 
@@ -401,7 +401,7 @@ final class RealtimeAgent {
         guard currentTurnSource == .text, readsRunWithoutAsking,
               KnowledgeAskRouting.isLibraryQuestion(question), KnowledgeToolGate.isAvailable,
               !AgentDirectIntent.hasInstructionBeyondLibraryLookup(question) else { return nil }
-        let context = SelfTest.requested == "--selftest-ask"
+        let context = AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-ask"
             ? knowledgeContextForTesting : nil
         var answer: KnowledgeAnswer?
         let owner = currentGeneration
@@ -477,7 +477,7 @@ final class RealtimeAgent {
     func handle(_ utterance: String, source: AgentUtteranceSource,
                 turnID: UUID? = nil, turn: TurnID? = nil) async -> AgentTurn {
         if source == .voice {
-            if SelfTest.isRunning, VoiceConversationCoordinator.shared.streamForTesting == nil,
+            if AppRuntimeEnvironment.isSelfTestActive, VoiceConversationCoordinator.shared.streamForTesting == nil,
                !VoiceRealModelSelfTests.isRunning {
                 print("VOICE_LEGACY_PATH_REACHED: \(String(utterance.prefix(60)))")
                 SelfTest.failed = true
@@ -501,13 +501,13 @@ final class RealtimeAgent {
         }
 
         if source == .text, self === RealtimeAgent.shared, !isTypedWorker,
-           !SelfTest.isRunning || typedTaskBridgeForTesting != nil {
+           !AppRuntimeEnvironment.isSelfTestActive || typedTaskBridgeForTesting != nil {
             let choice = AgentHarnessRouter.shared.choose(for: text)
             if case .toolLoop = AgentTurnIntent.resolve(text, choice: choice,
                 hasConversationContext: AgentSession.shared.hasPriorAssistantTurn) {
-                let bridge = SelfTest.isRunning ? typedTaskBridgeForTesting : TaskBridge.shared
+                let bridge = AppRuntimeEnvironment.isSelfTestActive ? typedTaskBridgeForTesting : TaskBridge.shared
                 if let bridge { return await bridge.runTypedObjective(text, agent: self) }
-                if SelfTest.isRunning { return AgentTurn(reply: "The typed test has no isolated task owner.", delegated: false) }
+                if AppRuntimeEnvironment.isSelfTestActive { return AgentTurn(reply: "The typed test has no isolated task owner.", delegated: false) }
             }
         }
         generation += 1
@@ -808,7 +808,7 @@ final class RealtimeAgent {
     ) -> AgentTurn {
         let intent = AgentHarnessRouter.intent(for: text)
         let backend = choice.backend
-        let manager = SelfTest.isRunning ? taskManagerForTesting : AgentTaskManager.shared
+        let manager = AppRuntimeEnvironment.isSelfTestActive ? taskManagerForTesting : AgentTaskManager.shared
         if let manager {
             let task = manager.submit(
                 objective: text,
@@ -838,7 +838,7 @@ final class RealtimeAgent {
         onReturn: (@MainActor @Sendable (AgentTurn) -> Void)? = nil) -> Task<AgentTurn, Never> {
         ACPConfirmationGate.shared.cancel()
         RealtimeAudioSession.shared.noteUserSpeech()
-        if SelfTest.isRunning { typedTaskBridgeForTesting?.stopTypedReplyOutput() }
+        if AppRuntimeEnvironment.isSelfTestActive { typedTaskBridgeForTesting?.stopTypedReplyOutput() }
         else { AgentTaskManager.sharedIfLoaded?.stopTypedReplyOutput(sessionID: AgentSession.shared.sessionID) }
         return Task { @MainActor in
             let turn = await self.handleLive(text, source: .text)

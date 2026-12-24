@@ -505,7 +505,7 @@ enum MeetingContextReconciler {
         /// Diagnostic schema verdict, separate from parse's valid-no-refinements nil.
         /// Reuses the actual payload decoder; never called by production processing.
         static func payloadDecodesForTesting(_ text: String) -> Bool {
-            guard SelfTest.isRunning, let data = jsonObject(in: text) else { return false }
+            guard AppRuntimeEnvironment.isSelfTestActive, let data = jsonObject(in: text) else { return false }
             return (try? JSONDecoder().decode(ModelPayload.self, from: data)) != nil
         }
 

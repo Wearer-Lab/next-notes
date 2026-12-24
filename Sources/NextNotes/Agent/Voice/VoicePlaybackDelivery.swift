@@ -13,13 +13,13 @@ final class VoicePlaybackDelivery {
     static let shared = VoicePlaybackDelivery()
     private var injectedOutput: OutputScheduler?
     func installOutputForTesting(_ output: OutputScheduler?) -> Bool {
-        guard SelfTest.isRunning, ["--selftest-voice-delivery", "--selftest-voice-turn-routing", "--selftest-island", "--selftest-voice-duplex-work"].contains(SelfTest.requested ?? ""),
+        guard AppRuntimeEnvironment.isSelfTestActive, ["--selftest-voice-delivery", "--selftest-voice-turn-routing", "--selftest-island", "--selftest-voice-duplex-work"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""),
               output?.permitsHarness != false else { return false }
         injectedOutput = output
         return true
     }
     var installedOutputForTesting: OutputScheduler? {
-        guard SelfTest.isRunning, ["--selftest-voice-delivery", "--selftest-voice-turn-routing", "--selftest-island", "--selftest-voice-duplex-work"].contains(SelfTest.requested ?? ""),
+        guard AppRuntimeEnvironment.isSelfTestActive, ["--selftest-voice-delivery", "--selftest-voice-turn-routing", "--selftest-island", "--selftest-voice-duplex-work"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""),
               injectedOutput?.permitsHarness != false else { return nil }
         return injectedOutput
     }

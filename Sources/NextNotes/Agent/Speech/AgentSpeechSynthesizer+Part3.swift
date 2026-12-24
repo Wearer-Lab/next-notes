@@ -35,7 +35,7 @@ final class AVSpeechBacking: NSObject, AgentSpeechBacking, AVSpeechSynthesizerDe
     var rawCompletionDeferralForTesting:
         (@Sendable (RawApplePlayedNotice, @escaping @Sendable () -> Void) -> Void)?
     var timelineEnabled: Bool {
-        onResumePlaybackAcknowledged != nil || (SelfTest.isRunning && timelineObserverForTesting != nil)
+        onResumePlaybackAcknowledged != nil || (AppRuntimeEnvironment.isSelfTestActive && timelineObserverForTesting != nil)
     }
     var currentResumePhase: UInt64? {
         let phase = timelinePhase.value.load(ordering: .acquiring)
@@ -179,7 +179,7 @@ final class AVSpeechBacking: NSObject, AgentSpeechBacking, AVSpeechSynthesizerDe
                     completionHandler: Self.makeTimelineCompletion(for: self,
                         buffer: observation, phase: timelinePhase,
                         interceptor: nativeCompletionInterceptorForTesting,
-                        rawDeferral: SelfTest.isRunning ? rawCompletionDeferralForTesting : nil))
+                        rawDeferral: AppRuntimeEnvironment.isSelfTestActive ? rawCompletionDeferralForTesting : nil))
             } else {
                 player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) {
                     [weak self] _ in
@@ -305,7 +305,7 @@ final class AVSpeechBacking: NSObject, AgentSpeechBacking, AVSpeechSynthesizerDe
             cursor: cursor, checkpointBefore: before, checkpointAfter: timelineCheckpoint,
             currentOwner: current, candidate: candidate))
         if let receipt = qualifiedResumeReceipt(packet, cursor: cursor) {
-            if SelfTest.isRunning { resumeProofObserverForTesting?(receipt) }
+            if AppRuntimeEnvironment.isSelfTestActive { resumeProofObserverForTesting?(receipt) }
             onResumePlaybackAcknowledged?(receipt)
         }
         // Never suppress the existing drain bookkeeping for an unusable packet.

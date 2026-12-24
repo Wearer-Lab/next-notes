@@ -27,21 +27,21 @@ final class AgentSpeechSynthesizer {
     /// Exact existing Apple backing only; nil/default, SelfTest-only diagnostic.
     var appleTimelineObserverForTesting: (@MainActor (ApplePlaybackTimelineObservation) -> Void)? {
         get { systemBacking.timelineObserverForTesting }
-        set { if SelfTest.isRunning { systemBacking.timelineObserverForTesting = newValue } }
+        set { if AppRuntimeEnvironment.isSelfTestActive { systemBacking.timelineObserverForTesting = newValue } }
     }
     var appleNativeCompletionInterceptorForTesting:
         (@Sendable (ApplePlaybackNativeObservation, @escaping @Sendable () -> Void) -> Void)? {
         get { systemBacking.nativeCompletionInterceptorForTesting }
-        set { if SelfTest.isRunning { systemBacking.nativeCompletionInterceptorForTesting = newValue } }
+        set { if AppRuntimeEnvironment.isSelfTestActive { systemBacking.nativeCompletionInterceptorForTesting = newValue } }
     }
     var appleRawCompletionDeferralForTesting:
         (@Sendable (RawApplePlayedNotice, @escaping @Sendable () -> Void) -> Void)? {
         get { systemBacking.rawCompletionDeferralForTesting }
-        set { if SelfTest.isRunning { systemBacking.rawCompletionDeferralForTesting = newValue } }
+        set { if AppRuntimeEnvironment.isSelfTestActive { systemBacking.rawCompletionDeferralForTesting = newValue } }
     }
     var appleResumeProofObserverForTesting: (@MainActor (AppleResumePlaybackReceipt) -> Void)? {
         get { systemBacking.resumeProofObserverForTesting }
-        set { if SelfTest.isRunning { systemBacking.resumeProofObserverForTesting = newValue } }
+        set { if AppRuntimeEnvironment.isSelfTestActive { systemBacking.resumeProofObserverForTesting = newValue } }
     }
     let pocketBacking = PocketSpeechBacking()
     let pocketSourceBacking = PocketSourceSpeechBacking()
@@ -90,7 +90,7 @@ final class AgentSpeechSynthesizer {
     // preparation availability without loading or changing the chosen voice.
     var pocketReadinessForTesting: Bool?
     var pocketIsReady: Bool {
-        if SelfTest.isRunning, let pocketReadinessForTesting { return pocketReadinessForTesting }
+        if AppRuntimeEnvironment.isSelfTestActive, let pocketReadinessForTesting { return pocketReadinessForTesting }
         return PocketAgentVoice.shared.isReady
     }
     /// Called on the backing's first output acknowledgement. Pocket reports
@@ -194,7 +194,7 @@ final class AgentSpeechSynthesizer {
         }
         // Scripted speech tests install their backing after construction. Real audio
         // probes explicitly prepare their engine; startup must not load models here.
-        if !SelfTest.isRunning {
+        if !AppRuntimeEnvironment.isSelfTestActive {
             switch Settings.shared.agentVoiceEngine {
             case "phonon": Task { await NativeAgentVoice.phonon.prepare() }
             case "pocket": Task { await PocketAgentVoice.shared.prepare() }
@@ -284,7 +284,7 @@ final class AgentSpeechSynthesizer {
     /// What `prepareForStream` picks. A self-test may name the engine instead of the
     /// person; nothing else may.
     static var selectedEngine: String {
-        if SelfTest.isRunning, let override = AgentSpeechSynthesizer.shared.engineOverrideForTesting {
+        if AppRuntimeEnvironment.isSelfTestActive, let override = AgentSpeechSynthesizer.shared.engineOverrideForTesting {
             return override
         }
         return Settings.shared.agentVoiceEngine
@@ -302,7 +302,7 @@ final class AgentSpeechSynthesizer {
     }
 
     var isPocketProbePlayback: Bool {
-        Self.pocketProbeRequested(requested: SelfTest.requested, arguments: CommandLine.arguments)
+        Self.pocketProbeRequested(requested: AppRuntimeEnvironment.requestedSelfTestFlag, arguments: CommandLine.arguments)
             && (backing as AnyObject) === pocketBacking
     }
 
@@ -427,7 +427,7 @@ final class AgentSpeechSynthesizer {
     func preparePersistentPocketPlayback(
         fixedWAVOverride: (any AgentSpeechBacking)? = nil
     ) throws {
-        guard SelfTest.isRunning else { return }
+        guard AppRuntimeEnvironment.isSelfTestActive else { return }
 
         if let fixedWAVOverride {
             endPersistentPocketPlayback()
@@ -699,7 +699,7 @@ final class AgentSpeechSynthesizer {
     }
 
     static func runPocketReadinessSelfTest() -> [String] {
-        guard SelfTest.isRunning else { return ["voice readiness: diagnostic admission missing"] }
+        guard AppRuntimeEnvironment.isSelfTestActive else { return ["voice readiness: diagnostic admission missing"] }
         let synth = AgentSpeechSynthesizer.shared
         let savedEngine = synth.engineOverrideForTesting
         let savedReadiness = synth.pocketReadinessForTesting
@@ -776,7 +776,7 @@ final class AgentSpeechSynthesizer {
     /// dataPlayedBack receipts, and clause drain without disturbing the room.
     static func runLiveSuspendSelfTest() async -> (Bool, String) {
         let synth = AgentSpeechSynthesizer.shared
-        let pocketProbe = pocketProbeRequested(requested: SelfTest.requested, arguments: CommandLine.arguments)
+        let pocketProbe = pocketProbeRequested(requested: AppRuntimeEnvironment.requestedSelfTestFlag, arguments: CommandLine.arguments)
         if CommandLine.arguments.contains("--voice-test-pocket") && !pocketProbe {
             return (false, "VOICE_SUSPEND_FAILED: Pocket modifier requires this diagnostic alone")
         }

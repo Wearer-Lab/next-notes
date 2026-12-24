@@ -255,7 +255,7 @@ struct FakeKnowledgeEmbedder: SynchronousKnowledgeEmbedder {
 enum KnowledgeEmbedders {
     static func live(_ choice: KnowledgeEmbedderChoice) -> (any KnowledgeEmbedder)? {
         // A self-test never loads the user's downloaded models; it hands in a fake.
-        guard !SelfTest.isRunning else { return nil }
+        guard !AppRuntimeEnvironment.isSelfTestActive else { return nil }
         switch choice {
         case .none:
             return nil

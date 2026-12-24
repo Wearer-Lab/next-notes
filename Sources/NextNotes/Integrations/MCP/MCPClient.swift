@@ -86,7 +86,7 @@ final class MCPClientStore {
     private(set) var lastAnnotations: [String: [String: String]] = [:]
 
     static var fileURL: URL {
-        if SelfTest.requested == "--selftest-settings-sheet" {
+        if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-settings-sheet" {
             let root = SelfTest.checkedSettingsFixturePath(FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true))
             return SelfTest.checkedSettingsFixturePath(root.appendingPathComponent("mcp-servers.json"))

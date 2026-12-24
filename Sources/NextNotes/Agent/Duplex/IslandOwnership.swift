@@ -29,7 +29,7 @@ struct IslandTaskIndicator: Equatable, Sendable {
         return false
     }
     static func resetCountersForTesting() {
-        guard SelfTest.isRunning else { return }
+        guard AppRuntimeEnvironment.isSelfTestActive else { return }
         rejected.removeAll(); workerAttempts.removeAll()
     }
 }

@@ -103,7 +103,7 @@ final class AgentHarnessRouter {
     var availabilityProbe: ((String) -> Bool)?
 
     static var fileURL: URL {
-        if SelfTest.requested == "--selftest-settings-sheet" {
+        if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-settings-sheet" {
             let root = SelfTest.checkedSettingsFixturePath(FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true))
             return SelfTest.checkedSettingsFixturePath(root.appendingPathComponent("agent-harness-history.json"))
@@ -112,7 +112,7 @@ final class AgentHarnessRouter {
     }
 
     private init() {
-        if SelfTest.isRunning, SelfTest.requested != "--selftest-settings-sheet" {
+        if AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag != "--selftest-settings-sheet" {
             persistEnabled = false
             return // Every diagnostic stays isolated BEFORE any owner history lookup.
         }
@@ -177,7 +177,7 @@ final class AgentHarnessRouter {
     }
 
     func restorePersistence() {
-        if SelfTest.isRunning, SelfTest.requested != "--selftest-settings-sheet" {
+        if AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag != "--selftest-settings-sheet" {
             resetForTesting(); return
         }
         persistEnabled = true
@@ -265,7 +265,7 @@ final class AgentHarnessRouter {
 
     /// Exact diagnostic ownership/state proof; no history snippets or paths are logged.
     func settingsSheetIsolationFailures() -> [String] {
-        guard SelfTest.requested == "--selftest-settings-sheet" else { return ["Wrong harness fixture scope"] }
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-settings-sheet" else { return ["Wrong harness fixture scope"] }
         let expected = SelfTest.checkedSettingsFixturePath(FileManager.default.temporaryDirectory
             .appendingPathComponent("NextNotesSelfTest-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true))
             .appendingPathComponent("agent-harness-history.json")
@@ -286,7 +286,7 @@ final class AgentHarnessRouter {
             lastChoice = choice
             return choice
         }
-        let available = SelfTest.requested == "--selftest-settings-sheet"
+        let available = AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-settings-sheet"
             ? false : (availabilityProbe?(id.acpCLI) ?? ACPAgentBackend.isOnPATH(id.acpCLI))
         let note = available
             ? ""

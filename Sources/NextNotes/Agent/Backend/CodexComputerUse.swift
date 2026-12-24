@@ -231,8 +231,8 @@ enum CodexComputerUse {
             // this turn reach a hand-off at all", which is answerable on a Mac with no Codex
             // installed, and the override stands in for the launch so a test neither needs
             // nor runs the real CLI. Zero and nil in production.
-            if SelfTest.isRunning { handOffsForTesting += 1 }
-            let standIn = SelfTest.isRunning ? runOverrideForTesting : nil
+            if AppRuntimeEnvironment.isSelfTestActive { handOffsForTesting += 1 }
+            let standIn = AppRuntimeEnvironment.isSelfTestActive ? runOverrideForTesting : nil
             if let standIn {
                 outcome = .done(try await standIn(prompt))
             } else {

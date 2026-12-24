@@ -17,7 +17,7 @@ enum VoiceTurnAssets {
     static let smartRevision = "v3.1-f766f81-coreml-r1"
     static let sileroRevision = "b419383c55c110e2c9271fa6ee0ea83d03c70d96"
     static var root: URL {
-        if SelfTest.isRunning, let supplied = SelfTest.value(after: "--turn-model-root") {
+        if AppRuntimeEnvironment.isSelfTestActive, let supplied = SelfTest.value(after: "--turn-model-root") {
             let url = URL(fileURLWithPath: supplied).standardizedFileURL.resolvingSymlinksInPath()
             // Explicit fixture ownership; never adopt an owner's model directory.
             if FileManager.default.fileExists(atPath: url.appendingPathComponent(".nextnotes-turn-fixture").path) {

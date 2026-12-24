@@ -66,7 +66,7 @@ final class MacAccountModel {
     var isConnected: Bool { step == .ready }
 
     func refresh() async {
-        guard !SelfTest.isRunning else { return }
+        guard !AppRuntimeEnvironment.isSelfTestActive else { return }
         setup = await MacAccounts.shared.setup()
     }
 

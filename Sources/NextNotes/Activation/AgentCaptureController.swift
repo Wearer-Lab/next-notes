@@ -203,8 +203,8 @@ final class CaptureVoiceActivityInput: @unchecked Sendable {
         self.captureID = captureID
         self.callback = callback
         active = captureID != nil
-        if SelfTest.isRunning && skipModelForTesting { return }
-        let offline = SelfTest.isRunning
+        if AppRuntimeEnvironment.isSelfTestActive && skipModelForTesting { return }
+        let offline = AppRuntimeEnvironment.isSelfTestActive
         loadTask = Task.detached(priority: .utility) { [self] in
             await retiring?.value
             do {
@@ -471,7 +471,7 @@ final class CaptureVoiceActivityInput: @unchecked Sendable {
     /// The real ingest owns the window. This isolated test skips only model
     /// construction and observes its actual PCM/state before native submission.
     static func windowGenerationSelfTestFailures() async -> [String] {
-        guard SelfTest.isRunning else { return ["VAD window fixture requires self-test mode"] }
+        guard AppRuntimeEnvironment.isSelfTestActive else { return ["VAD window fixture requires self-test mode"] }
         guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32,
             sampleRate: 16_000, channels: 1, interleaved: false),
             let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 160),
@@ -536,7 +536,7 @@ final class CaptureVoiceActivityInput: @unchecked Sendable {
         return failures
     }
     func nativeManagerForResidentTesting() -> VadManager? {
-        guard SelfTest.requested == "--selftest-voice-turns",
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-turns",
               CommandLine.arguments.contains("--voice-duck-resident") else { return nil }
         lock.lock()
         defer { lock.unlock() }
@@ -544,7 +544,7 @@ final class CaptureVoiceActivityInput: @unchecked Sendable {
     }
 
     func holdProbeForResidentTesting(_ hold: VoiceInputProducerProbe) {
-        guard SelfTest.requested == "--selftest-voice-turns",
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-turns",
               CommandLine.arguments.contains("--voice-duck-resident") else { return }
         lock.lock()
         let predecessor = probeTask
@@ -556,7 +556,7 @@ final class CaptureVoiceActivityInput: @unchecked Sendable {
     }
 
     func resetSamplesForTesting() {
-        guard SelfTest.isRunning else { return }
+        guard AppRuntimeEnvironment.isSelfTestActive else { return }
         lock.lock()
         samples.removeAll()
         newSamples = 0
@@ -789,7 +789,7 @@ final class AgentCaptureController {
     var modelConversationID: UUID?
 
     func begin() async {
-        await beginSession(captureAudio: !SelfTest.isRunning)
+        await beginSession(captureAudio: !AppRuntimeEnvironment.isSelfTestActive)
     }
 
     var wakeConfirmationPending = false

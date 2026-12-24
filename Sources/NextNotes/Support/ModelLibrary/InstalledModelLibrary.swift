@@ -123,7 +123,7 @@ final class InstalledModelLibrary {
     private(set) static weak var sharedIfLoaded: InstalledModelLibrary?
     static let shared: InstalledModelLibrary = {
         let library = InstalledModelLibrary(
-        manifestURL: SelfTest.requested == "--selftest-settings-sheet"
+        manifestURL: AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-settings-sheet"
             ? SelfTest.checkedSettingsFixturePath(FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true))
                 .appendingPathComponent("Models/library.json") : nil,
@@ -143,14 +143,14 @@ final class InstalledModelLibrary {
     /// suite was seeded with it — read-only; every write still lands in the suite. A real
     /// run keeps `.standard`.
     private static var sharedDefaults: UserDefaults {
-        SelfTest.isRunning ? SelfTestHarnessDefaults.shared : .standard
+        AppRuntimeEnvironment.isSelfTestActive ? SelfTestHarnessDefaults.shared : .standard
     }
 
     /// The adopter the process-wide library gets. Nil under the harness unless the flag
     /// asked to read the real selection, so a test can never be handed whatever the owner
     /// of this Mac has selected.
     private static var sharedRuntimeAdopter: (@Sendable (InstalledLocalModel?) async -> Void)? {
-        guard !SelfTest.isRunning || SelfTest.allowsSavedModelSelection else { return nil }
+        guard !AppRuntimeEnvironment.isSelfTestActive || SelfTest.allowsSavedModelSelection else { return nil }
         return { await NotesModelRuntime.shared.useInstalledModel($0) }
     }
 
@@ -246,7 +246,7 @@ final class InstalledModelLibrary {
             }
         }
         self.isolatesBuiltInForTerminationTesting = isolatesBuiltInForTerminationTesting
-        if SelfTest.requested == "--selftest-settings-sheet" {
+        if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-settings-sheet" {
             let root = SelfTest.checkedSettingsFixturePath(FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true))
             self.manifestURL = SelfTest.checkedSettingsFixturePath(manifestURL
@@ -254,8 +254,8 @@ final class InstalledModelLibrary {
         } else {
             self.manifestURL = manifestURL ?? ModelSpec.directory.appendingPathComponent("library.json")
         }
-        self.defaults = SelfTest.requested == "--selftest-settings-sheet" ? SelfTestHarnessDefaults.shared : defaults
-        self.runtimeAdopter = SelfTest.requested == "--selftest-settings-sheet" ? nil : runtimeAdopter
+        self.defaults = AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-settings-sheet" ? SelfTestHarnessDefaults.shared : defaults
+        self.runtimeAdopter = AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-settings-sheet" ? nil : runtimeAdopter
         self.activeAgentModelID = self.defaults.string(forKey: Self.activeDefaultsKey)
             ?? Self.builtInID
         refresh()
@@ -271,7 +271,7 @@ final class InstalledModelLibrary {
     // MARK: - Reading
 
     func settingsSheetIsolationFailures() -> [String] {
-        guard SelfTest.requested == "--selftest-settings-sheet" else { return ["Wrong model library fixture scope"] }
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-settings-sheet" else { return ["Wrong model library fixture scope"] }
         let expected = SelfTest.checkedSettingsFixturePath(FileManager.default.temporaryDirectory
             .appendingPathComponent("NextNotesSelfTest-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true))
             .appendingPathComponent("Models/library.json")
@@ -340,7 +340,7 @@ final class InstalledModelLibrary {
             try Task.checkCancellation()
             guard loadManifest().first(where: { $0.id == candidate.id }) == candidate else { continue }
             let stamp = try VerifiedModelArtifact.FileStamp.read(candidate.fileURL)
-            if SelfTest.isRunning { try await beforeArtifactVerificationForTesting?(candidate) }
+            if AppRuntimeEnvironment.isSelfTestActive { try await beforeArtifactVerificationForTesting?(candidate) }
             try Task.checkCancellation()
             guard loadManifest().first(where: { $0.id == candidate.id }) == candidate,
                   (try? VerifiedModelArtifact.FileStamp.read(candidate.fileURL)) == stamp else {
@@ -353,7 +353,7 @@ final class InstalledModelLibrary {
             } catch ModelDownloadError.invalidChecksum {
                 // A different artifact is not adoption. Preserve it and check other
                 // candidates; mutation during the pass must abort rather than start a fetch.
-                if SelfTest.isRunning { try await afterArtifactVerificationForTesting?(candidate) }
+                if AppRuntimeEnvironment.isSelfTestActive { try await afterArtifactVerificationForTesting?(candidate) }
                 try Task.checkCancellation()
                 guard loadManifest().first(where: { $0.id == candidate.id }) == candidate,
                       (try? VerifiedModelArtifact.FileStamp.read(candidate.fileURL)) == stamp else {
@@ -361,7 +361,7 @@ final class InstalledModelLibrary {
                 }
                 continue
             }
-            if SelfTest.isRunning { try await afterArtifactVerificationForTesting?(candidate) }
+            if AppRuntimeEnvironment.isSelfTestActive { try await afterArtifactVerificationForTesting?(candidate) }
             try Task.checkCancellation()
             var manifest = loadManifest()
             guard let index = manifest.firstIndex(where: { $0.id == candidate.id }),
@@ -437,7 +437,7 @@ final class InstalledModelLibrary {
         // with the main thread in Metal teardown. Nothing is lost by not spawning it: every
         // path that needs a verdict awaits `refreshSupportVerdicts()` itself, which is why
         // "a role can never be handed a file nobody has classified" was true before this.
-        guard !SelfTest.isRunning else { return }
+        guard !AppRuntimeEnvironment.isSelfTestActive else { return }
         // Off the main path on purpose: a probe opens a vocabulary, which is milliseconds,
         // but it is not something the UI should wait behind. `usableModels` simply leaves an
         // unprobed row out until the answer is in.
@@ -475,7 +475,7 @@ final class InstalledModelLibrary {
     }
 
     private func reloadFromDisk() {
-        if SelfTest.requested == "--selftest-settings-sheet" {
+        if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-settings-sheet" {
             models = loadManifest()
             return
         }

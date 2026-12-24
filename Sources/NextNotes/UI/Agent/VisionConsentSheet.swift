@@ -30,7 +30,7 @@ final class VisionConsentCoordinator {
     /// Called from the main window's task. Never installs under a self-test: a sheet
     /// would keep `NSApp.terminate` from completing.
     func install() {
-        guard !installed, !SelfTest.isRunning else { return }
+        guard !installed, !AppRuntimeEnvironment.isSelfTestActive else { return }
         installed = true
         VisionConsentGate.hook = { request in
             await VisionConsentCoordinator.shared.present(request)

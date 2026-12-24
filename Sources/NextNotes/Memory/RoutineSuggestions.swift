@@ -195,7 +195,7 @@ struct MemoryReviewTotals: Codable, Equatable, Sendable {
 final class MemoryReviewStateStore {
     /// A self-test never touches the user's file: it gets a per-process temporary directory.
     static let shared: MemoryReviewStateStore = {
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             return MemoryReviewStateStore(directory: FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-review-\(ProcessInfo.processInfo.processIdentifier)",
                                         isDirectory: true))

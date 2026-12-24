@@ -115,7 +115,7 @@ enum Permissions {
     /// A `func` rather than a `var` because the probe is not free: it opens a file Messages
     /// owns, and `MessagesDatabaseHealth` is what caches it.
     nonisolated static func messagesAccessState() async -> MessagesDatabaseHealth.State {
-        if SelfTest.requested == "--selftest-settings-sheet" {
+        if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-settings-sheet" {
             // Rendering a fixture cannot establish a real Full Disk Access grant.
             // Refuse at the wrapper before the health producer opens owner chat.db.
             return .unreadable(reason: "Messages access is not checked in this visual fixture.")

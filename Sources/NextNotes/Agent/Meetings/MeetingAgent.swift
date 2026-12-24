@@ -81,7 +81,7 @@ actor MeetingAgent {
         self.accountTagForTesting = accountTagForTesting
     }
     private func currentAccountTag() async -> String? {
-        if SelfTest.isRunning, SelfTest.requested == "--selftest-meeting-agent-evidence",
+        if AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-meeting-agent-evidence",
            let accountTagForTesting { return await accountTagForTesting() }
         return await GoogleSource.accountTag()
     }

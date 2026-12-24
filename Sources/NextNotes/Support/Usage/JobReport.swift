@@ -100,7 +100,7 @@ enum JobReport {
     static func readSnapshot(root: URL? = nil) throws -> TaskStoreAuthorityProbe? {
         let directory: URL
         if let root {
-            guard SelfTest.isRunning else { throw SnapshotInputError.isolatedRootRequiresHarness }
+            guard AppRuntimeEnvironment.isSelfTestActive else { throw SnapshotInputError.isolatedRootRequiresHarness }
             let temporary = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL.path
             let canonical = root.resolvingSymlinksInPath().standardizedFileURL
             guard canonical.path.hasPrefix(temporary + "/"),
@@ -109,7 +109,7 @@ enum JobReport {
             }
             directory = canonical
         } else {
-            guard !SelfTest.isRunning else { throw SnapshotInputError.ownerUnavailable }
+            guard !AppRuntimeEnvironment.isSelfTestActive else { throw SnapshotInputError.ownerUnavailable }
             directory = AppIdentity.applicationSupportDirectoryURL
         }
         let store = TaskStore(root: directory)

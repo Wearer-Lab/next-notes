@@ -62,7 +62,7 @@ enum MeetingFinalPass {
               config.maxWindowSeconds < Double(Int.max / 16_000 - 320) else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        let observeCut = SelfTest.isRunning ? onWindowCutForTesting : nil
+        let observeCut = AppRuntimeEnvironment.isSelfTestActive ? onWindowCutForTesting : nil
         let bound = ChunkedTranscriber.maximumCutSamples(config: config)
         guard bound > 0, audioSource.sampleCount >= 0 else { throw CocoaError(.fileReadCorruptFile) }
         var pending: [Float] = []

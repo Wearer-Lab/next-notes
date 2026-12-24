@@ -157,7 +157,7 @@ enum AgentGroundingFacts {
     nonisolated(unsafe) private static var namesForLiveEval: (assistant: String, user: String)?
 
     static func installLiveEvalNames(assistant: String, user: String) -> Bool {
-        guard SelfTest.requested == "--selftest-toolloop-live" else { return false }
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-toolloop-live" else { return false }
         lock.lock()
         defer { lock.unlock() }
         guard namesForLiveEval == nil else { return false }
@@ -166,14 +166,14 @@ enum AgentGroundingFacts {
     }
 
     static func clearLiveEvalNames() {
-        guard SelfTest.requested == "--selftest-toolloop-live" else { return }
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-toolloop-live" else { return }
         lock.lock()
         defer { lock.unlock() }
         namesForLiveEval = nil
     }
 
     static func liveEvalNames() -> (assistant: String, user: String)? {
-        guard SelfTest.requested == "--selftest-toolloop-live" else { return nil }
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-toolloop-live" else { return nil }
         lock.lock()
         defer { lock.unlock() }
         return namesForLiveEval

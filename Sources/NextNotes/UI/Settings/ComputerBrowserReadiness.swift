@@ -211,7 +211,7 @@ struct ComputerBrowserReadiness: View {
     }
 
     private func refresh() {
-        guard SelfTest.requested != "--selftest-settings-sheet" else { return }
+        guard AppRuntimeEnvironment.requestedSelfTestFlag != "--selftest-settings-sheet" else { return }
         hasAccessibility = Permissions.hasAccessibility
         runningBrowsers = Self.runningBrowsers()
         refreshCDPState()

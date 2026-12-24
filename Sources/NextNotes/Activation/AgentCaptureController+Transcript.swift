@@ -306,7 +306,7 @@ extension AgentCaptureController {
             // next utterance from reaching another endpoint until that tool
             // returned (up to twenty seconds). Own the reply separately.
             voiceShadowQueuedTurn = shadowTurn
-            if SelfTest.isRunning { voiceShadowQueuedObserverForTesting?() }
+            if AppRuntimeEnvironment.isSelfTestActive { voiceShadowQueuedObserverForTesting?() }
             activeTurnTask = Task { @MainActor [weak self] in
                 self?.voiceShadowQueuedTurn = nil
                 if let testHandler = self?.turnHandlerForTesting {
@@ -322,7 +322,7 @@ extension AgentCaptureController {
                 self.lastActivityAt = Date()
                 VoiceSession.shared.listeningFeed(transcript: "", level: 0)
             }
-            if SelfTest.isRunning, SelfTest.requested == "--selftest-island",
+            if AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-island",
                let activeTurnTask, let observer = islandTurnObserverForTesting {
                 // Capture the existing Task synchronously before its first actor hop.
                 // An expired installed scope still exposes its handle for joined cleanup.
@@ -339,7 +339,7 @@ extension AgentCaptureController {
     @discardableResult
     func observeIslandTurnForTesting(root: URL, bridge: TaskBridge,
         _ observer: (@MainActor (Task<Void, Never>, String, Bool) -> Void)?) -> Bool {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-island",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-island",
               bridge.permitsHarness,
               VoiceConversationCoordinator.shared.taskBridgeOverrideForTesting === bridge,
               VoiceCapabilitySnapshot.contextIsAdmittedForTesting(root: root, bridge: bridge),
@@ -373,7 +373,7 @@ extension AgentCaptureController {
         holdPrepare: Bool, holdFirstCommit: Bool,
         committed: @escaping @MainActor (String) async -> Void) async throws
         -> VoiceInputProducerProbe {
-        guard SelfTest.isRunning else { throw TranscriptionError.notRunning }
+        guard AppRuntimeEnvironment.isSelfTestActive else { throw TranscriptionError.notRunning }
         await endSession(source: .done)
         let probe = VoiceInputProducerProbe(holdPrepare: holdPrepare,
             holdFirstCommit: holdFirstCommit)
@@ -393,12 +393,12 @@ extension AgentCaptureController {
     }
 
     func startInputProducerFixtureFeedForTesting() {
-        guard SelfTest.isRunning, inputProducerProbeForTesting != nil else { return }
+        guard AppRuntimeEnvironment.isSelfTestActive, inputProducerProbeForTesting != nil else { return }
         startDeferredFileFeed()
     }
 
     func feedInputProducerFixtureSecondForTesting(wav: URL) async throws {
-        guard SelfTest.isRunning, let probe = inputProducerProbeForTesting,
+        guard AppRuntimeEnvironment.isSelfTestActive, let probe = inputProducerProbeForTesting,
             let format = fileCaptureFormat, let deliver = fileDeliveryForTesting else {
             throw TranscriptionError.notRunning
         }
@@ -410,7 +410,7 @@ extension AgentCaptureController {
     }
 
     func endInputProducerFixtureForTesting(secondFeed: Task<Void, Error>? = nil) async -> [String] {
-        guard SelfTest.isRunning else { return ["input fixture cleanup requires self-test mode"] }
+        guard AppRuntimeEnvironment.isSelfTestActive else { return ["input fixture cleanup requires self-test mode"] }
         // Existing stopEngine drops these handles after cancellation. Retain
         // them before releasing held operations so the next fixture cannot
         // mistake returned session cleanup for completed native cleanup.
@@ -521,7 +521,7 @@ extension AgentCaptureController {
     /// The file enters the live delivery closure, decoder, tick and commit sink.
     /// Replies/effects are replaced by the existing test sink; no owner history.
     static func runTurnEndpointBenchmark(wav: URL) async -> VoiceTurnBenchmark.Observation {
-        guard SelfTest.requested == "--selftest-turn-benchmark" else {
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-turn-benchmark" else {
             return .init(words: "", commits: [], source: "none", pacingMS: nil,
                          failure: "isolated turn benchmark required")
         }
@@ -676,7 +676,7 @@ extension AgentCaptureController {
         }
 #endif
         let pocketProbe = AgentSpeechSynthesizer.pocketProbeRequested(
-            requested: SelfTest.requested, arguments: CommandLine.arguments)
+            requested: AppRuntimeEnvironment.requestedSelfTestFlag, arguments: CommandLine.arguments)
         if CommandLine.arguments.contains("--voice-test-pocket") && !pocketProbe {
             return ["Pocket modifier requires the barge diagnostic alone"]
         }

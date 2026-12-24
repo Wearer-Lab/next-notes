@@ -29,7 +29,7 @@ final class FinalTranscriptService {
         let root = store.directory(for: id).deletingLastPathComponent().standardizedFileURL
         let temporary = FileManager.default.temporaryDirectory.standardizedFileURL.resolvingSymlinksInPath()
         let prefix = "NextNotesMeetingResumeTest-"
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-native-termination",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-native-termination",
               NativeFinalTranscriptQuitSelfTest.isRequested, self === Self.shared,
               tasks.isEmpty, terminationFixtureTrace == nil,
               root.path == root.resolvingSymlinksInPath().path,
@@ -48,7 +48,7 @@ final class FinalTranscriptService {
         let root = store.directory(for: id).deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath()
         let temporary = FileManager.default.temporaryDirectory.standardizedFileURL.resolvingSymlinksInPath()
         let prefix = "NextNotesMeetingResumeTest-"
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-meeting-quiet-input",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-meeting-quiet-input",
               CommandLine.arguments.contains("--meeting-quiet-session"),
               Settings.shared.usesHarnessPreferencesForTesting,
               tasks.isEmpty, terminationFixtureID == nil,
@@ -62,7 +62,7 @@ final class FinalTranscriptService {
 
     /// Release only the joined quiet diagnostic reference; production stays nil.
     func releaseQuietSessionFixture(id: UUID) -> Bool {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-meeting-quiet-input",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-meeting-quiet-input",
               CommandLine.arguments.contains("--meeting-quiet-session"),
               Settings.shared.usesHarnessPreferencesForTesting,
               id == terminationFixtureID, tasks[id] == nil else { return false }
@@ -73,12 +73,12 @@ final class FinalTranscriptService {
 
     /// Returns the SAME map handle; no replacement Task or native result override.
     func finalTerminationTaskForTesting(id: UUID) -> Task<Void, Never>? {
-        if SelfTest.isRunning, SelfTest.requested == "--selftest-meeting-quiet-input",
+        if AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-meeting-quiet-input",
            CommandLine.arguments.contains("--meeting-quiet-session"),
            Settings.shared.usesHarnessPreferencesForTesting, id == terminationFixtureID {
             return quietFixtureTaskForTesting
         }
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-native-termination",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-native-termination",
               NativeFinalTranscriptQuitSelfTest.isRequested, id == terminationFixtureID else { return nil }
         return tasks[id]
     }
@@ -135,7 +135,7 @@ final class FinalTranscriptService {
             }
             await self.run(id: id, store: store)
         }
-        if SelfTest.isRunning, SelfTest.requested == "--selftest-meeting-quiet-input",
+        if AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-meeting-quiet-input",
            CommandLine.arguments.contains("--meeting-quiet-session"), id == terminationFixtureID {
             // Retain the SAME assigned handle before a fast all-silent task can remove
             // its normal map slot. Only the configured private diagnostic owns it.

@@ -160,7 +160,7 @@ extension NotesModelRuntime {
     /// Floor-only vocabulary preparation, through the exact native prompt renderer
     /// and BOS rule used by streamWhileScheduled. Does not prefill or generate.
     func floorPromptTokenCount(system: String, user: String) async throws -> Int {
-        guard SelfTest.requested == "--selftest-llm-metal",
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-llm-metal",
               CommandLine.arguments.contains("--floor") else { throw LlamaError.tokenizationFailed }
         return try await withBackgroundLane { jobID in
             try await loadIfNeeded(schedulerJobID: jobID)

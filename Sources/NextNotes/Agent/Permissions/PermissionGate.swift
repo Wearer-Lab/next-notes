@@ -42,7 +42,7 @@ final class PermissionGate {
     func setSharedApprovalRouteObserverForTesting(_ observer: (@MainActor (Bool, Bool) -> Void)?, root: URL) -> Bool {
         let temp = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL
         let resolved = root.resolvingSymlinksInPath().standardizedFileURL
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-delivery",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-delivery",
               root.standardizedFileURL.path == resolved.path,
               resolved.deletingLastPathComponent().path == temp.path,
               UUID(uuidString: resolved.lastPathComponent) != nil,
@@ -53,7 +53,7 @@ final class PermissionGate {
         return true
     }
     private func observeSharedApprovalRoute(_ selected: Bool, matched: Bool) {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-delivery",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-delivery",
               let root = approvalRouteFixtureRoot,
               root.path == root.resolvingSymlinksInPath().standardizedFileURL.path,
               FileManager.default.fileExists(atPath: root.path) else { return }
@@ -374,7 +374,7 @@ final class PermissionGate {
     /// Simulate process loss in the isolated installed restart fixture. A restart drops
     /// ephemeral waiters/cards; it does not manufacture a durable approval or denial.
     func resetForRestartTesting() {
-        guard SelfTest.isRunning else { return }
+        guard AppRuntimeEnvironment.isSelfTestActive else { return }
         let abandoned = queued
         let active = waiting
         queued = []

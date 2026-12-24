@@ -276,8 +276,8 @@ enum CatchUpTemplate {
     ) -> Bool {
         let safe = root.standardizedFileURL.resolvingSymlinksInPath()
         let temp = FileManager.default.temporaryDirectory.standardizedFileURL.resolvingSymlinksInPath()
-        guard SelfTest.isRunning,
-              ["--selftest-catch-up", "--selftest-digest", "--selftest-podcast"].contains(SelfTest.requested ?? ""),
+        guard AppRuntimeEnvironment.isSelfTestActive,
+              ["--selftest-catch-up", "--selftest-digest", "--selftest-podcast"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""),
               safe.path.hasPrefix(temp.path + "/"), !safe.pathComponents.contains("Application Support") else { return false }
         renderTaskObserverForTesting = observer
         return true

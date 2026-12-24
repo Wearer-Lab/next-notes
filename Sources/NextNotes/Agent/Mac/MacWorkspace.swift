@@ -48,7 +48,7 @@ enum GoogleSource: String, Sendable, CaseIterable {
         // failed CLI probe must not silently switch the next call to another account.
         if GoogleTokenStore.appRouteInEffect { return .googleSignIn }
         // A self-test answers from its fixture and never asks the owner's `gws`.
-        if SelfTest.isRunning { return fixture ? .thisMac : .googleSignIn }
+        if AppRuntimeEnvironment.isSelfTestActive { return fixture ? .thisMac : .googleSignIn }
         if let cached = cache.value() { return cached }
         let gws = await cli.authState().isSignedIn
         let resolved = effective(stored: nil, gwsSignedIn: gws)
@@ -136,7 +136,7 @@ enum GoogleSource: String, Sendable, CaseIterable {
 
     static func macWorkspace(forTool tool: String, cli: any WorkspaceCLIRunning) async -> (any MacWorkspace)? {
         guard macTools.contains(tool) else { return nil }
-        if SelfTest.isRunning, let fixture = await MainActor.run(body: { macForTesting }) { return fixture }
+        if AppRuntimeEnvironment.isSelfTestActive, let fixture = await MainActor.run(body: { macForTesting }) { return fixture }
         guard let realCLI = cli as? GoogleWorkspaceCLI,
               !realCLI.hasIsolatedTestingExecutable,
               await effective(cli: realCLI) == .thisMac else { return nil }

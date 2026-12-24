@@ -624,7 +624,7 @@ final class RealtimeAudioSession {
         guard synth.outputGeneration == hold.outputGeneration,
               synth.isPausedForListening else { return false }
         synth.resumeAfterListening()
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             voiceResumeObserverForTesting?(captureID, hold.outputGeneration)
         }
         VoiceSession.shared.producerDidSettle()

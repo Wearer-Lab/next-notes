@@ -49,7 +49,7 @@ enum MeetingConsolePreview {
             print("MEETING_RELIABILITY_RENDER_BLOCKED stage=\(stage) error_code=\(code.map(String.init) ?? "none")")
             return false
         }
-        guard SelfTest.isRunning, Settings.shared.usesHarnessPreferencesForTesting else { return blocked("harness") }
+        guard AppRuntimeEnvironment.isSelfTestActive, Settings.shared.usesHarnessPreferencesForTesting else { return blocked("harness") }
         guard name.range(of: "^[a-z0-9-]+$", options: .regularExpression) != nil else { return blocked("basename") }
         guard let root = physicalURL(URL(fileURLWithPath: directory, isDirectory: true)) else {
             return blocked("root-resolution")

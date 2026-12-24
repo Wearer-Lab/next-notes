@@ -18,7 +18,7 @@ actor PermissionBroker {
     func setGrantBoundaryForTesting(_ callback: (@Sendable (String, String) async -> Void)?, root: URL) -> Bool {
         let resolved = root.resolvingSymlinksInPath().standardizedFileURL
         let temporary = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-task-worker-attempt",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-task-worker-attempt",
               root.standardizedFileURL.path == resolved.path, resolved.path.hasPrefix(temporary.path + "/"),
               !resolved.pathComponents.contains("Application Support"), FileManager.default.fileExists(atPath: resolved.path),
               callback == nil ? grantBoundaryRootForTesting == resolved : grantBoundaryForTesting == nil else { return false }
@@ -77,7 +77,7 @@ actor PermissionBroker {
             taskID: taskID
         ) {
             Log.agent.info("permission grant \(grant.duration.rawValue, privacy: .public) for \(tool.id, privacy: .public)")
-            if SelfTest.isRunning, SelfTest.requested == "--selftest-task-worker-attempt",
+            if AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-task-worker-attempt",
                let callback = grantBoundaryForTesting, let root = grantBoundaryRootForTesting,
                root.path == root.resolvingSymlinksInPath().standardizedFileURL.path,
                FileManager.default.fileExists(atPath: root.path), let taskID {
@@ -184,7 +184,7 @@ final class PermissionGrantStore {
 
     /// A self-test neither reads nor writes the user's standing grants.
     private init() {
-        grants = SelfTest.isRunning ? [] : Self.load()
+        grants = AppRuntimeEnvironment.isSelfTestActive ? [] : Self.load()
     }
 
     func add(_ grant: PermissionGrant) {
@@ -210,7 +210,7 @@ final class PermissionGrantStore {
     }
 
     private func save() {
-        guard !SelfTest.isRunning else { return }
+        guard !AppRuntimeEnvironment.isSelfTestActive else { return }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601

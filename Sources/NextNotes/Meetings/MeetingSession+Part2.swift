@@ -332,7 +332,7 @@ extension MeetingSession {
         guard meeting.status == .recording else { return }
         let began = Date()
         let directory = store.directory(for: meeting.id)
-        let injectedCapacity = SelfTest.isRunning ? (capacityForTesting ?? diskCapacityForTesting) : nil
+        let injectedCapacity = AppRuntimeEnvironment.isSelfTestActive ? (capacityForTesting ?? diskCapacityForTesting) : nil
         let capacity = await Task.detached(priority: .utility) {
             injectedCapacity ?? MeetingDiskCapacity.current(at: directory)
         }.value

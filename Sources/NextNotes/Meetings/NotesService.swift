@@ -27,7 +27,7 @@ final class NotesService {
         let root = store.directory(for: UUID()).deletingLastPathComponent().standardizedFileURL
         let temporary = FileManager.default.temporaryDirectory.standardizedFileURL.resolvingSymlinksInPath()
         let prefix = "NextNotesMeetingResumeTest-"
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-native-termination",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-native-termination",
               NativeRecordingQuitSelfTest.isRequested,
               sharedIfLoaded == nil, recordingQuitSharedFactoryForTesting == nil,
               root.path == root.resolvingSymlinksInPath().path,
@@ -45,7 +45,7 @@ final class NotesService {
     }
 
     var terminationAdmissionClosedForRecordingQuitTesting: Bool? {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-native-termination",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-native-termination",
               NativeRecordingQuitSelfTest.isRequested else { return nil }
         return terminationRequested
     }
@@ -53,14 +53,14 @@ final class NotesService {
     /// COMMON diagnostic reads the existing map before joining those actual Tasks.
     /// Production stop does not gain this await or any new registry.
     func recordingQuitTaskSnapshotForTesting() -> [Task<Void, Never>]? {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-native-termination",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-native-termination",
               NativeRecordingQuitSelfTest.isRequested else { return nil }
         return Array(tasks.values)
     }
 
     var ownedTaskCountForTerminationTesting: Int {
-        guard SelfTest.isRunning,
-              SelfTest.requested == "--selftest-native-termination" else { return -1 }
+        guard AppRuntimeEnvironment.isSelfTestActive,
+              AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-native-termination" else { return -1 }
         return tasks.count
     }
 

@@ -60,7 +60,7 @@ extension AgentCaptureController {
             deliver(AudioChunk(buffer: delivered))
             let pacingLag = nextFeed.duration(to: pacingClock.now)
             maximumPacingLag = max(maximumPacingLag, pacingLag)
-            if SelfTest.requested == "--selftest-turn-benchmark" {
+            if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-turn-benchmark" {
                 filePacingErrorsMS.append(max(0, Double(pacingLag.components.seconds) * 1_000
                     + Double(pacingLag.components.attoseconds) / 1e15))
             }
@@ -84,7 +84,7 @@ extension AgentCaptureController {
             deliver(AudioChunk(buffer: owned))
             let pacingLag = nextFeed.duration(to: pacingClock.now)
             maximumPacingLag = max(maximumPacingLag, pacingLag)
-            if SelfTest.requested == "--selftest-turn-benchmark" {
+            if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-turn-benchmark" {
                 filePacingErrorsMS.append(max(0, Double(pacingLag.components.seconds) * 1_000
                     + Double(pacingLag.components.attoseconds) / 1e15))
             }
@@ -151,7 +151,7 @@ extension AgentCaptureController {
     func prepareResidentEOU() -> Bool {
         _ = prepareResidentVoiceActivity()
         guard !eouTerminationRequested, !isSessionActive, !eouPreparationPending,
-              !SelfTest.isRunning || (SelfTest.requested == "--selftest-voice-eou"
+              !AppRuntimeEnvironment.isSelfTestActive || (AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-eou"
                 && CommandLine.arguments.contains("--voice-eou-reuse")),
               ModelResidencyPolicy.pressureSnapshot.allowsOptionalWork,
               ProcessInfo.processInfo.thermalState == .nominal,
@@ -160,7 +160,7 @@ extension AgentCaptureController {
             producerProbeForTesting: inputProducerProbeForTesting)
         turnDetector = detector
         let retiring = turnDetectorTask
-        let probe = SelfTest.isRunning ? inputProducerProbeForTesting : nil
+        let probe = AppRuntimeEnvironment.isSelfTestActive ? inputProducerProbeForTesting : nil
         eouPreparationPending = true
         turnDetectorTask = Task.detached(priority: .utility) {
             await retiring?.value
@@ -239,7 +239,7 @@ extension AgentCaptureController {
     /// Native EOU lifecycle only. The authored file and actual capture/decoder are unchanged;
     /// the existing turn handler records commits without starting LLM/TTS work.
     static func runEOUReuseSelfTest(wav: URL) async -> [String] {
-        guard SelfTest.requested == "--selftest-voice-eou",
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-eou",
               CommandLine.arguments.contains("--voice-eou-reuse") else {
             return ["EOU reuse requires its exact diagnostic flag"]
         }
@@ -432,7 +432,7 @@ extension AgentCaptureController {
     }
     func noteVoiceActivity(_ probe: CaptureVoiceActivityInput.Probe,
                                   now: UInt64 = VoiceLatencyTimeline.nowNanos()) {
-        defer { if SelfTest.isRunning { voiceActivityObserverForTesting?(probe) } }
+        defer { if AppRuntimeEnvironment.isSelfTestActive { voiceActivityObserverForTesting?(probe) } }
         // A model that fell behind cannot interpret an old buffer as current speech.
         let windowNanos: UInt64 = 256_000_000
         let audio = RealtimeAudioSession.shared

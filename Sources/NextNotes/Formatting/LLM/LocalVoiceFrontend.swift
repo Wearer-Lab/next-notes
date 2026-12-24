@@ -33,7 +33,7 @@ actor FrontendResponder {
     /// the process ends after this flag, so no live model/role choice is changed.
     var latencyAnswerProvider: (any LLMProvider)?
     func installVoiceLatencyAnswerProvider(_ provider: any LLMProvider) -> Bool {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-latency",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-latency",
               LocalVoiceSplitResponse.isEnabled, latencyAnswerProvider == nil,
               nativeGeneration == nil, speculation == nil,
               provider is LlamaLLMProvider || provider is FoundationModelLLMProvider else { return false }
@@ -67,7 +67,7 @@ actor FrontendResponder {
     func setStagingObserverForTesting(
         _ observer: (@Sendable (StagingObservation) -> Void)?
     ) -> Bool {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-frontend",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-frontend",
               CommandLine.arguments.contains("--voice-frontend-stage-contract")
                 || CommandLine.arguments.contains("--voice-frontend-stage-split") else { return false }
         stagingObserverForTesting = observer
@@ -78,7 +78,7 @@ actor FrontendResponder {
         _ kind: StagedSessionKind, system: String, messages: [LLMChatMessage],
         generation: UInt64 = 1, advancingBy duration: Duration = .zero
     ) -> ObjectIdentifier? {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-frontend",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-frontend",
               CommandLine.arguments.contains("--voice-frontend-stage-contract") else { return nil }
         let plan = kind == .route ? LocalVoiceSplitResponse.routePlan(messages: messages)
             : LocalVoiceSplitResponse.answerPlan(system: system, messages: messages)
@@ -241,7 +241,7 @@ actor FrontendResponder {
     ) -> Bool {
         if retainingTaskOwner || onGenerationCapture != nil {
             let temp = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL
-            guard SelfTest.isRunning, SelfTest.requested == "--selftest-voice-delivery",
+            guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-delivery",
                   let fixtureRoot, UUID(uuidString: fixtureRoot.lastPathComponent) != nil,
                   fixtureRoot.deletingLastPathComponent().standardizedFileURL.path == temp.path,
                   fixtureRoot.standardizedFileURL.path == fixtureRoot.resolvingSymlinksInPath().standardizedFileURL.path,
@@ -547,7 +547,7 @@ actor FrontendResponder {
         durationFrom: ContinuousClock.Instant? = nil
     ) {
         guard CommandLine.arguments.contains("--selftest-voice-pipeline")
-                || SelfTest.requested == "--selftest-voice-latency" else { return }
+                || AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-latency" else { return }
         let revision = timing.revision.map(String.init) ?? "none"
         var message = String(format:
             "VOICE_FRONTEND_TIMING gen=%llu revision=%@ event=%@ elapsed_s=%.3f",

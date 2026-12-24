@@ -8,20 +8,12 @@ import Foundation
 enum AppStorageEnvironment {
     /// True only when running inside a debug or self-test harness session.
     nonisolated static var isIsolated: Bool {
-#if DEBUG || NEXTNOTES_SELFTEST
-        SelfTest.isRunning
-#else
-        false
-#endif
+        AppRuntimeEnvironment.isSelfTestActive
     }
 
     /// The active harness scope flag (for example `"--selftest-settings-sheet"`), or `nil` in production.
     nonisolated static var activeScope: String? {
-#if DEBUG || NEXTNOTES_SELFTEST
-        SelfTest.requested
-#else
-        nil
-#endif
+        AppRuntimeEnvironment.requestedSelfTestFlag
     }
 
     /// True only when running the settings-sheet fixture harness.
@@ -39,7 +31,7 @@ enum AppStorageEnvironment {
     /// when `isIsolated` is true.
     nonisolated static var defaultSupportDirectory: URL {
 #if DEBUG || NEXTNOTES_SELFTEST
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             return FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
         }
@@ -50,7 +42,7 @@ enum AppStorageEnvironment {
     /// Default `UserDefaults` suite, redirected to the isolated harness suite when `isIsolated` is true.
     nonisolated static var defaultUserDefaults: UserDefaults {
 #if DEBUG || NEXTNOTES_SELFTEST
-        SelfTest.isRunning ? SelfTestHarnessDefaults.suite : .standard
+        AppRuntimeEnvironment.isSelfTestActive ? SelfTestHarnessDefaults.suite : .standard
 #else
         .standard
 #endif
@@ -59,7 +51,7 @@ enum AppStorageEnvironment {
     /// Main-actor `UserDefaults` suite for stores that inherit saved model selection under harness runs.
     @MainActor static var sharedModelUserDefaults: UserDefaults {
 #if DEBUG || NEXTNOTES_SELFTEST
-        SelfTest.isRunning ? SelfTestHarnessDefaults.shared : .standard
+        AppRuntimeEnvironment.isSelfTestActive ? SelfTestHarnessDefaults.shared : .standard
 #else
         .standard
 #endif
@@ -68,7 +60,7 @@ enum AppStorageEnvironment {
     /// Validates a temporary settings-sheet fixture path in harness mode; returns `url` untouched in production.
     nonisolated static func resolvedSettingsFixturePath(_ url: URL) -> URL {
 #if DEBUG || NEXTNOTES_SELFTEST
-        if SelfTest.requested == "--selftest-settings-sheet" {
+        if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-settings-sheet" {
             return SelfTest.checkedSettingsFixturePath(url)
         }
 #endif

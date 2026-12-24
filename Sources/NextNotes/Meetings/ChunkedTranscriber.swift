@@ -229,7 +229,7 @@ actor ChunkedTranscriber {
     /// drain Task can merge windows; fresh fixtures stay below the existing backlog bound.
     /// No observation state or production callback is retained.
     func appendAndObserveCutsForTesting(_ chunks: [[Float]]) -> [Int]? {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-meeting-quiet-input",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-meeting-quiet-input",
               CommandLine.arguments.contains("--meeting-quiet-pause-boundaries") else { return nil }
         for chunk in chunks { append(chunk) }
         return queue.map { $0.startSample + $0.samples.count }
@@ -334,8 +334,8 @@ actor ChunkedTranscriber {
     /// Experimental meeting window policy, not a voice/noise classifier. Every nonzero
     /// frame is unknown, so analog noisy pauses may wait for the existing hard maximum.
     /// Keep the shared RMS predicate below unchanged for dictation and other callers.
-    private static let usesDigitalZeroPauseExperiment = SelfTest.isRunning
-        && SelfTest.requested == "--selftest-meeting-quiet-input"
+    private static let usesDigitalZeroPauseExperiment = AppRuntimeEnvironment.isSelfTestActive
+        && AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-meeting-quiet-input"
         && CommandLine.arguments.contains("--meeting-quiet-pause-experiment")
 
     private static func windowFrameEndsPause(_ frame: ArraySlice<Float>) -> Bool {
@@ -496,7 +496,7 @@ actor ChunkedTranscriber {
     static func containsSpeech(_ window: [Float]) -> Bool {
         // Explicit diagnostic experiment only. Ordinary production keeps the exact
         // RMS predicate below; nonzero transport is not a speech classification.
-        if SelfTest.isRunning, SelfTest.requested == "--selftest-meeting-quiet-input",
+        if AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-meeting-quiet-input",
            CommandLine.arguments.contains("--meeting-quiet-conservative-admission") {
             var hasSignal = false
             for sample in window {
@@ -701,7 +701,7 @@ actor TranscriptionQueue {
 
     /// Exact process-owning diagnostic only; the production model route remains nil.
     func configureTerminationFixture(models: ParakeetModels, trace: ASRQueueTerminationTrace) throws {
-        guard SelfTest.requested == "--selftest-native-termination",
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-native-termination",
               let mode = CommandLine.arguments.firstIndex(of: "--native-startup-case"),
               CommandLine.arguments.indices.contains(mode + 1),
               ["asr-queue-active", "asr-queue-queued", "asr-queue-closed",

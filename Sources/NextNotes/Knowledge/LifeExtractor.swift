@@ -131,7 +131,7 @@ struct LifeExtraction: Codable, Equatable, Sendable {
 /// Where durable `life.json` files live (Application Support, or a self-test temp folder).
 enum LifeExtractionStore {
     static var root: URL {
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             return FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-life-\(ProcessInfo.processInfo.processIdentifier)",
                                         isDirectory: true)

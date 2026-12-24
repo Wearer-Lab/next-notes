@@ -1,4 +1,3 @@
-#if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import Dispatch
 
@@ -87,12 +86,14 @@ final class MemoryPressureFlag: @unchecked Sendable {
         source = src
     }
 
+    #if DEBUG || NEXTNOTES_SELFTEST
     /// Self-test only. Does not talk to the kernel.
     func setElevatedForTesting(_ value: Bool) {
         lock.lock()
         elevated = value
         lock.unlock()
     }
+    #endif
 }
 
 /// Whether a model file's pages are in memory — not whether a runtime holds a pointer to them.
@@ -110,14 +111,6 @@ final class MemoryPressureFlag: @unchecked Sendable {
 /// 0 → 1.0 after a `cat`, and back to 0 within two minutes under the owner's pressure).
 /// Sampling keeps it off the clock: 512 single-page calls measured 0.49 ms on the 1.56 GB file,
 /// against 34 ms for every page.
-#else
-import Foundation
-enum CleanupPressureProbe {
-    static func sample() async {}
-    static func sample<T>(scheduler: T) async -> String { "" }
-}
-#endif
-
 enum WeightPageResidency {
     static let defaultSamples = 512
 
@@ -156,7 +149,7 @@ enum WeightPageResidency {
     /// a dictation's budget. Returns whether a read was started.
     @discardableResult
     static func pageInInBackground(_ file: URL) -> Bool {
-        guard !SelfTest.isRunning,
+        guard !AppRuntimeEnvironment.isSelfTestActive,
               ModelResidencyGuardian.shared.snapshot.level == .normal,
               !MemoryPressureFlag.shared.isElevated else { return false }
         guard !reading.value else { return false }

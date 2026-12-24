@@ -54,9 +54,9 @@ extension RealtimeAgent {
         // The self-test override raises the *call* cap only, so a case can make rounds run
         // out before calls do. It is nil in production, where the cap is the setting's.
         let maxCalls = maxCallsForTesting ?? callCap
-        if SelfTest.isRunning,
-           (SelfTest.requested == "--selftest-c04-result-context"
-            || SelfTest.requested == "--selftest-c04-final-result-context") {
+        if AppRuntimeEnvironment.isSelfTestActive,
+           (AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-c04-result-context"
+            || AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-c04-final-result-context") {
             beforeMemoryGroundingForTesting?()
         }
         let memoryGrounding = NextMemory.shared.grounding(for: prompt)
@@ -292,7 +292,7 @@ extension RealtimeAgent {
         // the call still crosses the same manifest, grounding and approval boundary as a
         // call written by the base model. A one-step result needs only an answer pass.
 #if DEBUG || NEXTNOTES_SELFTEST
-        if SelfTest.isRunning && ToolLoopLiveEval.needleFirstForTesting {
+        if AppRuntimeEnvironment.isSelfTestActive && ToolLoopLiveEval.needleFirstForTesting {
             let needleBegan = clock.now
             let firstCall = await ToolLoopLiveEval.needleFirstCall(
                 request: prompt, manifest: manifest)

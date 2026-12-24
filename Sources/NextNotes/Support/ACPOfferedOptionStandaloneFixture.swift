@@ -9,7 +9,7 @@ enum ACPOfferedOptionStandaloneFixture {
     private static var admittedRoot: URL?
 
     static func runStandalone() {
-        guard SelfTest.requested == "--selftest-acp-offered-options" else { exit(1) }
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-acp-offered-options" else { exit(1) }
         let root: URL
         do { root = try validateArguments() }
         catch {
@@ -26,7 +26,7 @@ enum ACPOfferedOptionStandaloneFixture {
     }
 
     static func isolatedMeetingStore() -> MeetingStore {
-        guard SelfTest.requested == "--selftest-acp-offered-options", admittedRoot != nil else {
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-acp-offered-options", admittedRoot != nil else {
             preconditionFailure("Offered-options entry was not admitted")
         }
         let root = FileManager.default.temporaryDirectory.standardizedFileURL

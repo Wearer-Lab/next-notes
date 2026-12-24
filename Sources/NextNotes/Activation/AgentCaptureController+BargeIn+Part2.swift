@@ -364,7 +364,7 @@ extension AgentCaptureController {
     static func earlyLexicalPreparationSelfTestFailures(
         source: VoicePreparationSelfTest.Source
     ) async -> [String] {
-        guard SelfTest.requested == "--selftest-voice-latency",
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-latency",
               CommandLine.arguments.contains("--voice-latency-partials") else {
             return ["early lexical preparation fixture was not explicitly requested"]
         }

@@ -73,7 +73,7 @@ final class ActivationController {
         return Task {
             defer { onFinished?() }
             guard !Task.isCancelled else { return }
-            await AgentCaptureController.shared.beginSession(captureAudio: !SelfTest.isRunning,
+            await AgentCaptureController.shared.beginSession(captureAudio: !AppRuntimeEnvironment.isSelfTestActive,
                 origin: source.hasPrefix("wake") ? .wake : (source == "shortcut" ? .shortcut : .other),
                 wakeConfirmationPending: wakeConfirmationPending, onOpened: onSessionOpened)
             guard !Task.isCancelled else { return }

@@ -262,7 +262,7 @@ final class Notifications {
 
     func postMeetingProblem(meeting: Meeting, issue: MeetingHealthIssue) {
         let content = Self.meetingProblemContent(meeting: meeting, issue: issue)
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             meetingProblemPostForTesting?(meeting, issue, content)
             return
         }

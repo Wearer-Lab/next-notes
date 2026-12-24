@@ -23,7 +23,7 @@ enum LocalVoicePrompt {
     /// Select native roles for a legacy envelope comparison. The production
     /// route/answer path always constructs native transcripts directly.
     static var isEnabled: Bool {
-        SelfTest.isRunning && CommandLine.arguments.contains("--voice-legacy-envelope")
+        AppRuntimeEnvironment.isSelfTestActive && CommandLine.arguments.contains("--voice-legacy-envelope")
             && CommandLine.arguments.contains("--voice-native-history")
     }
 

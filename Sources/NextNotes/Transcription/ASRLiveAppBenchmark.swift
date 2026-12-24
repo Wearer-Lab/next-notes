@@ -34,7 +34,7 @@ import Darwin
             guard let i = args.firstIndex(of: flag), i+1 < args.count else { throw ASRModelError.unavailable }
             return args[i+1]
         }
-        guard SelfTest.requested == "--selftest-asr-live",
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-asr-live",
               let model = SpeechEngineChoice(rawValue: try argument("--asr-model")),
               ASRModelCatalog.info(model) != nil else { throw ASRModelError.unavailable }
         let fixtures = URL(fileURLWithPath: try argument("--asr-fixtures"))

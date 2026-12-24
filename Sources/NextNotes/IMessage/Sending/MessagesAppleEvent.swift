@@ -51,7 +51,7 @@ enum MessagesAppleEvent {
     @TaskLocal static var observeForTesting: (@Sendable (Bool, Bool) -> Void)?
 
     private static var admitsFixture: Bool {
-        guard SelfTest.requested == "--selftest-imessage-loop",
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-imessage-loop",
               CommandLine.arguments.contains("--imessage-nonblocking-send"),
               let fixture = fixtureDirectoryForTesting else { return false }
         let root = FileManager.default.temporaryDirectory
@@ -80,7 +80,7 @@ enum MessagesAppleEvent {
         let fixture = admitsFixture
         let execution = fixture ? executeForTesting : nil
         let observer = fixture ? observeForTesting : nil
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             // An unqualified self-test must never fall through to a real Messages send.
             guard fixture else { return result(errorNumber: -1) }
             if let replacement = sourceForTesting {

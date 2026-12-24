@@ -159,7 +159,7 @@ actor NotesModelRuntime {
             .standardizedFileURL.resolvingSymlinksInPath()
         let directory = file.deletingLastPathComponent()
         let prefix = "NextNotesNativeTerminationTest-"
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-native-termination",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-native-termination",
               modelFile.standardizedFileURL.path == file.path,
               directory.deletingLastPathComponent().path == temporary.path,
               directory.lastPathComponent.hasPrefix(prefix),
@@ -426,7 +426,7 @@ actor NotesModelRuntime {
         // person who owns this Mac happened to choose in the UI — except the two flags that
         // exist to answer a question about the real model this Mac has selected (P0-14b,
         // the Metal probe), which read it and write nothing.
-        guard !SelfTest.isRunning || SelfTest.allowsSavedModelSelection else { return }
+        guard !AppRuntimeEnvironment.isSelfTestActive || SelfTest.allowsSavedModelSelection else { return }
         let chosen = await MainActor.run { InstalledModelLibrary.shared.activeModel }
         // Records the choice, and applies it straight away unless work is in flight — in
         // which case `load` below applies it, since nothing is loaded by then either.
@@ -530,7 +530,7 @@ actor NotesModelRuntime {
     func prewarmIfNeeded(voice: Bool) async {
         // A self-test must never pull gigabytes into memory as a side effect of driving
         // the UI or a voice session; the probe is how the contract is exercised instead.
-        guard !terminationRequested, !SelfTest.isRunning || prewarmProbeForTesting != nil else { return }
+        guard !terminationRequested, !AppRuntimeEnvironment.isSelfTestActive || prewarmProbeForTesting != nil else { return }
         guard pressureSnapshot().allowsOptionalWork else { return }
         guard model == nil, loadTask == nil, !prewarmInFlight else { return }
         prewarmInFlight = true

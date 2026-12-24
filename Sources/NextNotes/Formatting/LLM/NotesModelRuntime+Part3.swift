@@ -317,7 +317,7 @@ extension NotesModelRuntime {
     nonisolated static func streamPiecesForTesting(
         _ pieces: [String], family: ChatTemplateFamily, renderSpecial: Bool = true
     ) -> AsyncThrowingStream<String, Error> {
-        precondition(SelfTest.isRunning)
+        precondition(AppRuntimeEnvironment.isSelfTestActive)
         return AsyncThrowingStream { continuation in
             var output = ChatTemplateStreamOutput(family: family, renderSpecial: renderSpecial)
             for piece in pieces {
@@ -446,7 +446,7 @@ extension NotesModelRuntime {
     /// the background class, now-or-never (never a native waiter, never a scheduler queue),
     /// and cancelled by the next dictation, which keeps whatever chunks it already decoded.
     func scheduleCleanupPrefixRestoreIfNeeded() {
-        guard !SelfTest.isRunning || cleanupPrefixRestoreEnabledForTesting,
+        guard !AppRuntimeEnvironment.isSelfTestActive || cleanupPrefixRestoreEnabledForTesting,
               !cleanupPassActive, !restoringCleanupPrefix, cleanupPrefixRestore == nil,
               lastCleanupSystem != nil, model != nil, spec.fileURL == lastCleanupFile,
               conversationLeases.isEmpty, !terminationRequested else { return }
@@ -588,7 +588,7 @@ extension NotesModelRuntime {
 
     /// Real optional completion ownership/admission with only native loading replaced.
     static func optionalCompletionAdmissionChecksForTesting() async -> [(String, Bool)] {
-        guard SelfTest.isRunning else { return [("optional completion isolation", false)] }
+        guard AppRuntimeEnvironment.isSelfTestActive else { return [("optional completion isolation", false)] }
         var checks: [(String, Bool)] = []
         let guardian = ModelResidencyGuardian(releaseForTesting: {})
         let missing = ModelSpec(displayName: "Admission fixture", fileName: "missing-\(UUID().uuidString).gguf",

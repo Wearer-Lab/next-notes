@@ -132,7 +132,7 @@ enum MiniCPMModels {
     /// `afterPressure` rewarms at most once per idle window: a reload that pushed the
     /// machine straight back into pressure must not loop.
     static func warmInBackground(reason: String, afterPressure: Bool = false) {
-        guard !SelfTest.isRunning, isDownloaded else { return }
+        guard !AppRuntimeEnvironment.isSelfTestActive, isDownloaded else { return }
         let residency = NotesModelRuntime.shared.residency.value
         guard residency.loadedFile == nil, !residency.loading else { return }
         guard ModelResidencyGuardian.shared.snapshot.level == .normal else { return }

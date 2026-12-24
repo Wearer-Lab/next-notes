@@ -71,7 +71,7 @@ final class PortraitInsightStore {
     /// per-process temporary directory, the same split every store in this app takes.
     private init() {
         let directory: URL
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-portrait-\(ProcessInfo.processInfo.processIdentifier)",
                                         isDirectory: true)

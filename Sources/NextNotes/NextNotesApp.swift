@@ -65,7 +65,7 @@ enum NextNotesEntryPoint {
 }
 
 struct NextNotesApp: App {
-    let validatedDiagnosticLaunch: Void = { _ = SelfTest.requested }()
+    let validatedDiagnosticLaunch: Void = { _ = AppRuntimeEnvironment.requestedSelfTestFlag }()
 
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
@@ -139,7 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// scheduler all have to reach the same session. The delegate holds it so a running
     /// recording is closed out when the app quits.
     let meetings: MeetingController = {
-        if SelfTest.requested == "--selftest-native-termination" {
+        if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-native-termination" {
             return MeetingController(store: (NativeRecordingQuitSelfTest.isRequested
                 || NativeFinalTranscriptQuitSelfTest.isRequested || NativeDiarizationQuitSelfTest.isRequested)
                 ? MeetingStore.shared : MeetingStore.isolated())
@@ -171,7 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         reply: @escaping @MainActor (NSApplication.TerminateReply) -> Void,
         willExit: @escaping @MainActor () -> Void
     ) throws {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-native-termination",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-native-termination",
               terminationFixtureForTesting == nil else { throw CocoaError(.fileWriteNoPermission) }
         terminationFixtureForTesting = (service, runtime, reply, willExit)
     }
@@ -189,7 +189,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         reply: @escaping @MainActor (NSApplication.TerminateReply) -> Void,
         willExit: @escaping @MainActor () -> Void
     ) throws {
-        guard SelfTest.isRunning, SelfTest.requested == "--selftest-native-termination",
+        guard AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-native-termination",
               NativeRecordingQuitSelfTest.isRequested,
               recordingQuitFixtureForTesting == nil, terminationFixtureForTesting == nil else {
             throw CocoaError(.fileWriteNoPermission)
@@ -210,7 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         reply: @escaping @MainActor (NSApplication.TerminateReply) -> Void,
         willExit: @escaping @MainActor () -> Void
     ) throws {
-        guard SelfTest.requested == "--selftest-native-termination",
+        guard AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-native-termination",
               CommandLine.arguments.contains("--native-startup-case"),
               startupTerminationFixtureForTesting == nil,
               terminationFixtureForTesting == nil, recordingQuitFixtureForTesting == nil,
@@ -258,7 +258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // never inherited from the Mac.
         ThemeFixed.apply()
         Self.current = self
-        if SelfTest.requested == "--selftest-native-termination" {
+        if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-native-termination" {
             // Standalone AppKit fixture owns only a concrete isolated delegate:
             // no SwiftUI scene tree or normal-launch owner initialization.
             _ = runRequestedSelfTest()
@@ -268,7 +268,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // closed is delivered the instant the app launches, and a delegate installed after
         // that never sees it.
         Notifications.shared.configure()
-        if !SelfTest.isRunning { ModelResidencyPolicy.installPressureObserver() }
+        if !AppRuntimeEnvironment.isSelfTestActive { ModelResidencyPolicy.installPressureObserver() }
 
         // P0-20d: `--usage-report` reads this machine's real `usage.jsonl`.
         if CommandLine.arguments.contains("--usage-report") {
@@ -431,47 +431,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         installStatusItem()
 
-        hud = HUDPanel(controller: controller)
-        island = IslandPanel()
-        IslandState.shared.start(dictation: controller)
-
-        if !controller.activate() {
-            Permissions.promptForAccessibility()
-            retryActivation()
-        }
-
-        observeState()
-        observeMeetingBadge()
         // Bring the main window onto a real Space immediately so first-frame interactive
-        // latency stays under 200 ms.
+        // latency stays under 200 ms; auxiliary panels, hotkey activation, and background
+        // services defer until after the initial AppKit display turn completes.
         Self.showMainWindow()
-        Log.app.info("Next Notes ready — hold \(Settings.shared.pushToTalkKey.displayName) to dictate")
 
-        // A4.1: Post-first-frame staggered lazy bootstrap. Heavy services, disk scans,
-        // meeting recovery, and model warmups run off the synchronous launch path.
+        // A4.1: Post-first-frame staggered lazy bootstrap.
         scheduleDeferredBootstrap()
     }
 
-    /// Staggered post-first-frame startup so the window, menu bar, island, and hotkey tap
-    /// are interactive in < 200 ms without a 21.5 s cold-start storm.
+    var deferredBootstrapTask: Task<Void, Never>?
+
+    /// Staggered post-first-frame startup so the window and menu bar paint their first frame
+    /// immediately (< 200 ms) without blocking on panels, Accessibility taps, or disk scans.
     func scheduleDeferredBootstrap() {
-        // Stage 1 (immediate post-first-frame): core interactive services & hotkeys.
-        Task { @MainActor [weak self] in
-            await Task.yield()
-            guard let self else { return }
+        guard deferredBootstrapTask == nil else { return }
 
-            _ = AgentToolRegistry.shared
-            ActivationController.shared.start()
-            AgentService.shared.start()
-            AgentTaskManager.shared.restorePendingInteractions()
-            FunctionCallWatcher.shared.start()
-            AgentScheduler.shared.start()
-            AgentNowPublisher.startObserving()
-            OnboardingModelResume.start()
-            Task { await Notifications.shared.requestAuthorization() }
+        // Yield until the current AppKit launch/display turn finishes so the initial window
+        // frame commits before constructing auxiliary panels or activating event taps.
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
 
-            // Stage 2 (150 ms): calendar, meeting recovery, housekeeping.
-            try? await Task.sleep(for: .milliseconds(150))
+                // Stage 0 (post-first-frame): HUD, Island, dictation hotkey tap, and observers.
+                self.hud = HUDPanel(controller: self.controller)
+                self.island = IslandPanel()
+                IslandState.shared.start(dictation: self.controller)
+
+                if !self.controller.activate() {
+                    Permissions.promptForAccessibility()
+                    self.retryActivation()
+                }
+
+                self.observeState()
+                self.observeMeetingBadge()
+                Log.app.info("Next Notes ready — hold \(Settings.shared.pushToTalkKey.displayName) to dictate")
+
+                // Stage 1 (+50 ms): core interactive agent services.
+                self.deferredBootstrapTask = Task { @MainActor [weak self] in
+                    guard (try? await Task.sleep(for: .milliseconds(50))) != nil,
+                          let self else { return }
+
+                    _ = AgentToolRegistry.shared
+                    ActivationController.shared.start()
+                    AgentService.shared.start()
+                    AgentTaskManager.shared.restorePendingInteractions()
+                    FunctionCallWatcher.shared.start()
+                    AgentScheduler.shared.start()
+                    AgentNowPublisher.startObserving()
+                    OnboardingModelResume.start()
+                    Task { await Notifications.shared.requestAuthorization() }
+
+                    // Stage 2 (+150 ms cumulative): calendar, meeting recovery, housekeeping.
+                    guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
             _ = PrivateURLSession.purgeLegacyCache()
             let retention = Settings.shared.dictationHistoryRetention
             if retention != .forever {
@@ -483,7 +495,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             _ = await ModelRoleStore.shared.repairUnanswerableRoles()
 
             let resumePlan = MeetingStore.shared.repairInterruptedMeetings()
-            if !SelfTest.isRunning {
+            if !AppRuntimeEnvironment.isSelfTestActive {
                 for (id, _) in resumePlan {
                     if let meeting = MeetingStore.shared.meeting(id: id), meeting.captureSummary != nil {
                         Notifications.shared.postMeetingRecovery(meeting: meeting)
@@ -529,9 +541,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
 
-            // Stage 4 (1.5 s): memory-pressure-gated model warmups.
-            try? await Task.sleep(for: .seconds(1))
-            self.startDeferredModelWarmups()
+                    // Stage 4 (+1.5 s cumulative): memory-pressure-gated model warmups.
+                    guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+                    self.startDeferredModelWarmups()
+                }
+            }
         }
     }
 
@@ -560,7 +574,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let cleanupSteps = LlamaLaunchWarmup.steps(
             plan: warmup,
             parakeetPlanned: willUseParakeet && ParakeetModels.isDownloaded,
-            selfTestRunning: SelfTest.isRunning
+            selfTestRunning: AppRuntimeEnvironment.isSelfTestActive
         )
         if !cleanupSteps.isEmpty {
             Task(priority: .utility) {

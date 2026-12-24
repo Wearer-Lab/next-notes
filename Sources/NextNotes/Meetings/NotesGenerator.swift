@@ -124,8 +124,8 @@ struct NotesGenerator: Sendable {
         self.provider = provider
         self.requestedRole = requestedRole
         self.fallbackReason = fallbackReason
-        self.evidenceTrace = SelfTest.isRunning ? evidenceTrace : nil
-        self.sourceIndices = SelfTest.isRunning && sourceIndices
+        self.evidenceTrace = AppRuntimeEnvironment.isSelfTestActive ? evidenceTrace : nil
+        self.sourceIndices = AppRuntimeEnvironment.isSelfTestActive && sourceIndices
     }
 
     /// `coverage` is what the notes input could not cover, frozen from the same
@@ -391,7 +391,7 @@ struct NotesGenerator: Sendable {
             }
             let extraction = NotesEvidence.admitIndices(completion.text, sources: chunk.sources)
             incompleteFacts = incompleteFacts || extraction.incomplete
-            if SelfTest.isRunning {
+            if AppRuntimeEnvironment.isSelfTestActive {
                 evidenceTrace?(EvidenceTrace(pass: "map", part: index + 1,
                     raw: completion.text, admitted: extraction.entries.count,
                     incomplete: extraction.incomplete, finishedByLimit: completion.finishedByLimit))
@@ -465,7 +465,7 @@ struct NotesGenerator: Sendable {
                 }
                 let selection = NotesEvidence.admitIndices(completion.text, sources: scope)
                 incompleteFacts = incompleteFacts || selection.incomplete
-                if SelfTest.isRunning {
+                if AppRuntimeEnvironment.isSelfTestActive {
                     evidenceTrace?(EvidenceTrace(pass: "collapse", part: index + 1,
                         raw: completion.text, admitted: selection.entries.count,
                         incomplete: selection.incomplete, finishedByLimit: completion.finishedByLimit))

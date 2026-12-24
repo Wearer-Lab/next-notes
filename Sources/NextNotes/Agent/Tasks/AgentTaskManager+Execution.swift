@@ -162,7 +162,7 @@ extension AgentTaskManager {
             return false
         }
         let reply = outcome.result ?? outcome.failure ?? ""
-        if !SelfTest.isRunning {
+        if !AppRuntimeEnvironment.isSelfTestActive {
             if outcome.status == .waitingForInput {
                 AgentActivityStore.shared.update(taskID: id.uuidString, kind: .waiting, title: "Waiting for your answer")
             } else { AgentActivityStore.shared.finish(taskID: id.uuidString, title: reply) }
@@ -170,14 +170,14 @@ extension AgentTaskManager {
         let canonicalCompletion = outcome.status == .completed && canonicalVoice
         announce(reply, queueSpeech: !canonicalCompletion && !(canonicalVoice && outcome.status == .waitingForInput))
         if canonicalVoice && outcome.status == .waitingForInput {
-            if SelfTest.isRunning, SelfTest.requested == "--selftest-voice-delivery", store.allowsHarnessPersistence {
+            if AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-delivery", store.allowsHarnessPersistence {
                 questionDeliveryForTesting?(TaskID(id))
             }
             if projectsActivity { _ = OutputScheduler.shared.enqueueQuestion(TaskID(id)) }
         }
         // Existing completion observer belongs ONLY to admitted completed outcome.
         if outcome.status == .completed {
-            if SelfTest.isRunning, ["--selftest-voice-delivery", "--selftest-voice-work-lifecycle", "--selftest-voice-turn-routing"].contains(SelfTest.requested ?? ""), store.allowsHarnessPersistence {
+            if AppRuntimeEnvironment.isSelfTestActive, ["--selftest-voice-delivery", "--selftest-voice-work-lifecycle", "--selftest-voice-turn-routing"].contains(AppRuntimeEnvironment.requestedSelfTestFlag ?? ""), store.allowsHarnessPersistence {
                 completionDeliveryForTesting?(TaskID(id))
             }
             if projectsActivity { _ = OutputScheduler.shared.enqueueCompletion(TaskID(id)) }
@@ -201,7 +201,7 @@ extension AgentTaskManager {
             row.status = .waitingForPermission
             row.pendingInteraction = .permission(request: request, origin: nil, review: review)
             row.progress = "Waiting for your approval"
-            if SelfTest.isRunning, SelfTest.requested == "--selftest-voice-delivery", store.allowsHarnessPersistence {
+            if AppRuntimeEnvironment.isSelfTestActive, AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-voice-delivery", store.allowsHarnessPersistence {
                 SelfTest.diagnostic("VOICE_APPROVAL_ROW_METADATA toolMissing=\(row.tool == nil) toolMatches=\(row.tool == request.toolID) taskMatches=\(row.id == request.taskID) reviewMatches=\(review.toolID == request.toolID)")
             }
         }.primaryCommitted
@@ -493,7 +493,7 @@ extension AgentTaskManager {
             // Reset only the positively owned question delivery in this exact resume.
             if case .voice? = current.origin { task.delivery = TaskDelivery.none; task.deliveryAttempts = 0 }
         }.primaryCommitted
-        if saved && !SelfTest.isRunning {
+        if saved && !AppRuntimeEnvironment.isSelfTestActive {
             AgentActivityStore.shared.update(taskID: id.uuidString, kind: .thinking, title: "Continuing your task")
         }
         return saved
@@ -523,7 +523,7 @@ extension AgentTaskManager {
             task.progress = "Cancelled"
         }
         guard saved.primaryCommitted else { return false }
-        if !SelfTest.isRunning { AgentActivityStore.shared.finish(taskID: id.uuidString, title: "Cancelled") }
+        if !AppRuntimeEnvironment.isSelfTestActive { AgentActivityStore.shared.finish(taskID: id.uuidString, title: "Cancelled") }
         return true
     }
 
@@ -798,7 +798,7 @@ extension AgentTaskManager {
 
     /// Consumed by the local backend immediately before the exact approved retry fires.
     func hasCompatibilityApprovalForTesting(taskID: String) -> Bool {
-        SelfTest.isRunning && store.allowsHarnessPersistence && approvedCompatibilityTaskIDs.contains(taskID)
+        AppRuntimeEnvironment.isSelfTestActive && store.allowsHarnessPersistence && approvedCompatibilityTaskIDs.contains(taskID)
     }
 
     func consumePermissionApproval(taskID: String) -> Bool {

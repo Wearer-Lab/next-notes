@@ -278,7 +278,7 @@ actor NeedleRunner {
     /// reason `--selftest-dictation` does not file its fixtures into `runs.jsonl`: a probe
     /// that leaves state behind on a real machine is a probe somebody has to clean up.
     private var workingDirectory: URL {
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             return FileManager.default.temporaryDirectory.appendingPathComponent(
                 "NextNotesSelfTest-needle-\(ProcessInfo.processInfo.processIdentifier)",
                 isDirectory: true

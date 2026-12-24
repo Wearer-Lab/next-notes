@@ -185,7 +185,7 @@ struct GoogleAppClient: Equatable, Sendable {
 
     /// Thread-safe: reads defaults and the bundle, never `Settings`, so the Workspace runner
     /// can ask from its own actor without hopping to the main one.
-    static var current: GoogleAppClient? { resolve(defaults: SelfTest.isRunning ? SelfTestHarnessDefaults.suite : .standard, bundle: .main) }
+    static var current: GoogleAppClient? { resolve(defaults: AppRuntimeEnvironment.isSelfTestActive ? SelfTestHarnessDefaults.suite : .standard, bundle: .main) }
 
     /// What the person is told when this build has no client.
     static let unavailableMessage =

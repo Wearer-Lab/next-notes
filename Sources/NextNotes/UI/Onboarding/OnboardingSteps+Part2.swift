@@ -166,7 +166,7 @@ struct OnboardingBrainStep: View {
     /// Never under a self-test: a first run must not be able to pull gigabytes onto a
     /// machine that only asked a question about a state machine.
     func start() {
-        guard !SelfTest.isRunning, hasRoom else { return }
+        guard !AppRuntimeEnvironment.isSelfTestActive, hasRoom else { return }
         if !hasSharedBrain, case .notDownloaded = models.notesModelState {
             models.prepareNotesModel()
         }

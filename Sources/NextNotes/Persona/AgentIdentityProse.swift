@@ -16,7 +16,7 @@ final class AgentIdentityProse: @unchecked Sendable {
     static let maxLength = 1_000
 
     static let shared: AgentIdentityProse = {
-        if SelfTest.isRunning {
+        if AppRuntimeEnvironment.isSelfTestActive {
             let directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("NextNotesSelfTest-identity-prose-\(ProcessInfo.processInfo.processIdentifier)",
                                         isDirectory: true)

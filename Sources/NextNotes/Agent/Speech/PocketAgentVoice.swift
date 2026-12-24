@@ -23,7 +23,7 @@ final class PocketAgentVoice {
 
     /// Reuse the sole already-loaded, disposable benchmark manager.
     init(benchmarkManager: PocketTtsManager) {
-        precondition(SelfTest.requested == "--selftest-tts-benchmark")
+        precondition(AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-tts-benchmark")
         manager = benchmarkManager
         terminationFixtureRoot = nil
         terminationFixtureTrace = nil
@@ -106,7 +106,7 @@ final class PocketAgentVoice {
     }
 
     private static var isPreparationVoiceFixture: Bool {
-        SelfTest.requested == "--selftest-tts-pocket"
+        AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-tts-pocket"
             && CommandLine.arguments.contains("--tts-pocket-cached-prepare")
             && CommandLine.arguments.contains("--pocket-prepare-voice-only")
     }
@@ -207,7 +207,7 @@ final class PocketAgentVoice {
     }
 
     func makeReplySession(voice: String) async throws -> PocketTtsSession {
-        let observe = SelfTest.requested == "--selftest-tts-pocket"
+        let observe = AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-tts-pocket"
             && CommandLine.arguments.contains("--tts-pocket-pipeline")
         let observedGeneration = replyGeneration
         if observe {
@@ -380,7 +380,7 @@ final class PocketSpeechBacking: AgentReplySpeechBacking {
     var replyWorkForTesting: (@MainActor @Sendable () async throws -> Void)? {
         get { replyWork }
         set {
-            if SelfTest.requested == "--selftest-tts-pocket"
+            if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-tts-pocket"
                 && CommandLine.arguments.contains("--tts-pocket-pipeline") { replyWork = newValue }
         }
     }
@@ -388,7 +388,7 @@ final class PocketSpeechBacking: AgentReplySpeechBacking {
     private var playedBufferObserver: (@Sendable (PocketPlayedBufferObservation) -> Void)?
     var playedBufferObserverForTesting: (@Sendable (PocketPlayedBufferObservation) -> Void)? {
         get { playedBufferObserver }
-        set { if SelfTest.isRunning { playedBufferObserver = newValue } }
+        set { if AppRuntimeEnvironment.isSelfTestActive { playedBufferObserver = newValue } }
     }
     // Text exists here only while the asynchronous native session is being
     // created or its existing output has reached the bounded playback window.
@@ -432,9 +432,9 @@ final class PocketSpeechBacking: AgentReplySpeechBacking {
     var onFailure: ((String, Float, UInt64) -> Void)?
 
     init(voiceForTesting: String? = nil, voiceOwnerForTesting: PocketAgentVoice? = nil) {
-        let fixture = (SelfTest.requested == "--selftest-tts-pocket"
+        let fixture = (AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-tts-pocket"
             && CommandLine.arguments.contains("--tts-pocket-pipeline"))
-            || SelfTest.requested == "--selftest-tts-benchmark"
+            || AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-tts-benchmark"
         self.voiceForTesting = fixture ? voiceForTesting : nil
         voiceOwner = fixture ? (voiceOwnerForTesting ?? .shared) : .shared
         engine.attach(player)
@@ -465,7 +465,7 @@ final class PocketSpeechBacking: AgentReplySpeechBacking {
         replyCorrelation = LatencyCorrelation.current
         replyStartedAt = Date()
         replyStartedHostTime = mach_absolute_time()
-        if SelfTest.requested == "--selftest-tts-pocket",
+        if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-tts-pocket",
            CommandLine.arguments.contains("--tts-pocket-pipeline") {
             var timebase = mach_timebase_info_data_t()
             mach_timebase_info(&timebase)
@@ -503,7 +503,7 @@ final class PocketSpeechBacking: AgentReplySpeechBacking {
         for index in clauses.indices {
             if let text = clauses[index].text {
                 nativeSession.enqueue(text)
-                if SelfTest.requested == "--selftest-tts-pocket",
+                if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-tts-pocket",
                    CommandLine.arguments.contains("--tts-pocket-pipeline") {
                     SelfTest.diagnostic("POCKET_REPLY_PREPARATION stage=submitted reply=\(generation) token=\(clauses[index].token) host=\(mach_absolute_time())")
                 }
@@ -531,7 +531,7 @@ final class PocketSpeechBacking: AgentReplySpeechBacking {
             engine.mainMixerNode.outputVolume = volume
             if !engine.isRunning {
                 try engine.start()
-                if SelfTest.isRunning { engineStartsForTesting += 1 }
+                if AppRuntimeEnvironment.isSelfTestActive { engineStartsForTesting += 1 }
             }
             if !pausedForListening && !player.isPlaying { player.play() }
             let created = try await voiceOwner.makeReplySession(voice: voice)
@@ -543,7 +543,7 @@ final class PocketSpeechBacking: AgentReplySpeechBacking {
             for try await frame in created.frames {
                 // Actual stream receipt, before clause callbacks/actor-side logging.
                 var firstPCMReceivedHostTime: UInt64 = 0
-                if SelfTest.requested == "--selftest-tts-pocket",
+                if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-tts-pocket",
                    CommandLine.arguments.contains("--tts-pocket-pipeline"),
                    let index = frame.utteranceIndex, clauses.indices.contains(index),
                    !clauses[index].produced { firstPCMReceivedHostTime = mach_absolute_time() }
@@ -563,7 +563,7 @@ final class PocketSpeechBacking: AgentReplySpeechBacking {
                 }
                 if !clauses[index].produced {
                     clauses[index].produced = true
-                    if SelfTest.requested == "--selftest-tts-pocket",
+                    if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-tts-pocket",
                        CommandLine.arguments.contains("--tts-pocket-pipeline") {
                         SelfTest.diagnostic("POCKET_REPLY_PREPARATION stage=first_pcm_received reply=\(reply) token=\(clauses[index].token) samples=\(frame.samples.count) host=\(firstPCMReceivedHostTime)")
                     }
@@ -626,7 +626,7 @@ final class PocketSpeechBacking: AgentReplySpeechBacking {
             if !engine.isRunning {
                 engine.mainMixerNode.outputVolume = volume
                 try engine.start()
-                if SelfTest.isRunning { engineStartsForTesting += 1 }
+                if AppRuntimeEnvironment.isSelfTestActive { engineStartsForTesting += 1 }
             }
             let token = clauses[index].token
             let ordinal = clauses[index].ordinal
