@@ -6037,8 +6037,6 @@ extension AppDelegate {
                       AgentAuditLog.shared.entries.count <= beforeChitChat)
                 check("the audit lost rows while a near miss was written",
                       AgentAuditLog.shared.entries.count >= before)
-            } catch {
-                failures.append("p1-29 near miss: \(error.localizedDescription)")
             }
 
             for failure in failures { writeSelfTest("  WAKE_WRONG: \(failure)") }
@@ -6810,8 +6808,6 @@ extension AppDelegate {
                     "the in-memory row cap is still unnamed",
                     AgentAuditLog.memoryRows == 400
                 )
-            } catch {
-                failures.append("p1-29: \(error.localizedDescription)")
             }
 
             failures += await JobReportSelfTest.problems()

@@ -93,7 +93,9 @@ enum TaskACPActivityHeartbeatSelfTest {
             let oldLandingObserver = stallProbe.landingForTesting
             // Existing callback landmarks only; no extra persistence, query or await.
             let oldMigrationBoundary = store.migrationBoundaryForTesting
-            var phaseArmed = false, phaseOrderValid = true
+            final class ArmedBox: @unchecked Sendable { var value = false }
+            let phaseArmed = ArmedBox()
+            var phaseOrderValid = true
             var primaryBegan: ContinuousClock.Instant?, primaryCommitted: ContinuousClock.Instant?
             var primaryBeginCount = 0, primaryCommitCount = 0
             var primaryMilliseconds: [Double] = [], postPrimaryMilliseconds: [Double] = []
@@ -105,7 +107,7 @@ enum TaskACPActivityHeartbeatSelfTest {
             var activitySQLOrderValid = true
             sql.authorityBoundaryForTesting = { name, db in
                 try oldActivityAuthorityBoundary?(name, db)
-                guard burst, phaseArmed, primaryBegan != nil, primaryCommitted == nil,
+                guard burst, phaseArmed.value, primaryBegan != nil, primaryCommitted == nil,
                       name == "existingOpened", let db else { return }
                 if activitySQLProfile != nil { activitySQLOrderValid = false }
                 let profile = VoiceReceiptSQLProfileForTesting()
@@ -120,7 +122,7 @@ enum TaskACPActivityHeartbeatSelfTest {
             if burst {
                 store.migrationBoundaryForTesting = { name in
                     try oldMigrationBoundary?(name)
-                    guard phaseArmed else { return }
+                    guard phaseArmed.value else { return }
                     if name == "beforePrimaryCommit" {
                         if primaryBegan != nil || primaryCommitted != nil { phaseOrderValid = false }
                         primaryBegan = ContinuousClock.now; primaryBeginCount += 1
@@ -130,7 +132,7 @@ enum TaskACPActivityHeartbeatSelfTest {
                     }
                 }
             }
-            defer { phaseArmed = false; store.migrationBoundaryForTesting = oldMigrationBoundary }
+            defer { phaseArmed.value = false; store.migrationBoundaryForTesting = oldMigrationBoundary }
             defer {
                 if ownsStallProbe { stallProbe.stop(); stallProbe.landingForTesting = oldLandingObserver }
             }
@@ -158,7 +160,7 @@ enum TaskACPActivityHeartbeatSelfTest {
                 callbackTaskIDs.append(taskID)
                 handled.append(admitted)
                 callbackMilliseconds.append(milliseconds)
-                if burst, phaseArmed {
+                if burst, phaseArmed.value {
                     let finished = ContinuousClock.now
                     if let began = primaryBegan, let committed = primaryCommitted,
                        began <= committed, committed <= finished {
@@ -252,7 +254,7 @@ enum TaskACPActivityHeartbeatSelfTest {
                         stallProbe.start()
                         ownsStallProbe = true
                     }
-                    if burst { phaseArmed = true }
+                    if burst { phaseArmed.value = true }
                     try release(phase1)
                     guard await reached({
                         guard handled.count == burstCount else { return false }
@@ -263,7 +265,7 @@ enum TaskACPActivityHeartbeatSelfTest {
                             && pingSentTimes.contains { $0 < lastActivityCompletedAt }
                             && pingSentTimes.contains { $0 >= lastActivityCompletedAt }
                     }) else { throw FixtureError.timeout }
-                    if burst { stallProbe.stop(); phaseArmed = false }
+                    if burst { stallProbe.stop(); phaseArmed.value = false }
                     check(callbackTaskIDs == Array(repeating: submitted.id, count: burstCount) && ended == 0
                         && manager.workerBinding(taskID: submitted.id) == binding
                         && !FileManager.default.fileExists(atPath: directory.appendingPathComponent("peer-error.json").path),

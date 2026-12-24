@@ -27,7 +27,9 @@ enum SpokenApprovalDeclaredRiskSelfTest {
         let oldFake = AgentToolExecutor.fakeForTesting, oldFire = AgentToolExecutor.fireOverrideForTesting
         let oldPolicy = AgentToolExecutor.policyOverrideForTesting
         let owner = SelfTestStoreGuard.take(), grants = PermissionGrantStore.shared.grants
-        var created = false, contextInstalled = false, routeInstalled = false, contextRejected = false, currentOperation = false
+        final class FlagBox: @unchecked Sendable { var value = false }
+        let currentOperation = FlagBox()
+        var created = false, contextInstalled = false, routeInstalled = false, contextRejected = false
         var sharedRouteSelections = 0, routeObservations = 0
         var operation: Task<Void, Never>?, registered: String?
         var checks = 0; var failures: [String] = []
@@ -43,7 +45,7 @@ enum SpokenApprovalDeclaredRiskSelfTest {
         do {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false); created = true
             guard ToolCallContextBuilder.setMeetingContextForTesting({ meeting, task in
-                guard currentOperation, meeting == nil, task == nil,
+                guard currentOperation.value, meeting == nil, task == nil,
                       root.path == root.resolvingSymlinksInPath().standardizedFileURL.path,
                       FileManager.default.fileExists(atPath: root.path) else { contextRejected = true; return nil }
                 return ToolCallContext() // Actual session user words retained by Builder.
@@ -85,7 +87,7 @@ enum SpokenApprovalDeclaredRiskSelfTest {
                     arguments = [:]; authored = "Run the declared privileged fixture."
                 }
                 AgentSession.shared.recordUser(authored, source: .voice)
-                currentOperation = true
+                currentOperation.value = true
                 AgentToolExecutor.fireOverrideForTesting = { actual, actualArguments in
                     guard actual.id == tool.id, actualArguments == arguments else { throw Invalid.unsafe }
                     fires += 1; return AgentToolResult(summary: "Controlled declared-risk backing returned.")
@@ -126,7 +128,7 @@ enum SpokenApprovalDeclaredRiskSelfTest {
                 // Real card denial joins the SAME lower public operation; no seeded
                 // approval/yes receipt, native hold or second diagnostic waiter Task.
                 guard gate.respond(id: request.id, approved: false) else { throw Invalid.request }
-                await operation?.value; operation = nil; currentOperation = false
+                await operation?.value; operation = nil; currentOperation.value = false
                 check(returned && fires == 0 && gate.pending == nil && gate.queuedCount == 0,
                       "RC05 actual same-request denial joins without backing (\(mode))")
                 let filePreserved = try Data(contentsOf: target) == bytes
@@ -146,7 +148,7 @@ enum SpokenApprovalDeclaredRiskSelfTest {
             var genericFires = 0, genericReturned = false
             let genericRouteBefore = routeObservations, genericSharedBefore = sharedRouteSelections
             AgentSession.shared.recordUser("Delete the owned generic fixture at " + genericTarget.path, source: .voice)
-            currentOperation = true
+            currentOperation.value = true
             AgentToolExecutor.fireOverrideForTesting = { actual, arguments in
                 guard actual.id == genericTool.id, arguments == ["path": genericTarget.path] else { throw Invalid.unsafe }
                 genericFires += 1; return AgentToolResult(summary: "Controlled generic backing returned.")
@@ -174,7 +176,7 @@ enum SpokenApprovalDeclaredRiskSelfTest {
             if gate.pending?.id == genericRequest.id {
                 guard gate.respond(id: genericRequest.id, approved: false, via: .card) else { throw Invalid.request }
             }
-            await operation?.value; operation = nil; currentOperation = false
+            await operation?.value; operation = nil; currentOperation.value = false
             check(genericReturned && genericFires == 0 && gate.pending == nil && gate.queuedCount == 0,
                   "RG06 actual generic card denial joins same operation")
             let genericPreserved = try Data(contentsOf: genericTarget) == genericBytes
@@ -186,7 +188,7 @@ enum SpokenApprovalDeclaredRiskSelfTest {
         } catch {
             failures.append("declared risk: INVALID \(error)")
             operation?.cancel(); gate.cancelPending()
-            await operation?.value; operation = nil; currentOperation = false
+            await operation?.value; operation = nil; currentOperation.value = false
         }
         return (checks, failures)
     }

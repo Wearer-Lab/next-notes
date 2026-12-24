@@ -1108,15 +1108,19 @@ enum ScheduleSelfTest {
                 && runEnvironment.budgetRequests.last?.1 == CatchUpTemplate.maxOutputTokens)
 
             // Explicit slots inside quiet hours deliver. Late results and event results wait.
-            var quiet = ScheduleSettingsSnapshot(enabled: true,
+            final class QuietBox: @unchecked Sendable {
+                var value: ScheduleSettingsSnapshot
+                init(_ value: ScheduleSettingsSnapshot) { self.value = value }
+            }
+            let quiet = QuietBox(ScheduleSettingsSnapshot(enabled: true,
                 quietStart: ScheduleLocalTime(hour: 21, minute: 0),
-                quietEnd: ScheduleLocalTime(hour: 8, minute: 0), speech: .whenPresent)
+                quietEnd: ScheduleLocalTime(hour: 8, minute: 0), speech: .whenPresent))
             let quietDeliveries = FakeDeliverer()
             let quietRunner = ScriptedRunner()
             quietRunner.fallback = ScheduledRunOutcome(status: .reported, text: "Digest.")
             let quietScheduler = AgentScheduler(store: ScheduleStore(directory: root.appendingPathComponent("p412-quiet")),
                 system: FakeSystem(), deliverer: quietDeliveries, environment: FakeEnvironment(),
-                settings: { quiet }, timeZone: { newYork }, runner: quietRunner)
+                settings: { quiet.value }, timeZone: { newYork }, runner: quietRunner)
             let created = date(2026, 9, 16, 6, 0)
             var early = RoutineAuthoritySelfTest.routine(tools: [])
             early.when = ScheduleWhen(repeatRule: .daily, time: ScheduleLocalTime(hour: 7, minute: 0), timeZone: newYork.identifier)
@@ -1140,8 +1144,8 @@ enum ScheduleSelfTest {
                 start: eventTime, observedAt: eventTime)], now: eventTime)
             check("22:00 trigger result escaped quiet hours", quietDeliveries.deliveries.count == 1
                 && quietScheduler.store.schedule(id: triggerSaved.id)?.pendingDelivery?.text == "Digest.")
-            quiet.quietStart = nil
-            quiet.quietEnd = nil
+            quiet.value.quietStart = nil
+            quiet.value.quietEnd = nil
         } catch {
             failures.append("P4-12 fixture threw " + error.localizedDescription)
         }

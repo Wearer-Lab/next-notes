@@ -36,7 +36,9 @@ enum FrontendRevisionSelfTest {
               !FileManager.default.fileExists(atPath: root.path) else { return (0, ["frontend revision: INVALID temp scope"]) }
         let oldBridge = conversation.taskBridgeOverrideForTesting, oldRemember = conversation.rememberExplicit
         let owner = SelfTestStoreGuard.take()
-        var created = false, sessionOwned = false, mayRemoveRoot = false, cleanupRequested = false
+        final class FlagBox: @unchecked Sendable { var value = false }
+        let cleanupRequested = FlagBox()
+        var created = false, sessionOwned = false, mayRemoveRoot = false
         var owned: Task<Void, Never>?, release: CheckedContinuation<String, Never>?
         var manager: AgentTaskManager?
         var checks = 0, failures: [String] = []
@@ -93,7 +95,7 @@ enum FrontendRevisionSelfTest {
                     workers += 1
                     // A preflight/qualification throw must not leave a late-entering
                     // already-admitted callback suspended after teardown starts.
-                    if cleanupRequested { return "" }
+                    if cleanupRequested.value { return "" }
                     if let currentCapture = conversation.captureVoiceWorkerForTesting(id: work.id) {
                         captured = currentCapture
                         if let task = currentCapture.task { owned = task }
@@ -153,7 +155,7 @@ enum FrontendRevisionSelfTest {
             mayRemoveRoot = true // All actual admitted Tasks above have joined.
         } catch {
             failures.append("frontend revision: INVALID \(error)")
-            cleanupRequested = true
+            cleanupRequested.value = true
             // Capture every SAME actual slot before cancel can alter/release it.
             // These are retained fixture references, not new Tasks or owners.
             var joins: [Task<Void, Never>] = []

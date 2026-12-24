@@ -58,7 +58,9 @@ enum TypedDuringWorkSelfTest {
         }
         var islandInstalled = false
         var scopeRaceEnabled = false, scopeRaceAdmitted = false, scopeRaceMatched = false
-        var scopeRaceOwner: TypedWorkerTestCapture?, scopeRaceBridge: TaskBridge?
+        final class BridgeBox: @unchecked Sendable { var value: TaskBridge? }
+        let scopeRaceBridge = BridgeBox()
+        var scopeRaceOwner: TypedWorkerTestCapture?
         var scopeRaceBoundary: TypedSubmissionBoundary?
         var frontendInstalled = false
         var dictionaryInstalled = false, capabilityInstalled = false, activityInstalled = false
@@ -110,7 +112,7 @@ enum TypedDuringWorkSelfTest {
                       task == nil || contextManager?.task(id: task!)?.source == "text" else {
                     contextRejected = true; return nil
                 }
-                if scopeRaceEnabled, let held = scopeRaceOwner, let bridge = scopeRaceBridge,
+                if scopeRaceEnabled, let held = scopeRaceOwner, let bridge = scopeRaceBridge.value,
                    task == held.id.uuidString, contextManager?.task(id: task!)?.status == .running {
                     // Actual review construction occurs after the broker/scope await
                     // and before ActionRuntime invokes capturePermission. Admit a
@@ -260,7 +262,7 @@ enum TypedDuringWorkSelfTest {
                 let revisedBefore = eventBoundary.revised.count
                 if mode == "scope-race" {
                     guard let retained else { throw Invalid.worker }
-                    scopeRaceOwner = retained; scopeRaceBridge = bridge; scopeRaceBoundary = boundary
+                    scopeRaceOwner = retained; scopeRaceBridge.value = bridge; scopeRaceBoundary = boundary
                     scopeRaceEnabled = true; scopeRaceAdmitted = false; scopeRaceMatched = false
                 } else {
                     let followup = agent.submitTypedMessage(raw, onInterrupted: { boundary.interrupts += 1 },
@@ -510,7 +512,7 @@ enum TypedDuringWorkSelfTest {
                     && DictionaryStore.capturedRootMatchesForTesting(root) == true
                 handoffModes += 1
                 print("TYPED_WORK_CASE mode=\(mode) checks=\(checks) reads=\(reads) effects=\(events.count) interrupts=\(boundary.interrupts) physicalCalendar=false")
-                scopeRaceEnabled = false; scopeRaceOwner = nil; scopeRaceBridge = nil; scopeRaceBoundary = nil
+                scopeRaceEnabled = false; scopeRaceOwner = nil; scopeRaceBridge.value = nil; scopeRaceBoundary = nil
                 await joinPhraseTasks() // SAME first-output Tasks before this mode's scope ends.
                 NextMemory.finishActivityContextForTesting(root: root); activityInstalled = false
                 VoiceCapabilitySnapshot.finishContextForTesting(root: root); capabilityInstalled = false

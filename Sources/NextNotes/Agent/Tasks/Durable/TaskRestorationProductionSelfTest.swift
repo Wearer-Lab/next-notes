@@ -48,11 +48,11 @@ enum TaskRestorationProductionSelfTest {
         AgentToolExecutor.policyOverrideForTesting = .denyMutations
         var fires = 0
         var firedArguments: [[String: String]] = []
-        var allowedPath: String?
-        var allowedText: String?
+        final class AllowedWriteBox: @unchecked Sendable { var path: String?; var text: String? }
+        let allowedWrite = AllowedWriteBox()
         var permissionEffectProbe: (() throws -> Void)?
         AgentToolExecutor.fireOverrideForTesting = { tool, arguments in
-            guard tool.id == "filesystem.write", let path = allowedPath, let text = allowedText,
+            guard tool.id == "filesystem.write", let path = allowedWrite.path, let text = allowedWrite.text,
                   arguments["path"] == path, arguments["text"] == text,
                   URL(fileURLWithPath: path).resolvingSymlinksInPath().path.hasPrefix(root.resolvingSymlinksInPath().path + "/") else {
                 throw FixtureError.unsafeEffect
@@ -121,8 +121,8 @@ enum TaskRestorationProductionSelfTest {
             check(PermissionGate.shared.pending == request && PermissionGate.shared.pendingReview == savedReview,
                 "second restart dropped user-entered values or their confirmed provenance")
             let expected = savedReview.executionArguments(mergedOver: request.arguments)
-            allowedPath = output.path
-            allowedText = edited
+            allowedWrite.path = output.path
+            allowedWrite.text = edited
             guard let restoredContext = secondRestart.journalContext(taskID: submitted.id) else {
                 throw FixtureError.absentRequest
             }

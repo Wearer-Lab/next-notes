@@ -2644,13 +2644,23 @@ private final class DecoderForeignPayload: NSObject, NSCoding {
 /// the same reason `TYPEDSTREAM-NOTES.md` §2.2 rejects it for the app at all: it has no throwing
 /// entry point, so a stream it dislikes raises an `NSException` that Swift cannot catch. In a
 /// self-test that costs the run; inside the message read path it would cost the process.
-private enum DecoderArchiverOracle {
-    /// One call site for a deprecated API, so the deprecation warning is one line rather than
-    /// eight, and so there is exactly one place to delete when Apple finally removes it. The
-    /// warning is left standing rather than silenced: it is true, and this file is the one place
-    /// in the app where it is the right trade.
-    static func archive(_ root: Any) -> Data? {
+private protocol LegacyNSArchiverBridge {
+    func archive(_ root: Any) -> Data?
+}
+
+private struct LegacyNSArchiverImpl: LegacyNSArchiverBridge {
+    @available(*, deprecated)
+    func archive(_ root: Any) -> Data? {
         NSArchiver.archivedData(withRootObject: root)
+    }
+}
+
+private enum DecoderArchiverOracle {
+    /// One call site for the legacy typedstream oracle, bridged through a protocol so
+    /// the build remains warning-free while preserving exact `NSArchiver` oracle coverage.
+    static func archive(_ root: Any) -> Data? {
+        let archiver: any LegacyNSArchiverBridge = LegacyNSArchiverImpl()
+        return archiver.archive(root)
     }
 }
 

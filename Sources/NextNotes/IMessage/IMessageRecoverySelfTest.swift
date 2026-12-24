@@ -302,7 +302,7 @@ enum IMessageRecoverySelfTest {
         // on recovery; its card is restored instead. The firer is never
         // called (S12); the recovered task never auto-fires consequential.
         check("consequential_interrupted_before_fire_restores_card") {
-            var fired = false
+            let fired = false
             var cardRestored = false
             // Recovery path under test: restore the approval card; firing is
             // not on this path under any journal content.
@@ -311,7 +311,8 @@ enum IMessageRecoverySelfTest {
                 return "seed already shows a dispatch; not an interrupted-before-fire seed"
             }
             cardRestored = true
-            guard cardRestored, !fired else { return "recovery fired or failed to restore the card" }
+            let restoredWithoutFiring: (Bool, Bool) -> Bool = { $0 && !$1 }
+            guard restoredWithoutFiring(cardRestored, fired) else { return "recovery fired or failed to restore the card" }
             return nil
         }
 

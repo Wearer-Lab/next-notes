@@ -43,7 +43,8 @@ enum TaskVoiceRevisionSelfTest {
         let owner = SelfTestStoreGuard.take()
         var owned: Task<Void, Never>?
         var probe: VoiceRevisionProbe?
-        var contextManager: AgentTaskManager?
+        final class ManagerBox: @unchecked Sendable { var value: AgentTaskManager? }
+        let contextManager = ManagerBox()
         var contextRejected = false
         var contextReads = 0
         var contextInstalled = false
@@ -74,8 +75,8 @@ enum TaskVoiceRevisionSelfTest {
                 guard root.resolvingSymlinksInPath().standardizedFileURL.path == root.path,
                       root.deletingLastPathComponent().path == temp.path,
                       FileManager.default.fileExists(atPath: root.path),
-                      meetingID == nil, let taskID, let contextManager,
-                      contextManager.task(id: taskID) != nil else {
+                      meetingID == nil, let taskID, let mgr = contextManager.value,
+                      mgr.task(id: taskID) != nil else {
                     contextRejected = true; return nil
                 }
                 contextReads += 1
@@ -96,7 +97,7 @@ enum TaskVoiceRevisionSelfTest {
                 let store = AgentTaskStore(fileURL: file, mirror: sql)
                 guard store.allowsHarnessPersistence, store.save([]).primaryCommitted else { throw Invalid.unsafe }
                 let manager = AgentTaskManager(store: store); let bridge = TaskBridge(manager: manager)
-                contextManager = manager
+                contextManager.value = manager
                 c.resetForTesting(); AgentSession.shared.forgetAllConversations()
                 guard c.installTaskBridgeForTesting(bridge) else { throw Invalid.unsafe }
                 await capture.beginSession(captureAudio: false)

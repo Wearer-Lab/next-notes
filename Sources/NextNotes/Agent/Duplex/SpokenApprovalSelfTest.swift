@@ -62,7 +62,9 @@ enum SpokenApprovalSelfTest {
         }
         var currentManager: AgentTaskManager?, owned: Task<Void, Never>?, probe: ApprovalProbe?
         var created = false, installedContext = false, contextRejected = false, contextReads = 0
-        var installedRoute = false, currentMode = "", staleAdvanced = false
+        final class ModeBox: @unchecked Sendable { var value = "" }
+        let currentMode = ModeBox()
+        var installedRoute = false, staleAdvanced = false
         var routeObservations = 0, matchedRoutes = 0
         var staleBefore: Int?, staleAfter: Int?
         var checks = 0; var failures: [String] = []
@@ -93,7 +95,7 @@ enum SpokenApprovalSelfTest {
                       let task, currentManager?.task(id: task)?.source == "voice" else {
                     contextRejected = true; return nil // Never fall back to owner context.
                 }
-                if currentMode == "staleCaller", !staleAdvanced,
+                if currentMode.value == "staleCaller", !staleAdvanced,
                    let id = UUID(uuidString: task), let retained = c.captureVoiceWorkerForTesting(id: id) {
                     // Existing real review-context hop invalidates the original worker
                     // generation after ask captured it, before actual presentation.
@@ -115,7 +117,7 @@ enum SpokenApprovalSelfTest {
             PlannerBackends.wholeTurnOverrideForTesting = nil; ToolLoopLiveEval.needleFirstForTesting = false
             for mode in ["yes", "unheard", "no", "hold", "card", "edited", "refused", "amend", "close", "mismatch", "staleCaller", "stalePresented", "staleHeard", "model-yes", "model-negative", "model-refused", "model-stale", "model-change"] {
                 let start = checks, problemsBefore = failures.count
-                currentMode = mode; staleAdvanced = false; staleBefore = nil; staleAfter = nil
+                currentMode.value = mode; staleAdvanced = false; staleBefore = nil; staleAfter = nil
                 let routeBefore = routeObservations, matchedBefore = matchedRoutes
                 let directory = root.appendingPathComponent(mode, isDirectory: true)
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)

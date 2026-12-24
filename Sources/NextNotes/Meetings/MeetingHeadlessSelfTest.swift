@@ -207,7 +207,6 @@ enum MeetingHeadlessSelfTest {
             exit(SelfTest.failed ? 1 : 0)
         }
         dispatchMain()
-        exit(1)
     }
 }
 #endif

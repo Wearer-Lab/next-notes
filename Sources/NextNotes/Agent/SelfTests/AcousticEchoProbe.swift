@@ -127,7 +127,7 @@ enum AcousticEchoProbe {
         try await Task.sleep(for: .seconds(1))
         let baseline = meter.take()
 
-        player.scheduleFile(file, at: nil, completionHandler: nil)
+        schedule(file, on: player)
         player.play()
         let duration = Double(file.length) / file.processingFormat.sampleRate
         try await Task.sleep(for: .milliseconds(Int((duration + 0.25) * 1000)))
@@ -137,6 +137,12 @@ enum AcousticEchoProbe {
             playback: playback.rms,
             frames: playback.frames
         )
+    }
+
+    /// Synchronous wrapper around `scheduleFile` so we enqueue playback without
+    /// awaiting completion (which would deadlock before `player.play()`).
+    nonisolated private static func schedule(_ file: AVAudioFile, on player: AVAudioPlayerNode) {
+        player.scheduleFile(file, at: nil, completionHandler: nil)
     }
 
     /// `installTap` invokes this off the main actor. Forming the closure inside

@@ -89,7 +89,9 @@ enum TaskVoiceProgressSelfTest {
                 c.prewarmObserverForTesting = {}; c.rememberExplicit = { _ in }; c.workerForTesting = nil
                 c.workerProviderForTesting = VoiceProgressProvider(probe: state)
                 c.streamForTesting = { _, _ in AsyncThrowingStream { $0.yield("<answer/>An unrelated answer."); $0.finish() } }
-                var observed: [(Int, String, String, AgentTaskPersistenceResult?)] = []; var admittedID: String?
+                final class IDBox: @unchecked Sendable { var value: String? }
+                let admittedID = IDBox()
+                var observed: [(Int, String, String, AgentTaskPersistenceResult?)] = []
                 var scope: AgentWorkPresentationScope.VoiceProgress?
                 var binding: AgentWorkPresentationScope.Binding?
                 var callbackCount = 0, matchingCallbackCount = 0
@@ -98,7 +100,7 @@ enum TaskVoiceProgressSelfTest {
                     callbackCount += 1
                     callbackScopePresent = AgentWorkPresentationScope.voiceProgress != nil
                     callbackScopeMatches = AgentWorkPresentationScope.voiceProgress?.taskID == id
-                    guard id == admittedID else { return }
+                    guard id == admittedID.value else { return }
                     matchingCallbackCount += 1
                     let steps = activity.steps(taskID: id)
                     if let last = steps.last {
@@ -110,7 +112,7 @@ enum TaskVoiceProgressSelfTest {
                 let turn = VoiceSession.shared.beginTurnIfNeeded()
                 let receipt = c.spawn(objective: "Inspect both owned progress documents.", userWords: "Read the owned fixtures.",
                     origin: .voice(sessionID: session, turn: turn))
-                admittedID = receipt.id?.raw
+                admittedID.value = receipt.id?.raw
                 ownedID = receipt.id.flatMap { UUID(uuidString: $0.raw) }
                 ownedTask = ownedID.flatMap { c.captureVoiceWorkerForTesting(id: $0)?.task }
                 drained = ownedTask == nil

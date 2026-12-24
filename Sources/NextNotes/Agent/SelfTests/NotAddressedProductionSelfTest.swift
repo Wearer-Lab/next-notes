@@ -37,7 +37,9 @@ enum NotAddressedProductionSelfTest {
         let oldBridge = c.taskBridgeOverrideForTesting, oldRemember = c.rememberExplicit
         let oldReview = session.onReviewRequest, oldOutput = playback.installedOutputForTesting
         let owner = SelfTestStoreGuard.take()
-        var created = false, rootJoined = false, captureOwned = false, cleaning = false
+        final class FlagBox: @unchecked Sendable { var value = false }
+        let cleaning = FlagBox()
+        var created = false, rootJoined = false, captureOwned = false
         var manager: AgentTaskManager?, owned: Task<Void, Never>?
         var release: CheckedContinuation<String, Never>?, entered: CheckedContinuation<Void, Never>?
         var checks = 0, failures: [String] = []
@@ -100,7 +102,7 @@ enum NotAddressedProductionSelfTest {
                 c.streamForTesting = { _, _ in await probe.stream() }
                 c.workerForTesting = { _ in
                     workers += 1
-                    if cleaning { return "" }
+                    if cleaning.value { return "" }
                     entered?.resume(); entered = nil
                     return await withCheckedContinuation { release = $0 }
                 }
@@ -184,7 +186,7 @@ enum NotAddressedProductionSelfTest {
             check(SelfTestStoreGuard.diff(owner, SelfTestStoreGuard.take()).isEmpty, "C08 owner state/default invariant")
             rootJoined = true
         } catch {
-            failures.append("side-talk: INVALID \(error)"); cleaning = true
+            failures.append("side-talk: INVALID \(error)"); cleaning.value = true
             var joins: [Task<Void, Never>] = []
             if let owned { joins.append(owned) }
             if let manager {
