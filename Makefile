@@ -10,8 +10,9 @@ CONFIG   ?= release
 ## .build while the compiler is using them — producing "input file was modified during
 ## the build" on random object files, and occasionally a wedged swift-frontend stuck at
 ## 0% CPU. Moving the scratch path to ~/Library/Caches (never synced) removes the race.
-SCRATCH  := $(HOME)/Library/Caches/NextNotesBuild/scratch
-TEST_SCRATCH := $(HOME)/Library/Caches/NextNotesBuild/test-scratch
+STAGE    ?= $(HOME)/Library/Caches/NextNotesBuild
+SCRATCH  := $(STAGE)/scratch
+TEST_SCRATCH := $(STAGE)/test-scratch
 ## Recursive, not `:=`, so a target-specific `CONFIG := release` actually changes
 ## which binary and framework get copied. Immediate expansion would bake `debug`
 ## in at parse time and `make release` would ship yesterday's debug build.
@@ -25,7 +26,6 @@ LLAMA_FRAMEWORK = $(SCRATCH)/$(CONFIG)/llama.framework
 ## and codesign hard-refuses anything carrying them ("resource fork, Finder information,
 ## or similar detritus not allowed"). `xattr -cr` immediately before signing is not enough
 ## — the provider re-stamps in between. Staging in ~/Library/Caches sidesteps it entirely.
-STAGE    := $(HOME)/Library/Caches/NextNotesBuild
 GOOGLE_OAUTH_JSON ?= $(HOME)/Library/Application Support/NextNotesBuild/google-oauth-client.json
 GOOGLE_OAUTH_PLIST ?= $(CONTENTS)/Info.plist
 APPNAME  := Next Notes.app
