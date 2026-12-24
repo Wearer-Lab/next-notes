@@ -69,7 +69,7 @@ enum ComputerYieldLiveSelfTest {
             ?? AgentTool.native(namespace: .computer, name: "computer.scroll", description: "",
                                 risk: .modify)
         HumanInputWatch.beginAction()
-        _ = try? ComputerToolExecutor.run(tool, arguments: ["direction": "down", "amount": "3"])
+        _ = try? await ComputerToolExecutor.run(tool, arguments: ["direction": "down", "amount": "3"])
         check("the agent's own events paused it (Y2)", HumanInputWatch.current == .driving)
         HumanInputWatch.endAction()
 
@@ -81,7 +81,7 @@ enum ComputerYieldLiveSelfTest {
         // A person reaching for the mouse: an untagged mouse-down, which is what the real tap
         // reports and what this synthesises.
         postUntaggedMouseDown()
-        let events = try? ComputerToolExecutor.run(
+        let events = try? await ComputerToolExecutor.run(
             tool, arguments: ["direction": "down", "amount": "10"])
         let after = HumanInputWatch.postedSinceActionBegan
         let latency = Int(Date().timeIntervalSince(started) * 1_000)
@@ -129,7 +129,7 @@ enum ComputerYieldLiveSelfTest {
             processID: ProcessInfo.processInfo.processIdentifier, limit: 80)
         let secureID = AccessibilitySnapshot.lastSecureFieldIDForTesting
         if let secureID {
-            let refused = try? ComputerToolExecutor.run(
+            let refused = try? await ComputerToolExecutor.run(
                 secure, arguments: ["id": secureID, "text": "hunter2"])
             check("Y4: a secure field accepted a typed value", refused?.summary
                 != SecureFieldRule.refusalSentence(for: "This page"))

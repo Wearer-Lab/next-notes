@@ -976,5 +976,12 @@ final class DictationController {
     let contextCapture: (@MainActor @Sendable () async -> ScreenContext)?
     let referenceProfile: OutputProfile?
 
+    /// The last hold that ended with nothing typed, with its audio (D-03).
+    ///
+    /// One slot, memory only, replaced by whichever failed hold came later and cleared
+    /// by the next one that succeeds. Filled by `fail` *before* it disowns the slots,
+    /// which is why the audio is copied off the counter first.
+    var lastFailedHold: FailedHold?
+
     /// Actual pre-clean producer and finishing consumer, with no model or owner history.
 }

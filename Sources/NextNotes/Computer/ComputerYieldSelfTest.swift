@@ -28,7 +28,7 @@ enum ComputerYieldSelfTest {
     nonisolated(unsafe) static var grantFreeCountStorage = 0
 
     @MainActor
-    static func grantFreeFailures() -> [String] {
+    static func grantFreeFailures() async -> [String] {
         var failures: [String] = []
         var checks = 0
         func check(_ name: String, _ condition: Bool) {
@@ -82,12 +82,12 @@ enum ComputerYieldSelfTest {
         check("a late capture from an older step reached a newer step",
               AgentWorkingCard.currentPreview(taskID: taskA.id, in: activity) == nil)
         let freshA = activity.presentationBinding(taskID: taskA.id)
-        AgentWorkPresentationScope.$binding.withValue(freshA) {
+        await AgentWorkPresentationScope.$binding.withValue(freshA) {
             activity.noteWindow("First window, updated")
             HumanInputWatch.stop()
             HumanInputWatch.notePauseForTesting(at: Date())
             if let click = AgentToolRegistry.shared.tool(named: "computer.click") {
-                let result = try? ComputerToolExecutor.run(click, arguments: ["id": "1"])
+                let result = try? await ComputerToolExecutor.run(click, arguments: ["id": "1"])
                 check("the actual backing did not yield before posting its next action",
                       result?.summary == HumanInputWatch.pausedSentence && HumanInputWatch.postedSinceActionBegan == 0)
             } else { check("the click backing fixture was absent", false) }

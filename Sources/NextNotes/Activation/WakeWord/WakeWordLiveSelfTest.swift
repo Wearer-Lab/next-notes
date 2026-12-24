@@ -471,6 +471,8 @@ enum WakeWordLiveSelfTest {
     }
 }
 #else
+import Foundation
+
 enum WakeWordLiveSelfTest {
     static var liveFixturesDirectory: URL {
         AppIdentity.applicationSupportDirectory

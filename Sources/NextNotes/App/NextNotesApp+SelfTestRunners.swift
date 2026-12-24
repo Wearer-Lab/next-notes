@@ -5290,7 +5290,7 @@ extension AppDelegate {
         atStart && state != .nominal
     }
 
-    private nonisolated static func floorThermalAdmissionProblems() -> [String] {
+    nonisolated static func floorThermalAdmissionProblems() -> [String] {
         var failures: [String] = []
         // Exact mini-9c5db1b-600s recording: start0/nominal, end1/fair.
         if floorThermalIsContended(.nominal, atStart: true)

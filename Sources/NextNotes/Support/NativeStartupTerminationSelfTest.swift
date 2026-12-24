@@ -276,6 +276,21 @@ enum NativeStartupTerminationSelfTest {
     static func validateAssets(_ url: URL, pocket: Bool) throws -> URL { url }
 }
 final class StartupTerminationTrace: @unchecked Sendable {
+    struct Snapshot: Sendable {
+        var loadStarts = 0
+        var loadEnds = 0
+        var activeLoads = 0
+        var compilingCallbacks = 0
+        var ownedTaskPending = false
+        var ownedTaskEnds = 0
+        var warmStarts = 0
+        var readyPublications = 0
+        var probeReturned = false
+        var checks = 0
+        var failures = 0
+        var invalid = false
+        var quitScheduled = false
+    }
     init(autoQuit: Bool = false) {}
     func taskEnded() {}
     func loadEntered(pocket: Bool) {}
@@ -283,5 +298,6 @@ final class StartupTerminationTrace: @unchecked Sendable {
     func assigned() {}
     func readyPublished() {}
     func warmEntered() {}
+    func snapshot() -> Snapshot { Snapshot() }
 }
 #endif

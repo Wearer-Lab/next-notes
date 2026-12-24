@@ -814,7 +814,7 @@ actor NotesModelRuntime {
 
 }
 
-private extension Duration {
+extension Duration {
     /// The duration in seconds as a `Double`. `components.seconds` alone drops the
     /// sub-second part, which is most of a warm prefill.
     var inSeconds: Double {

@@ -155,29 +155,45 @@ enum TextInjector {
             return whileCurrent()
         }
         let targetPID = origin.app.processIdentifier
-        let activated = await withTaskGroup(of: Bool.self, returning: Bool.self) { group in
-            group.addTask { @MainActor in
-                let stream = NotificationCenter.default.notifications(
-                    named: NSWorkspace.didActivateApplicationNotification,
-                    object: NSWorkspace.shared
-                )
-                for await note in stream {
-                    if !whileCurrent() { return false }
-                    if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                       app.processIdentifier == targetPID {
-                        return true
-                    }
-                    if origin.isFrontmost { return true }
+        let activated = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            var resumed = false
+            var observer: NSObjectProtocol?
+            var timeoutTask: Task<Void, Never>?
+
+            func finish(_ result: Bool) {
+                guard !resumed else { return }
+                resumed = true
+                timeoutTask?.cancel()
+                timeoutTask = nil
+                if let token = observer {
+                    NSWorkspace.shared.notificationCenter.removeObserver(token)
+                    observer = nil
                 }
-                return false
+                continuation.resume(returning: result)
             }
-            group.addTask {
+
+            observer = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didActivateApplicationNotification,
+                object: nil,
+                queue: .main
+            ) { note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                let matched = app?.processIdentifier == targetPID
+                Task { @MainActor in
+                    if matched || origin.isFrontmost {
+                        finish(true)
+                    }
+                }
+            }
+
+            timeoutTask = Task { @MainActor in
                 try? await Task.sleep(for: budget)
-                return false
+                finish(origin.isFrontmost)
             }
-            let first = await group.next() ?? false
-            group.cancelAll()
-            return first
+
+            if origin.isFrontmost {
+                finish(true)
+            }
         }
         guard activated, whileCurrent() else { return origin.isFrontmost && whileCurrent() }
         try? await Task.sleep(for: .milliseconds(20))

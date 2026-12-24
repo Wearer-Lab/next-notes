@@ -4,6 +4,15 @@ import Foundation
 import Observation
 
 extension AgentCaptureController {
+    static func isInFlightRepeat(_ text: String, previous: String) -> Bool {
+        let current = repeatWords(text)
+        return !current.isEmpty &&
+            (current == repeatWords(previous) || isPartialRepeat(text, previous: previous))
+    }
+
+    static func isGoodbye(_ text: String) -> Bool {
+        VoiceTurnPolicy.isClosingTurn(text)
+    }
 
 #if DEBUG || NEXTNOTES_SELFTEST
 

@@ -262,11 +262,19 @@ final class TTSOutputProbe: @unchecked Sendable {
 import AVFoundation
 import Foundation
 final class TTSOutputProbe: @unchecked Sendable {
-    struct Evidence: Sendable {}
+    struct Evidence: Codable, Sendable {
+        var acousticOnsetMs: Double? = nil
+        var qualified: Bool = false
+        var reason: String = ""
+    }
     static let enabled = false
-    static func rendered(_ buffer: AVAudioPCMBuffer, host: UInt64? = nil, latency: Double = 0, source: String = "") {}
+    static func rendered(_ buffer: AVAudioPCMBuffer, host: UInt64? = nil, latency: Double = 0, origin: String = "") {}
     static func install(_ probe: TTSOutputProbe?) {}
     static func selfTest() -> Bool { true }
-    static func route() -> String { "default" }
+    static func route() -> [UInt32] { [] }
+    func captured(_ chunk: AudioChunk) {}
+    func arm(request: UInt64, token: UInt64) {}
+    func dropped() {}
+    func finish(request: UInt64, route: [UInt32]) -> Evidence { Evidence() }
 }
 #endif

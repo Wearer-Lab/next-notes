@@ -3,6 +3,315 @@ import Foundation
 import NextNotesCore
 import Observation
 
+/// Which speech engine transcribes an utterance.
+enum SpeechEngineChoice: String, CaseIterable, Sendable {
+    case automatic, phonon, voz, parakeet, ultra, apple
+    var displayName: String {
+        switch self {
+        case .automatic: "Automatic"
+        case .phonon: "Phonon 2"
+        case .voz: "Voz"
+        case .parakeet: "Parakeet v3"
+        case .ultra: "Parakeet Ultra"
+        case .apple: "Apple (no download)"
+        }
+    }
+    var showsLiveText: Bool { true }
+}
+
+/// Which local model performs the semantic cleanup pass.
+enum CleanupEngineChoice: String, CaseIterable, Sendable {
+    case apple
+    case s1Mini
+    case miniCPM
+
+    var displayName: String {
+        switch self {
+        case .apple: "Apple Foundation Model"
+        case .s1Mini: "S1-mini by Superwhisper"
+        case .miniCPM: "MiniCPM 5"
+        }
+    }
+}
+
+/// User-facing tone names. S1-mini has four trained control values; `balanced` deliberately
+/// maps to its recommended `semi-formal` register rather than inventing an unsupported token.
+enum CleanupTone: String, CaseIterable, Sendable {
+    case casual
+    case semiCasual
+    case balanced
+    case semiFormal
+    case formal
+
+    var displayName: String {
+        switch self {
+        case .casual: "Casual"
+        case .semiCasual: "Semi-casual"
+        case .balanced: "Balanced"
+        case .semiFormal: "Semi-formal"
+        case .formal: "Formal"
+        }
+    }
+
+    var s1MiniValue: String {
+        switch self {
+        case .casual: "casual"
+        case .semiCasual: "semi-casual"
+        case .balanced, .semiFormal: "semi-formal"
+        case .formal: "formal"
+        }
+    }
+}
+
+/// Voice-agent effort only. Dictation and meeting recording never read this preference.
+enum AgentResponsiveness: String, CaseIterable, Sendable, Identifiable {
+    case fast
+    case balanced
+    case deep
+
+    var id: String { rawValue }
+    var displayName: String { rawValue.capitalized }
+
+    var localAnswerTokenBudget: Int {
+        switch self {
+        case .fast: 128
+        case .balanced: 256
+        case .deep: 500
+        }
+    }
+
+    var toolRoundLimit: Int {
+        switch self {
+        case .fast, .balanced: 4
+        case .deep: 8
+        }
+    }
+
+    var toolCallLimit: Int {
+        switch self {
+        case .fast: 4
+        case .balanced, .deep: 8
+        }
+    }
+}
+
+/// Where the app shows what it is hearing while you dictate.
+/// What to do when the user switches apps while a dictation is still being transcribed.
+///
+/// The tail between releasing the key and having text to insert is seconds long — drain,
+/// transcribe, then cleanup — and the user is free to walk away inside it. Something has to
+/// happen to that text, and which thing is genuinely a matter of taste: interrupting to
+/// deliver it, or holding it somewhere safe.
+enum SwitchAwayBehavior: String, CaseIterable, Sendable, Identifiable {
+    /// Bring the original app back to the front and type it there.
+    case returnToApp
+    /// Type it wherever the caret happens to be now.
+    case insertWhereFocused
+    /// Copy it and leave the front app alone.
+    case copyToClipboard
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .returnToApp: "Switch back and insert it"
+        case .insertWhereFocused: "Insert it wherever I am"
+        case .copyToClipboard: "Copy it to the clipboard"
+        }
+    }
+
+    var explanation: String {
+        switch self {
+        case .returnToApp:
+            "The app you dictated into comes back to the front. This interrupts whatever "
+                + "you moved on to, which is the price of the text arriving where you meant it."
+        case .insertWhereFocused:
+            "Whatever you have moved to receives the text. If that is not a text field, "
+                + "the dictation is lost — this is how Next Notes behaved before the setting "
+                + "existed."
+        case .copyToClipboard:
+            "Nothing is typed and nothing is interrupted; press ⌘V when you are ready. "
+                + "Your previous clipboard contents are replaced."
+        }
+    }
+}
+
+/// What to do with the corrections implied by editing a past transcript.
+enum DictionaryLearning: String, CaseIterable, Sendable, Identifiable {
+    /// Show what was learned and let the user pick. The default, because a dictionary rule
+    /// applies to every future transcript and a wrong one is quietly expensive.
+    case ask
+    /// Trust the edit and file it.
+    case automatic
+    /// Edit the transcript, learn nothing from it.
+    case off
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .ask: "Ask before adding it"
+        case .automatic: "Add it to the dictionary"
+        case .off: "Don't learn from edits"
+        }
+    }
+
+    var explanation: String {
+        switch self {
+        case .ask:
+            "Correcting a past transcript proposes the change as a dictionary rule, and "
+                + "you choose which ones to keep."
+        case .automatic:
+            "Corrections are filed as you make them. Faster, but a rule you did not mean "
+                + "applies to every transcript after it — the Dictionary tab is where to undo one."
+        case .off:
+            "Transcripts stay editable; nothing is inferred from the edit."
+        }
+    }
+}
+
+/// Whether Return is pressed after a dictation lands in a text field.
+///
+/// On (the default) means every app. Off means only the apps the user picked — and none
+/// at all until they pick one. The origin is the app captured at key-down, not whichever
+/// one happens to be frontmost after the tail.
+enum AutoSendPolicy {
+    static func shouldSend(
+        enabled: Bool,
+        selectedApps: [String: String],
+        bundleID: String?
+    ) -> Bool {
+        guard let bundleID, !bundleID.isEmpty else { return false }
+        if bundleID == AppIdentity.bundleIdentifier { return false }
+        if enabled { return true }
+        return selectedApps[bundleID] != nil
+    }
+
+    /// What `--selftest-settings` asks of the policy: the four combinations a toggle and
+    /// a list can produce, plus the two title-cleaning cases rename depends on. Pure, so
+    /// it fails without a grant or a key event.
+    static func selfTestFailures() -> [String] {
+        var failures: [String] = []
+        let slack = "com.tinyspeck.slackmacgap"
+        if !shouldSend(enabled: true, selectedApps: [:], bundleID: slack) {
+            failures.append("auto-send on should send in any app")
+        }
+        if shouldSend(enabled: true, selectedApps: [:], bundleID: nil) {
+            failures.append("auto-send on should not send without an origin app")
+        }
+        if shouldSend(enabled: true, selectedApps: [:], bundleID: AppIdentity.bundleIdentifier) {
+            failures.append("auto-send should never press Return in Next Notes")
+        }
+        if shouldSend(enabled: false, selectedApps: [:], bundleID: slack) {
+            failures.append("auto-send off with no apps should be manual")
+        }
+        if !shouldSend(
+            enabled: false,
+            selectedApps: [slack: "Slack"],
+            bundleID: slack
+        ) {
+            failures.append("auto-send off should send in a selected app")
+        }
+        if shouldSend(
+            enabled: false,
+            selectedApps: [slack: "Slack"],
+            bundleID: "com.apple.mail"
+        ) {
+            failures.append("auto-send off should stay manual in other apps")
+        }
+        if MeetingTitle.cleaned("  Stand-up  ") != "Stand-up" {
+            failures.append("meeting title should trim")
+        }
+        if MeetingTitle.cleaned("   ") != nil {
+            failures.append("blank meeting title should be rejected")
+        }
+        return failures
+    }
+}
+
+enum HUDPlacement: String, CaseIterable, Sendable, Identifiable {
+    /// The island at the top of the screen — hugging the notch on a Mac that has one, and
+    /// a capsule under the menu bar on one that doesn't.
+    case notch
+    /// The floating capsule above the Dock, which is where the HUD has always been.
+    case bottom
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .notch: "At the top of the screen"
+        case .bottom: "Above the Dock"
+        }
+    }
+}
+
+enum CleanupContext: String, CaseIterable, Sendable {
+    case general
+    case email
+
+    var displayName: String { self == .general ? "General" : "Email" }
+}
+
+/// How much dictation history to keep (D-15a).
+///
+/// Forever is the default and stays the default: a transcript is the only copy of
+/// something the user said, and deleting one is a decision they make, not one the app
+/// makes for them. The two limits exist because `runs.jsonl` grows without bound — about
+/// 1.5 KB a run with its cleanup record — and nothing else in the app prunes it.
+enum DictationHistoryRetention: String, CaseIterable, Sendable, Identifiable {
+    case forever
+    case days90
+    case rows5000
+
+    var id: String { rawValue }
+
+    /// What the picker says, in the words a person would use.
+    var displayName: String {
+        switch self {
+        case .forever: "Forever"
+        case .days90: "90 days"
+        case .rows5000: "Last 5,000"
+        }
+    }
+
+    /// The sentence under the picker, per choice.
+    var explanation: String {
+        switch self {
+        case .forever:
+            "Nothing is deleted. A transcript is the only copy of what you said, so this "
+                + "is what the app ships with."
+        case .days90:
+            "Transcripts older than 90 days are removed, at launch, once a day."
+        case .rows5000:
+            "Only the most recent 5,000 transcripts are kept. Older ones are removed, at "
+                + "launch, once a day."
+        }
+    }
+
+    /// Runs older than this are pruned; `nil` when age is not the limit.
+    var maxAgeDays: Double? {
+        switch self {
+        case .forever, .rows5000: nil
+        case .days90: 90
+        }
+    }
+
+    /// How many runs are kept, oldest first; `nil` when the count is not the limit.
+    var maxRuns: Int? {
+        switch self {
+        case .forever, .days90: nil
+        case .rows5000: 5_000
+        }
+    }
+}
+
+struct CleanupPreferences: Sendable {
+    let tone: CleanupTone
+    let formatsLists: Bool
+    let context: CleanupContext
+}
+
 extension Settings {
     /// Assistant activation uses the existing Workspace choice, not a second switch.
     func isModuleEnabled(_ module: AppModule) -> Bool {

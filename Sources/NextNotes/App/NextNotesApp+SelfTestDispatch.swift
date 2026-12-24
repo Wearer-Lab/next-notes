@@ -837,7 +837,7 @@ if arguments.contains("--selftest-voice-playback-resume-receipt") {
         }
         if arguments.contains("--selftest-computer-actions") {
             Task { @MainActor in
-                let ok = ComputerActionsSelfTest.run()
+                let ok = await ComputerActionsSelfTest.run()
                 SelfTest.failed = !ok
                 writeSelfTest(
                     ok
@@ -851,7 +851,7 @@ if arguments.contains("--selftest-voice-playback-resume-receipt") {
         }
         if arguments.contains("--selftest-click-coordinate") {
             Task { @MainActor in
-                let ok = ClickCoordinateSelfTest.run()
+                let ok = await ClickCoordinateSelfTest.run()
                 SelfTest.failed = !ok
                 writeSelfTest(
                     ok
@@ -870,7 +870,7 @@ if arguments.contains("--selftest-voice-playback-resume-receipt") {
                 // this is a `via-open` flag like `--selftest-computer-actions`. The grant-free
                 // half is what INTEGRATION runs, and it is here too so one flag answers both
                 // questions rather than printing a half-answer.
-                let free = ComputerYieldSelfTest.grantFreeFailures()
+                let free = await ComputerYieldSelfTest.grantFreeFailures()
                 guard free.isEmpty else {
                     ComputerYieldSelfTest.report(free, marker: "unused")
                     SelfTest.failed = true
@@ -902,7 +902,7 @@ if arguments.contains("--selftest-voice-playback-resume-receipt") {
         }
         if arguments.contains("--selftest-seat-grid") {
             Task { @MainActor in
-                let ok = SeatGridSelfTest.run()
+                let ok = await SeatGridSelfTest.run()
                 SelfTest.failed = !ok
                 writeSelfTest(
                     ok

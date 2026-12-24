@@ -349,13 +349,6 @@ extension DictationController {
         return []
     }
 
-    /// The last hold that ended with nothing typed, with its audio (D-03).
-    ///
-    /// One slot, memory only, replaced by whichever failed hold came later and cleared
-    /// by the next one that succeeds. Filled by `fail` *before* it disowns the slots,
-    /// which is why the audio is copied off the counter first.
-    var lastFailedHold: FailedHold?
-
     /// Whether "Try again" is offered: a failed hold is kept and no hold is running.
     ///
     /// The second half is what stops the island and the status menu from starting a

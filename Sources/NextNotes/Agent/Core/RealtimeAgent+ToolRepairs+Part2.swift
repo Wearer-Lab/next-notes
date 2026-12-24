@@ -122,7 +122,7 @@ extension RealtimeAgent {
 
     /// Logs unreadable tool calls and returns capped repair entries plus the repair budget spent.
     static func buildMalformedCallRepairs(
-        _ malformedCalls: [MalformedToolCall],
+        _ malformedCalls: [MalformedCall],
         manifest: AgentCapabilityManifest,
         window: Int
     ) -> (entries: [String], repairsSpent: Int) {

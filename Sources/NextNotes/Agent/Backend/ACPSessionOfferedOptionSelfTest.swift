@@ -263,6 +263,8 @@ enum ACPSessionOfferedOptionSelfTest {
         """
 }
 #else
+import Foundation
+
 @MainActor
 enum ACPSessionOfferedOptionSelfTest {
     static func originalCases(root: URL, check: (Bool, String) -> Void) async throws {}

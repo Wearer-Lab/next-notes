@@ -170,7 +170,7 @@ final class ComputerSelfTestHarness: NSObject {
 /// honest gap beats a green lie) and the run never passes on either of them alone.
 @MainActor
 enum ComputerActionsSelfTest {
-    static func run() -> Bool {
+    static func run() async -> Bool {
         var failures: [String] = []
         func check(_ name: String, _ condition: Bool) {
             if !condition { failures.append(name) }
@@ -222,7 +222,7 @@ enum ComputerActionsSelfTest {
             // must move it back — both against the clip view's own offset, so a sign
             // error in the wheel event cannot hide behind a neutral comparison.
             let offsetAtTop = harness.scrollOffset
-            let scrolledDown = try ComputerToolExecutor.run(
+            let scrolledDown = try await ComputerToolExecutor.run(
                 AgentToolRegistry.shared.tool(named: "computer.scroll")!,
                 arguments: ["direction": "down", "amount": "10", "id": textID]
             )
@@ -232,7 +232,7 @@ enum ComputerActionsSelfTest {
                 "scroll down did not move the text view's visible range (\(offsetAtTop) → \(offsetAfterDown))",
                 offsetAfterDown > offsetAtTop
             )
-            let scrolledUp = try ComputerToolExecutor.run(
+            let scrolledUp = try await ComputerToolExecutor.run(
                 AgentToolRegistry.shared.tool(named: "computer.scroll")!,
                 arguments: ["direction": "up", "amount": "5", "id": textID]
             )
@@ -244,14 +244,14 @@ enum ComputerActionsSelfTest {
 
             // The positive wait: the label is in the window, so the wait must find it on
             // its first poll and report that as a verification.
-            let waited = try ComputerToolExecutor.run(
+            let waited = try await ComputerToolExecutor.run(
                 AgentToolRegistry.shared.tool(named: "computer.wait_for")!,
                 arguments: ["expectedText": ComputerSelfTestHarness.anchorLabel, "timeoutSeconds": "5"]
             )
             check("wait_for did not find the label that is in the window", waited.verification != nil)
 
             // The double click: the word under the clip centre becomes the selection.
-            let doubleClicked = try ComputerToolExecutor.run(
+            let doubleClicked = try await ComputerToolExecutor.run(
                 AgentToolRegistry.shared.tool(named: "computer.double_click")!,
                 arguments: ["id": textID]
             )
@@ -263,7 +263,7 @@ enum ComputerActionsSelfTest {
 
             // The drag: posted, and honestly unverified — a real drop has no
             // accessibility trace this harness could assert on.
-            let dragged = try ComputerToolExecutor.run(
+            let dragged = try await ComputerToolExecutor.run(
                 AgentToolRegistry.shared.tool(named: "computer.drag")!,
                 arguments: ["fromId": textID, "toId": buttonID]
             )
@@ -273,7 +273,7 @@ enum ComputerActionsSelfTest {
 
             // The right click on the OK button: it must not have pressed it, which is
             // the one effect of a right press this harness can honestly observe.
-            let rightClicked = try ComputerToolExecutor.run(
+            let rightClicked = try await ComputerToolExecutor.run(
                 AgentToolRegistry.shared.tool(named: "computer.right_click")!,
                 arguments: ["id": buttonID]
             )
@@ -283,7 +283,7 @@ enum ComputerActionsSelfTest {
 
             // The negative wait: text that is nowhere in this window. The run EXPECTS
             // the timeout — a claimed success here is the failure the test exists for.
-            let timedOut = try ComputerToolExecutor.run(
+            let timedOut = try await ComputerToolExecutor.run(
                 AgentToolRegistry.shared.tool(named: "computer.wait_for")!,
                 arguments: ["expectedText": "a phrase that is nowhere in this window", "timeoutSeconds": "1"]
             )
@@ -315,7 +315,7 @@ enum ComputerActionsSelfTest {
 /// could see, and prints `CLICK_COORDINATE_UNVERIFIED` rather than passing on faith.
 @MainActor
 enum ClickCoordinateSelfTest {
-    static func run() -> Bool {
+    static func run() async -> Bool {
         var failures: [String] = []
         func check(_ name: String, _ condition: Bool) {
             if !condition { failures.append(name) }
@@ -363,7 +363,7 @@ enum ClickCoordinateSelfTest {
         // precedence question is answered by which error the call throws — the id path
         // never reaches a fraction sentence, whatever the screen state is.
         do {
-            _ = try ComputerToolExecutor.run(
+            _ = try await ComputerToolExecutor.run(
                 AgentToolRegistry.shared.tool(named: "computer.click")!,
                 arguments: ["x": "1.5", "y": "0.2"]
             )
@@ -376,7 +376,7 @@ enum ClickCoordinateSelfTest {
             )
         }
         do {
-            _ = try ComputerToolExecutor.run(
+            _ = try await ComputerToolExecutor.run(
                 AgentToolRegistry.shared.tool(named: "computer.click")!,
                 arguments: ["x": "0.5"]
             )
@@ -392,7 +392,7 @@ enum ClickCoordinateSelfTest {
         // error the id path throws on this machine (frontmost, or a bogus id), it must
         // never be the coordinate machinery's.
         do {
-            let result = try ComputerToolExecutor.run(
+            let result = try await ComputerToolExecutor.run(
                 AgentToolRegistry.shared.tool(named: "computer.click")!,
                 arguments: ["id": "1.1", "x": "0.5", "y": "0.5"]
             )
@@ -415,7 +415,7 @@ enum ClickCoordinateSelfTest {
         )
         AccessibilitySnapshot.markStubForTesting()
         do {
-            let landed = try ComputerToolExecutor.run(
+            let landed = try await ComputerToolExecutor.run(
                 AgentToolRegistry.shared.tool(named: "computer.click")!,
                 arguments: ["x": "0.5", "y": "0.5", "reason": "the harness window has no labels to click"]
             )
