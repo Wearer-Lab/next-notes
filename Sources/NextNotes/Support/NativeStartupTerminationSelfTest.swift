@@ -270,6 +270,7 @@ final class StartupTerminationTrace: @unchecked Sendable {
     }
 }
 #else
+import FluidAudio
 import Foundation
 enum NativeStartupTerminationSelfTest {
     static let isRequested = false
@@ -296,6 +297,7 @@ final class StartupTerminationTrace: @unchecked Sendable {
     func loadEntered(pocket: Bool) {}
     func loadReturned() {}
     func assigned() {}
+    func progress(_ progress: DownloadProgress) {}
     func readyPublished() {}
     func warmEntered() {}
     func snapshot() -> Snapshot { Snapshot() }

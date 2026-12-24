@@ -268,15 +268,19 @@ final class DiarizerNativeTrace: @unchecked Sendable {
 }
 #else
 import Foundation
+@MainActor
 enum NativeDiarizationQuitSelfTest {
-    static let isRequested = false
+    nonisolated static let isRequested = false
+    nonisolated static func validateAssets(_ candidate: URL) throws -> URL { candidate }
+    static func isConfinedMeetingStore(_ store: MeetingStore) -> Bool { false }
 }
-final class DiarizationTerminationTrace: @unchecked Sendable {
+@MainActor
+final class DiarizationTerminationTrace {
     func captured(count: Int) {}
     func assigned() {}
     func handoff() {}
     func ended() {}
-    func holdFirstProgress(_ operation: @escaping @Sendable () -> Void) -> Bool { false }
+    func holdFirstProgress(_ operation: @escaping @MainActor () -> Void) -> Bool { false }
 }
 final class DiarizerNativeTrace: @unchecked Sendable {
     func nativeEntered() {}

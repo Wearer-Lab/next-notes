@@ -531,11 +531,6 @@ extension CleanupRouter {
         }
     }
 
-    /// Seconds in a `Duration`, for comparisons with a tolerance.
-    static func seconds(_ duration: Duration) -> Double {
-        Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
-    }
-
     /// D-07: the per-call budget answers to warmth — a cold first call gets the wake-up's
     /// measured cost on top of the warm floor, a staged session keeps the tight budget,
     /// and a chunked pass spends the warm ceiling from its second wave on. Pure cases pin
@@ -793,67 +788,6 @@ extension CleanupRouter {
 /// A model that fails on cue, for the D-01a prewarm-trace cases.
 enum PrewarmTestError: Error {
     case boom
-}
-
-extension CleanupRouter {
-    static func words(in text: String) -> [String] {
-        text.split { $0.isWhitespace || $0.isNewline }.map(String.init)
-    }
-
-    static func folded(_ text: String) -> String {
-        text.precomposedStringWithCanonicalMapping.lowercased()
-    }
-
-    static let leftoverFillers: Set<String> = [
-        "um", "uh", "erm", "uhm", "hmm", "mhm", "heu", "euh"
-    ]
-
-    static func isDisfluent(_ text: String) -> Bool {
-        let haystack = folded(text)
-        if haystack.contains("i mean") || haystack.contains("you know") { return true }
-        let tokens = haystack.split { !$0.isLetter && !$0.isNumber }.map(String.init)
-        return tokens.filter { leftoverFillers.contains($0) }.count >= 2
-    }
-
-    static func hasSelfCorrection(_ text: String) -> Bool {
-        let haystack = folded(text)
-        return haystack.contains("no wait")
-            || haystack.contains("make that")
-            || haystack.contains("actually,")
-    }
-
-    static func hasStutter(_ text: String) -> Bool {
-        let tokens = words(in: folded(text)).map {
-            $0.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
-        }.filter { !$0.isEmpty }
-        guard tokens.count >= 2 else { return false }
-        for index in 1..<tokens.count where tokens[index] == tokens[index - 1] {
-            return true
-        }
-        return false
-    }
-
-    static let grammarMarkers = [
-        "tests is", "they was", "we was", "they is", "we is",
-        "i were", "he were", "she were", "it are",
-        "gotta fixes", "need for me", "yesterday i go",
-    ]
-
-    static func hasGrammarMarker(_ text: String) -> Bool {
-        let haystack = folded(text)
-        return grammarMarkers.contains { haystack.contains($0) }
-    }
-
-    static func needsTerminalPunctuation(_ text: String) -> Bool {
-        guard let last = text.last else { return false }
-        return last.isLetter || last.isNumber
-    }
-
-    static func looksLikeSpokenList(_ text: String) -> Bool {
-        let haystack = folded(text)
-        let markers = ["first", "second", "third", "number one", "number two"]
-        return markers.filter { haystack.contains($0) }.count >= 2
-    }
 }
 
 /// Increments on every `format` call so the self-test can see a model invocation
