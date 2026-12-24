@@ -191,9 +191,9 @@ enum ComputerActionsSelfTest {
         if !harness.bringToFront() {
             Log.app.info("selftest computer-actions: activation refused; walking the owned window directly")
         }
-        // The window has to be laid out before the first walk, and the pump is the
-        // synchronous way to give AppKit that moment.
-        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        // The window has to be laid out before the first walk; yielding the main actor
+        // gives AppKit that moment without blocking an async context.
+        try? await Task.sleep(for: .milliseconds(400))
 
         do {
             // 400 rather than the live tool's 80: a walk through the text view's own

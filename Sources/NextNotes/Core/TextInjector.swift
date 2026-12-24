@@ -154,11 +154,16 @@ enum TextInjector {
             try? await Task.sleep(for: .milliseconds(20))
             return whileCurrent()
         }
-        let targetPID = origin.app.processIdentifier
-        let activated = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+        @MainActor
+        final class FocusWaitState {
             var resumed = false
             var observer: NSObjectProtocol?
             var timeoutTask: Task<Void, Never>?
+            let continuation: CheckedContinuation<Bool, Never>
+
+            init(_ continuation: CheckedContinuation<Bool, Never>) {
+                self.continuation = continuation
+            }
 
             func finish(_ result: Bool) {
                 guard !resumed else { return }
@@ -171,8 +176,13 @@ enum TextInjector {
                 }
                 continuation.resume(returning: result)
             }
+        }
 
-            observer = NSWorkspace.shared.notificationCenter.addObserver(
+        let targetPID = origin.app.processIdentifier
+        let activated = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            let state = FocusWaitState(continuation)
+
+            state.observer = NSWorkspace.shared.notificationCenter.addObserver(
                 forName: NSWorkspace.didActivateApplicationNotification,
                 object: nil,
                 queue: .main
@@ -180,19 +190,20 @@ enum TextInjector {
                 let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
                 let matched = app?.processIdentifier == targetPID
                 Task { @MainActor in
-                    if matched || origin.isFrontmost {
-                        finish(true)
+                    let frontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier == targetPID
+                    if matched || frontmost {
+                        state.finish(true)
                     }
                 }
             }
 
-            timeoutTask = Task { @MainActor in
+            state.timeoutTask = Task { @MainActor in
                 try? await Task.sleep(for: budget)
-                finish(origin.isFrontmost)
+                state.finish(NSWorkspace.shared.frontmostApplication?.processIdentifier == targetPID)
             }
 
-            if origin.isFrontmost {
-                finish(true)
+            if NSWorkspace.shared.frontmostApplication?.processIdentifier == targetPID {
+                state.finish(true)
             }
         }
         guard activated, whileCurrent() else { return origin.isFrontmost && whileCurrent() }
