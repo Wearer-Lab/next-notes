@@ -264,7 +264,7 @@ import Foundation
                 "BF02 actual typed tool publication cannot replace conversation")
             current.cancel(typedWork.id.uuidString)
             guard typedTask.isCancelled else { throw Invalid.worker }
-            await typed.releaseAll(); await typedTask.value; typedOperation = nil
+            await typed.releaseAll(); _ = await typedTask.value; typedOperation = nil
             check(current.typedWorkerSnapshot(id: typedWork.id) == nil && fires == 0,
                 "BC05 cancelled typed operation returned without foreground takeover")
 
@@ -355,12 +355,12 @@ import Foundation
             acpOperation?.cancel()
             if let acpRelease { try? Data("{\"release\":true}".utf8).write(to: acpRelease, options: .atomic) }
             typedOperation?.cancel(); await typedProbe?.releaseAll()
-            await typedOperation?.value; typedOperation = nil
+            _ = await typedOperation?.value; typedOperation = nil
             await acpOperation?.value; acpOperation = nil
             foreground?.cancel(); front?.finish(); await probe?.releaseAll()
             RealtimeAgent.shared.cancel(); synth.stop()
             if capture.isSessionActive { await capture.endSession(source: .done) }
-            await foreground?.value; foreground = nil
+            _ = await foreground?.value; foreground = nil
             for task in workers { await task.value }; workers.removeAll(); joined = scheduledJoined
         }
         if joined { await joinPhraseTasks() }

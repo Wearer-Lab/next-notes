@@ -7,7 +7,7 @@ extension AgentTaskManager {
         guard historyReadFailure == nil,
               var task = task(id: taskID), task.status == .waitingForInput,
               case .input(let request) = task.pendingInteraction,
-              requestID == request.id, let tool = inputTool(task: task, request: request),
+              requestID == request.id, inputTool(task: task, request: request) != nil,
               let key = request.argumentName else { return false }
         task.arguments[key] = text
         guard inputAnswerProblem(taskID: taskID, requestID: request.id, text: text) == nil else { return false }

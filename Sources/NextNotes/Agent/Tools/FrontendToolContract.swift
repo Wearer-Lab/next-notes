@@ -15,10 +15,10 @@ enum FrontendToolContract {
         enum CodingKeys: String, CodingKey { case type, description; case values = "enum" }
     }
     struct Parameters: Codable, Sendable, Equatable {
-        let type = "object"
+        var type = "object"
         let properties: [String: Property]
         let required: [String]
-        let additionalProperties = false
+        var additionalProperties = false
     }
     struct Schema: Codable, Sendable, Equatable {
         let name: Name

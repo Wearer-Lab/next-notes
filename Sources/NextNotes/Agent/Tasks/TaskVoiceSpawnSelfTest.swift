@@ -104,7 +104,7 @@ enum TaskVoiceSpawnSelfTest {
                 }
                 let accepted = await input(request)
                 ownedTasks = conversation.taskBridge.cachedTasks.compactMap { row in UUID(uuidString: row.id).flatMap { conversation.captureVoiceWorkerForTesting(id: $0) }?.task }
-                guard await reached({ await state.heldCount == 1 }), let first = conversation.taskBridge.cachedTasks.first.flatMap { UUID(uuidString: $0.id) }.flatMap { conversation.captureVoiceWorkerForTesting(id: $0) },
+                guard await reached({ await state.heldCount == 1 }), let first = conversation.taskBridge.cachedTasks.first.flatMap({ UUID(uuidString: $0.id) }).flatMap({ conversation.captureVoiceWorkerForTesting(id: $0) }),
                       let firstTask = first.task, let row = manager.task(id: first.id.uuidString),
                       case .voice(let rowSession, let turn)? = row.origin else { throw Invalid.worker }
                 check(accepted.reply == "I'm on it." && rowSession == session && row.status == .running
@@ -150,7 +150,7 @@ enum TaskVoiceSpawnSelfTest {
                     ownedTasks = conversation.taskBridge.cachedTasks.compactMap { row in UUID(uuidString: row.id).flatMap { conversation.captureVoiceWorkerForTesting(id: $0) }?.task }
                     check(second.reply == "I'm on it." && conversation.taskBridge.cachedTasks.count == 2 && manager.tasks.count == 2,
                         "C04 real next-turn same objective was incorrectly treated as duplicate")
-                    guard let next = conversation.taskBridge.cachedTasks.first(where: { $0.id != first.id.uuidString }).flatMap { UUID(uuidString: $0.id) }.flatMap { conversation.captureVoiceWorkerForTesting(id: $0) },
+                    guard let next = conversation.taskBridge.cachedTasks.first(where: { $0.id != first.id.uuidString }).flatMap({ UUID(uuidString: $0.id) }).flatMap({ conversation.captureVoiceWorkerForTesting(id: $0) }),
                           case .voice(let nextSession, let nextTurn)? = manager.task(id: next.id.uuidString)?.origin else { throw Invalid.ownership }
                     check(nextSession == session && nextTurn != turn && next.id != first.id,
                         "C05 next task did not retain its actual new current turn")

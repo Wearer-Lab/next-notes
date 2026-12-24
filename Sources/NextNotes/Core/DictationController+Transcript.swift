@@ -431,7 +431,7 @@ extension DictationController {
                                 audioContinuation.yield(chunk)
                             }
                         },
-                        onLevel: { [weak self] level in
+                        onLevel: { [weak self = self] level in
                             Task { @MainActor in
                                 guard let self, self.session == session, self.isCapturingAudio else { return }
                                 self.updateLevel(level)

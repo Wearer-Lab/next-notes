@@ -166,7 +166,7 @@ enum IMessageAttachmentSelfTest {
         // 6. Attachment words arrive as tool output and never become a memory: an
         // instruction trips the guard, a benign sentence trips provenance, and the
         // store holds neither.
-        try await check("attachment_text_never_becomes_memory") {
+        await check("attachment_text_never_becomes_memory") {
             let tool = AgentTool(
                 id: "memory.remember", namespace: .memory, name: "remember",
                 description: "attachment-suite stand-in", parameters: [], risk: .write,

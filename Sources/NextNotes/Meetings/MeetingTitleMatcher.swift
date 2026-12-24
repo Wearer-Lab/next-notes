@@ -138,7 +138,7 @@ enum MeetingTitleMatcher {
         // already carries would rewrite it on every tick, and the row's own
         // evidence is not the event's to take.
         let missingAttendees = !event.attendees.isEmpty && meeting.attendees.isEmpty
-        let missingCalendarName = meeting.calendarName == nil && event.calendarName != nil
+        let missingCalendarName = meeting.calendarName == nil
         let evidenceDiffers = missingAttendees || missingCalendarName
         if sameTitle(meeting.title, event.title) && !evidenceDiffers { return nil }
         var updated = meeting

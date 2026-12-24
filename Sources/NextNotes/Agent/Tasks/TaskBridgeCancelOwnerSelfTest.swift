@@ -102,9 +102,9 @@ enum TaskBridgeCancelOwnerSelfTest {
                 }
                 let accepted = await input(request)
                 ownedTasks = conversation.taskBridge.cachedTasks.compactMap { row in UUID(uuidString: row.id).flatMap { conversation.captureVoiceWorkerForTesting(id: $0) }?.task }
-                guard await reached({ await state.heldCount == 1 }), let first = conversation.taskBridge.cachedTasks.first.flatMap { UUID(uuidString: $0.id) }.flatMap { conversation.captureVoiceWorkerForTesting(id: $0) },
+                guard await reached({ await state.heldCount == 1 }), let first = conversation.taskBridge.cachedTasks.first.flatMap({ UUID(uuidString: $0.id) }).flatMap({ conversation.captureVoiceWorkerForTesting(id: $0) }),
                       let firstTask = first.task, let row = manager.task(id: first.id.uuidString),
-                      case .voice(let rowSession, let turn)? = row.origin else { throw Invalid.worker }
+                      case .voice(let rowSession, _)? = row.origin else { throw Invalid.worker }
                 check(accepted.reply == "I'm on it." && rowSession == session && row.status == .running
                     && conversation.taskBridge.cachedTasks.count == 1 && ownedTasks.count == 1 && warmups == 1,
                     "C01 actual receipt-first intake/current primary/worker did not qualify (\(mode))")
@@ -130,7 +130,7 @@ enum TaskBridgeCancelOwnerSelfTest {
                     guard conversation.installTaskBridgeForTesting(successorBridge) else { throw Invalid.ownership }
                     let next = await input(request)
                     ownedTasks = conversation.taskBridge.cachedTasks.compactMap { row in UUID(uuidString: row.id).flatMap { conversation.captureVoiceWorkerForTesting(id: $0) }?.task }
-                    guard next.reply == "I'm on it.", let latest = conversation.taskBridge.cachedTasks.first(where: { $0.id != first.id.uuidString }).flatMap { UUID(uuidString: $0.id) }.flatMap { conversation.captureVoiceWorkerForTesting(id: $0) }, let latestTask = latest.task,
+                    guard next.reply == "I'm on it.", let latest = conversation.taskBridge.cachedTasks.first(where: { $0.id != first.id.uuidString }).flatMap({ UUID(uuidString: $0.id) }).flatMap({ conversation.captureVoiceWorkerForTesting(id: $0) }), let latestTask = latest.task,
                           latest.id != first.id, await reached({ await state.heldCount == 2 }) else { throw Invalid.worker }
                     selected = latest
                     check(!latestTask.isCancelled && latest.bridge === successorBridge,
@@ -219,7 +219,7 @@ enum TaskBridgeCancelOwnerSelfTest {
             conversation.streamForTesting = { _, messages in await state.frontend(messages) }
             let admitted = await input(request)
             ownedTasks = conversation.taskBridge.cachedTasks.compactMap { row in UUID(uuidString: row.id).flatMap { conversation.captureVoiceWorkerForTesting(id: $0) }?.task }
-            guard let job = conversation.taskBridge.cachedTasks.first.flatMap { UUID(uuidString: $0.id) }.flatMap { conversation.captureVoiceWorkerForTesting(id: $0) }, let task = job.task,
+            guard let job = conversation.taskBridge.cachedTasks.first.flatMap({ UUID(uuidString: $0.id) }).flatMap({ conversation.captureVoiceWorkerForTesting(id: $0) }), let task = job.task,
                   await reached({ await state.heldCount == 1 }) else { throw Invalid.worker }
             await state.releaseAll(); await task.value
             guard let pending = bridge.voiceInputRequest(TaskID(job.id)) else { throw Invalid.worker }

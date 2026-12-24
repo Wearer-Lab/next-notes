@@ -543,7 +543,7 @@ final class MeetingSession {
             lastWriterSnapshot = saved
             recordSavedAudioCoverage(saved)
         }
-        if let saved = await writer?.resourceSnapshot(), saved.writtenFrames > 0 {
+        if let saved = writer?.resourceSnapshot(), saved.writtenFrames > 0 {
             var integrity = meeting.captureIntegrity ?? .init()
             integrity.recordCaptured(until: startedAt.addingTimeInterval(Double(saved.writtenFrames) / ChunkedTranscriber.sampleRate))
             meeting.captureIntegrity = integrity

@@ -113,10 +113,10 @@ enum DictationHygieneSelfTest {
                 "editing a run re-read runs.jsonl \(store.reloadCount) time(s), expected 1"
             )
         }
-        if RunLog.load().first { $0.id == edited.id }?.editedText != edited.editedText {
+        if RunLog.load().first(where: { $0.id == edited.id })?.editedText != edited.editedText {
             problems.append("the edit did not reach the file")
         }
-        if store.runs.first { $0.id == edited.id }?.editedText != edited.editedText {
+        if store.runs.first(where: { $0.id == edited.id })?.editedText != edited.editedText {
             problems.append("the edit did not reach the store")
         }
         return problems

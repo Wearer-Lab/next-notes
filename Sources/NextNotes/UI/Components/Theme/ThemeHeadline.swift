@@ -50,12 +50,7 @@ struct ThemeHeadline: View {
 
     /// The composed headline as one accessible element.
     var text: Text {
-        Text(lead)
-            .font(leadFont)
-            + Text(Self.wordSeparator)
-            .font(leadFont)
-            + Text(accent)
-            .font(accentFont)
+        Text("\(Text(lead).font(leadFont))\(Text(Self.wordSeparator).font(leadFont))\(Text(accent).font(accentFont))")
     }
 
     /// The word space between the two spans. A structural separator, not content:

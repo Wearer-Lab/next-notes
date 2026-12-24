@@ -57,7 +57,7 @@ final class AmbientAgentWatcher {
     func focusOriginatingApp(for session: AmbientAgentSession) {
         guard let bundleID = session.originatingBundleID else { return }
         if let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
-            app.activate(options: [.activateIgnoringOtherApps])
+            app.activate()
         }
     }
 
@@ -91,11 +91,12 @@ final class AmbientAgentWatcher {
         guard let nwListener = try? NWListener(using: params) else { return }
         nwListener.newConnectionHandler = { [weak self] connection in
             connection.start(queue: .global(qos: .utility))
-            connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { data, _, _, _ in
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, _, _ in
                 defer { connection.cancel() }
                 guard let data, let raw = String(data: data, encoding: .utf8) else { return }
-                Task { @MainActor [weak self] in
-                    self?.ingestHookPayload(raw)
+                let watcher = self
+                Task { @MainActor in
+                    watcher?.ingestHookPayload(raw)
                 }
             }
         }
@@ -173,7 +174,7 @@ final class AmbientAgentWatcher {
             guard pid > 0 else { continue }
             let len = proc_pidpath(pid, &pathBuffer, UInt32(pathBuffer.count))
             guard len > 0 else { continue }
-            let path = String(cString: pathBuffer)
+            let path = String(decoding: pathBuffer.prefix(Int(len)).map { UInt8(bitPattern: $0) }, as: UTF8.self)
             guard let kind = AmbientAgentKind.classify(executablePath: path) else { continue }
             found.append(AmbientAgentSession(
                 id: "proc-\(kind.rawValue)-\(pid)",

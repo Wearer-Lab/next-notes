@@ -471,7 +471,7 @@ extension AgentScheduler {
     }
 
     func remove(id: UUID) async throws {
-        try await serialized { [self] () async throws -> Bool in
+        _ = try await serialized { [self] () async throws -> Bool in
             store.reload()
             guard store.schedule(id: id) != nil else { throw ScheduleError.notFound(id.uuidString) }
             system.withdraw(scheduleID: id)

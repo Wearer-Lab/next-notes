@@ -1169,7 +1169,7 @@ enum RealtimeAgentToolLoopSelfTest {
         check("the second offer kept no pending action (\(agent.typedPending == nil))",
               agent.typedPending != nil)
         AgentSession.shared.forgetAllConversations()
-        let orphan = await agent.handle("yes", source: .text)
+        _ = await agent.handle("yes", source: .text)
         let orphanUser = orphanLog.calls.last?.user ?? ""
         check("a cleared conversation carried the confirmation into the new request: "
             + "\"\(String(orphanUser.suffix(40)))\"",
@@ -6530,7 +6530,7 @@ enum RealtimeAgentToolLoopSelfTest {
     ) async -> [String] {
         var failures: [String] = []
         func fail(_ name: String) { failures.append(name); check(name, false) }
-        let hermes: (String) -> String = { "<\u{200B}tool_call>\($0)</\u{200B}tool_call>" }
+        let _: (String) -> String = { "<\u{200B}tool_call>\($0)</\u{200B}tool_call>" }
 
         // The renderer's own sentence, both forms.
         let typed = AgentReplyRenderer.render(.cutShort("Ana owns the launch date and the deck is"),

@@ -85,7 +85,7 @@ enum AudioProcessOwner {
         // `proc_pidpath` fills the buffer with the path; terminate it by hand rather
         // than trusting a trailing nul that the length does not promise.
         buffer[min(Int(length), buffer.count - 1)] = 0
-        let executablePath = String(cString: buffer)
+        let executablePath = String(decoding: buffer.prefix(min(Int(length), buffer.count)).map { UInt8(bitPattern: $0) }, as: UTF8.self)
         let appPath = outermostAppPath(executablePath: executablePath)
         let owned = owner(
             reportedBundleID: reportedBundleID,

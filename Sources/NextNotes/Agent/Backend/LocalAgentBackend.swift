@@ -71,6 +71,6 @@ struct LocalAgentBackend: AgentBackend {
     }
 
     func respondInput(taskID: String, text: String) async {
-        await MainActor.run { AgentTaskManager.shared.respondInput(taskID: taskID, text: text) }
+        _ = await MainActor.run { AgentTaskManager.shared.respondInput(taskID: taskID, text: text) }
     }
 }

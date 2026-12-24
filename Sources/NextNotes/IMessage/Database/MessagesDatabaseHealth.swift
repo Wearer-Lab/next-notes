@@ -158,8 +158,7 @@ enum MessagesDatabaseHealth {
     private static func describe(_ error: Error, at url: URL) -> String {
         let exists = FileManager.default.fileExists(atPath: url.path)
         let why = (error as? LocalizedError)?.errorDescription
-            ?? (error as? CustomStringConvertible)?.description
-            ?? error.localizedDescription
+            ?? String(describing: error)
         return exists
             ? "macOS would not let Next Notes read your Messages database. (\(why))"
             : "there is no Messages database at \(url.path) on this Mac. (\(why))"

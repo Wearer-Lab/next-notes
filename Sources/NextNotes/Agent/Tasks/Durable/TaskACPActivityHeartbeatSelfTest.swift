@@ -45,7 +45,6 @@ enum TaskACPActivityHeartbeatSelfTest {
         let marker = "Owned ACP progress completed."
         let warning = "\nNext Notes could not independently verify the effect. Inspect the target before retrying."
         let start = Date(timeIntervalSince1970: 1_700_000_000)
-        let sessionID = "fixture-acp-activity-heartbeat"
 
         for mode in ["accepted", "rejected-save", "fresh-primary-held", "released-running-row", "burst-small", "burst-history"] {
             let held = mode == "fresh-primary-held"

@@ -106,7 +106,7 @@ enum NativeDiarizationQuitSelfTest {
             cursor = end
         }
         await writer.finish()
-        let written = await writer.resourceSnapshot()
+        let written = writer.resourceSnapshot()
         check("I04 actual synthetic stereo CAF complete", written.writtenFrames == samples.count && !written.writeFailed && !written.writeInFlight)
         let system = try AudioConversion.samples(fromFileAt: audio, sampleRate: 16_000, channel: MeetingAudioWriter.systemChannel)
         check("I05 actual system CAF carries synthetic speech", system.count == samples.count && ChunkedTranscriber.containsSpeech(system))

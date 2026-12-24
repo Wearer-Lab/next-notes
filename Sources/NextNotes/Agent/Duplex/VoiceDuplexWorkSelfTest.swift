@@ -25,7 +25,7 @@ enum VoiceDuplexWorkSelfTest {
         shadow.resetDiagnosticsForTesting()
         let conversation = VoiceConversationCoordinator.shared
         let capture = AgentCaptureController.shared
-        let agent = RealtimeAgent.shared
+        _ = RealtimeAgent.shared
         let speech = AgentSpeechSynthesizer.shared
         let probe = DuplexWorkProbe()
         var precedingTaskIDs = Set<String>()

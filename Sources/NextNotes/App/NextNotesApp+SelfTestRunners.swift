@@ -6763,7 +6763,7 @@ extension AppDelegate {
 
                 // 3. Clear leaves a row, with counts and no words. "New conversation" and
                 //    "Forget all conversations" were indistinguishable in every log.
-                let before = AgentAuditLog.shared.entries.count
+                _ = AgentAuditLog.shared.entries.count
                 AgentSession.shared.recordUser("p1-29 text that must not be logged")
                 AgentSession.shared.recordAssistant("p1-29 answer that must not be logged")
                 AgentSession.shared.startNewConversation()

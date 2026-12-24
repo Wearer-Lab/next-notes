@@ -116,7 +116,7 @@ enum TaskVoiceRevisionSelfTest {
                 }
                 let started = await input(request)
                 owned = c.taskBridge.cachedTasks.first.flatMap { UUID(uuidString: $0.id) }.flatMap { c.captureVoiceWorkerForTesting(id: $0) }?.task
-                guard let job = c.taskBridge.cachedTasks.first.flatMap { UUID(uuidString: $0.id) }.flatMap { c.captureVoiceWorkerForTesting(id: $0) }, let task = owned,
+                guard let job = c.taskBridge.cachedTasks.first.flatMap({ UUID(uuidString: $0.id) }).flatMap({ c.captureVoiceWorkerForTesting(id: $0) }), let task = owned,
                       await reached({ await state.heldCount == 1 }),
                       let row = manager.task(id: job.id.uuidString),
                       case .voice(let s, _)? = row.origin, s == session else { throw Invalid.worker }

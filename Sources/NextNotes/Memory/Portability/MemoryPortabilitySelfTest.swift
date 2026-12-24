@@ -512,16 +512,16 @@ enum MemoryPortabilitySelfTest {
             let store = NextMemory(directory: live, now: clock.now)
             let identity = AgentIdentityStore(directory: live)
             let persona = PersonaStore(directory: live)
-            try? store.remember(kind: .profile, text: "The user drinks green tea.", source: .manual)
+            _ = try? store.remember(kind: .profile, text: "The user drinks green tea.", source: .manual)
 
             let source = directory("incoming")
             let incoming = NextMemory(directory: source, now: clock.now)
-            try? incoming.remember(kind: .profile, text: "The user walks to work.", source: .manual)
+            _ = try? incoming.remember(kind: .profile, text: "The user walks to work.", source: .manual)
             let package = MemoryExporter.package(
                 memory: incoming, identity: AgentIdentityStore(directory: source),
                 persona: PersonaStore(directory: source), includeRoutines: false, date: clock.now())
             let folder = root.appendingPathComponent("incoming export", isDirectory: true)
-            try? MemoryExporter.write(package, to: folder)
+            _ = try? MemoryExporter.write(package, to: folder)
 
             let controller = MemoryPortabilityController(
                 memory: store, identity: identity, persona: persona, model: { nil })

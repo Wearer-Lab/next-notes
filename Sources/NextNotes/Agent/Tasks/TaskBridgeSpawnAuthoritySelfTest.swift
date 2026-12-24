@@ -102,7 +102,7 @@ enum TaskBridgeSpawnAuthoritySelfTest {
                 }
                 let accepted = await input(request)
                 ownedTasks = conversation.taskBridge.cachedTasks.compactMap { row in UUID(uuidString: row.id).flatMap { conversation.captureVoiceWorkerForTesting(id: $0) }?.task }
-                guard await reached({ await state.heldCount == 1 }), let first = conversation.taskBridge.cachedTasks.first.flatMap { UUID(uuidString: $0.id) }.flatMap { conversation.captureVoiceWorkerForTesting(id: $0) },
+                guard await reached({ await state.heldCount == 1 }), let first = conversation.taskBridge.cachedTasks.first.flatMap({ UUID(uuidString: $0.id) }).flatMap({ conversation.captureVoiceWorkerForTesting(id: $0) }),
                       let firstTask = first.task, let row = manager.task(id: first.id.uuidString),
                       case .voice(let rowSession, let turn)? = row.origin else { throw Invalid.worker }
                 check(accepted.reply == "I'm on it." && rowSession == session && row.status == .running

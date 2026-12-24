@@ -47,11 +47,11 @@ enum VoiceTurnBenchmark {
         }
     }
     struct Trace: Codable {
-        let schema = "nextnotes.turn-trace.v1"
+        var schema = "nextnotes.turn-trace.v1"
         let run_id: String
-        let evidence = "native_replay"
-        let clock = "monotonic"
-        let macOS = ProcessInfo.processInfo.operatingSystemVersionString
+        var evidence = "native_replay"
+        var clock = "monotonic"
+        var macOS = ProcessInfo.processInfo.operatingSystemVersionString
         let trials: [Trial]
         let limitations: [String]
     }

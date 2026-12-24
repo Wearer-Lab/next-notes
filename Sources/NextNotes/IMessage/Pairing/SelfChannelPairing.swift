@@ -97,7 +97,7 @@ actor SelfChannelPairing {
         // Persist the pairing: the chat guid and the local identity.
         let chatGUID = input.chatGUID
         let localIdentity = input.senderHandle ?? ""
-        try? await store.update { config in
+        try? store.update { config in
             config.enabled = true
             config.pairedChatGUID = chatGUID
             config.pairedAt = Date().timeIntervalSince1970

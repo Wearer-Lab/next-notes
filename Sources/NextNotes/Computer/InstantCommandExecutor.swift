@@ -25,7 +25,7 @@ enum InstantCommandExecutor {
             }
             return AgentToolResult(summary: "\(name) is not currently running.")
 
-        case .appQuit(let name):
+        case .appQuit:
             // Destructive quit goes through the planner/permission broker so AlwaysAskFloorPolicy enforces confirmation.
             return nil
 

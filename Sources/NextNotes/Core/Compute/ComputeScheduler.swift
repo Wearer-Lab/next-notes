@@ -153,7 +153,7 @@ actor ComputeScheduler: ComputeScheduling {
         if running?.id == job.id {
             return job.id
         }
-        await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+        _ = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
             resumeWaiters[job.id] = continuation
         }
         return job.id

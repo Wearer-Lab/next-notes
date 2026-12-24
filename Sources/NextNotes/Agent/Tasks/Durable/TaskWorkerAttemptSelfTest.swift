@@ -77,7 +77,7 @@ enum TaskWorkerAttemptSelfTest {
             guard let captured = context else { throw FixtureError.absentContext }
             let terminal = try sql.load()
             let events = try sql.journal(taskID: task.id)
-            captured.record(TaskJournalEventDraft(taskID: task.id, kind: .toolStarted,
+            _ = captured.record(TaskJournalEventDraft(taskID: task.id, kind: .toolStarted,
                 detail: "filesystem.read", attempt: captured.attempt))
             let after = try sql.journal(taskID: task.id)
             check(try sql.load() == terminal
@@ -330,7 +330,7 @@ extension TaskWorkerAttemptSelfTest {
             if genericError { suspended.resume(throwing: BoundaryError()) }
             else { suspended.resume(throwing: AgentError.backendUnavailable("Late cancellation-ignoring backing")) }
             check(await reached { ended }, "late error did not causally unwind through Manager")
-            context?.record(TaskJournalEventDraft(taskID: task.id, kind: .toolStarted,
+            _ = context?.record(TaskJournalEventDraft(taskID: task.id, kind: .toolStarted,
                 detail: "filesystem.read", attempt: context?.attempt ?? 0))
             check(try sql.load() == cancelled
                 && sql.journal(taskID: task.id).filter { $0.draft.kind != .staleAttemptDropped }
@@ -420,7 +420,7 @@ extension TaskWorkerAttemptSelfTest {
             check(fresh.task(id: saved.id)?.status == .recovering && fresh.backendStartsForTesting == 0,
                 "owner variant fresh manager did not hold actual saved work")
             guard let context = fresh.journalContext(taskID: saved.id) else { throw OwnerFixtureError() }
-            let valid = await context.isStillValid?() ?? true
+            let valid = context.isStillValid?() ?? true
             check(context.isStillValid != nil && !valid,
                 "recognized local attempt downgraded to unbound or gained live validity (\(name))")
             let before = try sql.load()

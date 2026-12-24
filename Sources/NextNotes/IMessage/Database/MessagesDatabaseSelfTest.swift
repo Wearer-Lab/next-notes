@@ -81,7 +81,7 @@ enum MessagesDatabaseSelfTest {
                 }
 
                 // 3. …and it is the pragma's doing, not SQLite's default.
-                try await check("query_only_is_not_a_default") {
+                await check("query_only_is_not_a_default") {
                     guard let flag = Self.readQueryOnlyWithoutPragma(at: resolved) else {
                         return "a bare read-only connection could not read PRAGMA query_only"
                     }
@@ -101,7 +101,7 @@ enum MessagesDatabaseSelfTest {
                 }
 
                 // 5. All ten capabilities on a complete schema.
-                try await check("capabilities") {
+                await check("capabilities") {
                     let absent = MessagesCapability.allCases
                         .filter { basic.capabilities.flag(for: $0) == false }
                         .map(\.rawValue)
@@ -216,7 +216,7 @@ enum MessagesDatabaseSelfTest {
             // its absence is asserted, against a database that really lacks the column.
             do {
                 let degraded = try MessagesDatabase(root: corpus.url("basic-text-degraded"))
-                try await check("degraded_capabilities") {
+                await check("degraded_capabilities") {
                     // Exactly the two columns `--degraded` removes, and no others: the
                     // README is explicit that a degraded fixture is this database with two
                     // columns missing, not a smaller database, so a seventh missing

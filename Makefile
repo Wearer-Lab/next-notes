@@ -122,6 +122,8 @@ clean-appledouble:
 build: webrtc-audio
 	@# Purge macOS AppleDouble (._*) sidecar files on exFAT/external drives before Clang/SwiftPM scans Sources/.
 	@Scripts/clean-appledouble.sh --quiet
+	@swift package resolve --scratch-path "$(SCRATCH)" >/dev/null 2>&1 || true
+	@Scripts/dedup-rust-eh.sh "$(SCRATCH)"
 	# SwiftBuild flattens two binary dependencies' module maps into one output.
 	swift build -c $(CONFIG) --build-system native --scratch-path "$(SCRATCH)" $(SWIFT_BUILD_FLAGS)
 	python3 Tools/package-resource-accessors.py "$(SCRATCH)" "$(CONFIG)"
@@ -133,6 +135,8 @@ build: webrtc-audio
 ## SpokenFormsVectorTests would be swept up by "VectorTests" alone and appear to run until
 ## the day somebody renamed it. Each suite gets its own flag; SwiftPM ORs them.
 test:
+	@swift package resolve --scratch-path "$(TEST_SCRATCH)" >/dev/null 2>&1 || true
+	@Scripts/dedup-rust-eh.sh "$(TEST_SCRATCH)"
 	swift test --build-system native --scratch-path "$(TEST_SCRATCH)" --filter NextNotesCoreTests --filter VectorTests --filter SpokenFormsTests
 
 ## Regenerates AppIcon.icns from Tools/makeicon.swift. Not a dependency of `app` — the
@@ -366,6 +370,8 @@ selftest-app:
 ci:
 	@echo "=== Running CI merge gate ==="
 	@Scripts/clean-appledouble.sh --quiet
+	@swift package resolve --scratch-path "$(SCRATCH)" >/dev/null 2>&1 || true
+	@Scripts/dedup-rust-eh.sh "$(SCRATCH)"
 	swift test --disable-sandbox --build-system native --scratch-path "$(SCRATCH)" --filter NextNotesCoreTests --filter VectorTests --filter SpokenFormsTests
 	cd Benchmarks/BenchmarksHarness && swift build --disable-sandbox
 	@echo "Checking RunLoop.main.run ratchet in shipping Sources/NextNotes (must be 0)..."

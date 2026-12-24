@@ -118,7 +118,7 @@ enum ScheduleSelfTest {
                 continue
             }
             let expression = try? NSRegularExpression(pattern: pattern)
-            for (number, line) in SourceScan.codeLines(of: text).enumerated()
+            for (_, line) in SourceScan.codeLines(of: text).enumerated()
             where expression?.firstMatch(
                 in: line.text, range: NSRange(line.text.startIndex..., in: line.text)) != nil {
                 leaks.append("\(file):\(line.number)")

@@ -227,7 +227,7 @@ enum TaskRecordStatusSelfTest {
                 arguments: ["path": ownedFile.path], source: "text", origin: .typed, userWords: typedWords)
             let typedReturned = await reached({ typedEnded == 1 })
             let observedTyped = manager.task(id: typed.id)
-            print("TASK_RECORD_TYPED_ADMISSION returned=\(typedReturned) backendEnded=\(typedEnded) state=\(observedTyped?.status.rawValue ?? "missing") pendingInputs=\(manager.pendingInputs.count) gatePending=\(PermissionGate.shared.pending != nil) primaryResult=\(manager.lastPersistenceResult) attempt=\(observedTyped?.durability?.attempt ?? -1) resultMatches=\(observedTyped?.result?.contains("Owned reader content.") == true)")
+            print("TASK_RECORD_TYPED_ADMISSION returned=\(typedReturned) backendEnded=\(typedEnded) state=\(observedTyped?.status.rawValue ?? "missing") pendingInputs=\(manager.pendingInputs.count) gatePending=\(PermissionGate.shared.pending != nil) primaryResult=\(String(describing: manager.lastPersistenceResult)) attempt=\(observedTyped?.durability?.attempt ?? -1) resultMatches=\(observedTyped?.result?.contains("Owned reader content.") == true)")
             guard typedReturned, let typedRow = observedTyped,
                   typedRow.status == .completed else { throw FixtureError.missingActualWorker }
             print("TASK_RECORD_TYPED_CONTROL completed=\(typedRow.status == .completed) resultMatches=\(typedRow.result?.contains("Owned reader content.") == true) attempt=\(typedRow.durability?.attempt ?? -1) receiptJoined=\(receipts.receipts.contains { $0.taskID == typed.id }) fakeNil=\(AgentToolExecutor.fakeForTesting == nil) fireNil=\(AgentToolExecutor.fireOverrideForTesting == nil)")

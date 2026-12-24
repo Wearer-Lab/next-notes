@@ -186,7 +186,7 @@ final class NotesService {
             )
             let result = try await generator.notes(
                 for: meeting, segments: segments, brief: brief, coverage: coverage
-            ) { step in
+            ) { [weak self = self] step in
                 Task { @MainActor [weak self] in
                     guard let self, !self.terminationRequested else { return }
                     self.noteProgress(id)

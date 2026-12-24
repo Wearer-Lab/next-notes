@@ -123,7 +123,7 @@ enum TaskRuntimeClassSelfTest {
                 let before = try sql.load()
                 let events = try sql.journal(taskID: saved.id)
                 let beforeReceipts = receipts.receipts
-                let valid = await context.isStillValid?() ?? true
+                let valid = context.isStillValid?() ?? true
                 check(fresh.task(id: saved.id)?.status == .recovering && fresh.backendStartsForTesting == 0
                     && context.isStillValid != nil && !valid,
                     "runtime class: changed classification downgraded held ownership or supplied validity (\(label))")

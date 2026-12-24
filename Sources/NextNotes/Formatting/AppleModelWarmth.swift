@@ -37,7 +37,7 @@ enum AppleModelWarmth {
     /// The warm-up state lives behind one lock so it can be read from a `@Sendable`
     /// timeout closure without hopping to the main actor (D-07): the per-call ceiling
     /// is computed per chunked call, on whatever task asked for it.
-    private nonisolated(unsafe) static let warmthLock = NSLock()
+    private static let warmthLock = NSLock()
     private nonisolated(unsafe) static var warmWindowStorage: Duration = .seconds(600)
     private nonisolated(unsafe) static var lastActivityStorage: Date?
 

@@ -84,7 +84,7 @@ enum NativeFinalTranscriptQuitSelfTest {
             await writer.append(second, from: .system)
         }
         await writer.finish()
-        let written = await writer.resourceSnapshot()
+        let written = writer.resourceSnapshot()
         check("I06 real stereo CAF writer completed exact frames", written.writtenFrames == 64_000
               && !written.writeFailed && !written.writeInFlight)
         let mic = try AudioConversion.samples(fromFileAt: audio, sampleRate: ChunkedTranscriber.sampleRate,

@@ -360,8 +360,7 @@ enum MessagesSelfFlowReport {
 
     private static func plain(_ error: Error) -> String {
         (error as? LocalizedError)?.errorDescription
-            ?? (error as? CustomStringConvertible)?.description
-            ?? error.localizedDescription
+            ?? String(describing: error)
     }
 }
 

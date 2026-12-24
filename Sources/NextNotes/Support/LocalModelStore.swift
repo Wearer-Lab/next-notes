@@ -77,7 +77,7 @@ final class LocalModelStore {
         )
         Task {
             do {
-                _ = try await ParakeetModels.shared.manager { [weak self] progress in
+                _ = try await ParakeetModels.shared.manager { [weak self = self] progress in
                     Task { @MainActor [weak self] in
                         let percent = Int((progress.fractionCompleted * 100).rounded())
                         self?.parakeetState = .preparing("Preparing Parakeet… \(percent)%")
@@ -100,7 +100,7 @@ final class LocalModelStore {
         )
         Task {
             do {
-                try await S1MiniModels.download { [weak self] fraction in
+                try await S1MiniModels.download { [weak self = self] fraction in
                     Task { @MainActor [weak self] in
                         let percent = Int((fraction * 100).rounded())
                         self?.s1MiniState = .preparing("Downloading S1-mini… \(percent)%")
@@ -145,7 +145,7 @@ final class LocalModelStore {
         )
         Task {
             do {
-                try await NotesModels.download { [weak self] fraction in
+                try await NotesModels.download { [weak self = self] fraction in
                     Task { @MainActor [weak self] in
                         let percent = Int((fraction * 100).rounded())
                         self?.notesModelState = .preparing(
@@ -285,7 +285,7 @@ final class LocalModelStore {
         )
         Task {
             do {
-                try await WakeWordModelManager.download(configuration: WakeWordConfiguration.current) { [weak self] fraction in
+                try await WakeWordModelManager.download(configuration: WakeWordConfiguration.current) { [weak self = self] fraction in
                     Task { @MainActor [weak self] in
                         let percent = Int((fraction * 100).rounded())
                         self?.wakeWordState = .preparing("Downloading wake phrase… \(percent)%")

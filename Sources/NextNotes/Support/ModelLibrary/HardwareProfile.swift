@@ -218,7 +218,8 @@ struct HardwareProfile: Sendable, Equatable {
         guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return nil }
         var buffer = [CChar](repeating: 0, count: size)
         guard sysctlbyname(name, &buffer, &size, nil, 0) == 0 else { return nil }
-        return String(cString: buffer).trimmingCharacters(in: .whitespacesAndNewlines)
+        let utf8 = buffer.prefix(while: { $0 != 0 }).map { UInt8(bitPattern: $0) }
+        return String(decoding: utf8, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     static func sysctlInt64(_ name: String) -> Int64? {

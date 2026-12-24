@@ -638,7 +638,7 @@ struct CleanupRouter: TextFormatter {
             : layoutGrace
         // Roadmap 02 V3.1: enforce hard 400 ms cap with instant deterministic fallback.
         let wait = min(rawWait, Self.hardLayoutBudget)
-        if let finished = await withBoundedWait(wait) { await planTask.value } {
+        if let finished = await withBoundedWait(wait, { await planTask.value }) {
             return finished
         }
         // The wait is the user's, not the plan's: it goes on inside the pass's own ceiling,

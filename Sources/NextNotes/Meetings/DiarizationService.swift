@@ -354,7 +354,7 @@ final class DiarizationService {
             hint = forcedSpeakers.map { SpeakerCountHint(numSpeakers: $0) }
                 ?? SpeakerCountHint.for(meeting)
             guard acceptsOwner(id, binding) else { throw CancellationError() }
-            let reportProgress: @Sendable (Double) -> Void = { fraction in
+            let reportProgress: @Sendable (Double) -> Void = { [weak self = self] fraction in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     let operation: @MainActor () -> Void = { [weak self] in

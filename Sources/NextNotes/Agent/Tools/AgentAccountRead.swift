@@ -534,7 +534,7 @@ enum AgentAccountRead {
         let present = words(of: reply)
         if contentWords(intent).contains(where: { present.contains($0) }) { return true }
         let nouns = Set(accountNouns(intent))
-        if present.filter { nouns.contains($0) }.count >= 2 { return true }
+        if present.filter({ nouns.contains($0) }).count >= 2 { return true }
         return promisesToRead(present)
     }
 

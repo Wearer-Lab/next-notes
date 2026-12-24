@@ -19,6 +19,7 @@ enum ExperiencePreview {
         return true
     }
 
+    @MainActor
     private final class Controller: NSObject, NSWindowDelegate {
         private let before = SelfTestStoreGuard.take()
         private let window: NSWindow
@@ -40,7 +41,7 @@ enum ExperiencePreview {
         func show() {
             window.center()
             window.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
+            NSApp.activate()
         }
 
         func windowWillClose(_ notification: Notification) {

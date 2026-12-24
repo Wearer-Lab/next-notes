@@ -32,7 +32,7 @@ final class NativeAgentVoice {
         let task = Task { @MainActor in
             defer { isPreparing = false; preparation = nil }
             do {
-                let report: @Sendable (Double) -> Void = { [weak self] fraction in
+                let report: @Sendable (Double) -> Void = { [weak self = self] fraction in
                     Task { @MainActor in self?.progress = fraction }
                 }
                 if !installed { try await NativeVoiceAssets.downloadPhonon(progress: report) }

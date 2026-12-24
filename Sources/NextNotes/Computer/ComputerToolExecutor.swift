@@ -692,7 +692,6 @@ enum ComputerToolExecutor {
             }
             timeout = min(parsed, 30)
         }
-        let pollInterval = 0.25
         let deadline = Date().addingTimeInterval(timeout)
         while true {
             if let app = NSWorkspace.shared.frontmostApplication {

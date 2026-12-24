@@ -456,12 +456,12 @@ extension NotesModelRuntime {
             for _ in 0..<12 {
                 try? await Task.sleep(for: quiet)
                 if Task.isCancelled { break }
-                let readiness = await self.cleanupRestoreReadiness(quiet: quiet)
+                let readiness = self.cleanupRestoreReadiness(quiet: quiet)
                 if readiness == .wait { continue }
                 if readiness == .ready { await self.restoreCleanupPrefix() }
                 break
             }
-            await self.clearCleanupPrefixRestore()
+            self.clearCleanupPrefixRestore()
         }
     }
 
@@ -824,7 +824,7 @@ extension NotesModelRuntime {
         let committed = await frontend.stream(
             system: system, messages: firstRequest, maxTokens: 64, commitRevision: 2)
         Task {
-            for try await _ in committed {}
+            do { for try await _ in committed {} } catch {}
         }
         try? await Task.sleep(for: .milliseconds(100))
         // Turn 3: the next committed turn must detach from the stuck producer.

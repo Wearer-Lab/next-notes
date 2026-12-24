@@ -460,7 +460,7 @@ final class ActionOrchestrator {
             // This diagnostic readback is the same admitted authored page binding used
             // before permission. It never reaches an owner tab or claims native DOM evidence.
             let fixture = AppRuntimeEnvironment.isSelfTestActive
-                ? await AgentToolExecutor.browserPageReadbackForTesting() : (isFixture: false, url: nil as String?)
+                ? AgentToolExecutor.browserPageReadbackForTesting() : (isFixture: false, url: nil as String?)
             if fixture.isFixture {
                 observedURL = fixture.url
             } else if arguments["_browserBackend"] == "cdp" {

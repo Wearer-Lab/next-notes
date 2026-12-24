@@ -113,7 +113,7 @@ enum MeetingHealthSelfTest {
             await session.checkResourceHealth(capacityForTesting: safe, criticalForTesting: true)
             check("unproven capture falsely claimed safe paused transcription", !session.liveTranscriptPaused)
             hub.feedForTesting(try pcm(format: format, frames: 16_000, value: 0))
-            let saved = await waitUntil { await writer.resourceSnapshot().writtenFrames > 0 }
+            let saved = await waitUntil { writer.resourceSnapshot().writtenFrames > 0 }
             check("real silent capture reaches the actual writer", saved)
             await session.checkResourceHealth(capacityForTesting: safe, criticalForTesting: false)
             check("real silent capture incorrectly marked stalled", !session.healthWarnings.contains(where: \.isCaptureFailure))
@@ -122,7 +122,7 @@ enum MeetingHealthSelfTest {
             check("healthy saved audio did not admit pressure fallback", session.liveTranscriptPaused)
             hub.feedForTesting(try pcm(format: format, frames: 8_000, value: 0))
             check("paused transcript stopped accepting recovery audio", await waitUntil {
-                await writer.resourceSnapshot().queuedBytes >= 8_000 * MemoryLayout<Float>.stride
+                writer.resourceSnapshot().queuedBytes >= 8_000 * MemoryLayout<Float>.stride
             })
             await session.checkResourceHealth(capacityForTesting: safe, criticalForTesting: false)
             check("normal conditions did not resume live transcript", !session.liveTranscriptPaused)
@@ -174,7 +174,7 @@ enum MeetingHealthSelfTest {
             check("failed writer falsely claimed safe paused transcription", !session.liveTranscriptPaused)
             check("writer warning transport repeated or changed cause", failurePosts == 1 && !wrongBody)
             check("writer failure did not persist through fresh reader", store.freshReaderForTesting().meeting(id: meeting.id)?.captureIntegrity?.audioWriteFailed == true)
-            let refused = await writer.resourceSnapshot()
+            let refused = writer.resourceSnapshot()
             check("session's failed writer retained abandoned capacity", refused.queueCapacityBytes == 0)
             if let directory = SelfTest.value(after: "--meeting-reliability-sheet") {
                 check("actual file-rejection view did not render", MeetingConsolePreview.writeReliabilitySheet(
@@ -377,14 +377,14 @@ enum MeetingHealthSelfTest {
                                             sampleRate: 16_000, channels: 1, interleaved: false),
                   let writer = actualWriter else { throw MeetingAudioWriterError.unsupportedFormat }
             hub.feedForTesting(try pcm(format: format, frames: 3 * 16_000, value: 0.1))
-            check("normal stop fixture never received saved capture", await waitUntil { await writer.resourceSnapshot().writtenFrames >= 3 * 16_000 })
+            check("normal stop fixture never received saved capture", await waitUntil { writer.resourceSnapshot().writtenFrames >= 3 * 16_000 })
             let originalStart = session.meeting.start
             settings.meetingsKeepAudio = false
             await session.stop()
             settings.meetingsKeepAudio = true
             let fresh = store.freshReaderForTesting()
             let saved = fresh.meeting(id: meeting.id)
-            let progress = await writer.resourceSnapshot()
+            let progress = writer.resourceSnapshot()
             let sources = Set(fresh.transcript(for: meeting.id).map(\.source))
             check("healthy Stop did not reach actual done pipeline", saved?.status == .done)
             check("healthy Stop did not persist its end fact", saved?.captureIntegrity?.normalEndAt == saved?.end && saved?.end != nil)

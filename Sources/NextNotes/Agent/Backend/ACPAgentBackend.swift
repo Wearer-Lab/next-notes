@@ -215,7 +215,7 @@ struct ACPAgentBackend: AgentBackend {
     }
 
     func respondInput(taskID: String, text: String) async {
-        await MainActor.run { AgentTaskManager.shared.respondInput(taskID: taskID, text: text) }
+        _ = await MainActor.run { AgentTaskManager.shared.respondInput(taskID: taskID, text: text) }
     }
 
     static func installedCLI(preferring preferred: String = "") -> String? {

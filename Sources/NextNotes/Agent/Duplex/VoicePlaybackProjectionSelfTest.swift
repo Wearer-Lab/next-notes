@@ -56,7 +56,7 @@ enum VoicePlaybackProjectionSelfTest {
             + "the remaining queued audio has drained, without requesting any model or tool."
         for lateWhilePaused in [false, true] {
             await capture.beginSession(captureAudio: false)
-            guard let captureID = capture.sessionID else {
+            guard capture.sessionID != nil else {
                 failures.append("native: capture session did not open")
                 await capture.endSession(source: .done)
                 continue

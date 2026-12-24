@@ -61,7 +61,7 @@ enum VisionHandoff {
         cloudConsent: Bool,
         request: String
     ) async -> String {
-        guard let image = parkedImage(toolID: toolID, arguments: arguments, remove: false) else {
+        guard parkedImage(toolID: toolID, arguments: arguments, remove: false) != nil else {
             // The capture policy refused, or the capture went to a key this call
             // cannot name: the executor's own summary is the truthful observation.
             return parkSummary

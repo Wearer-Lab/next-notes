@@ -650,7 +650,7 @@ enum MessagesDecoderSelfTest {
             // is not decoration: an ASCII sentence is as many bytes as characters, so a capture
             // without an accented character or an emoji in it would pass whether the length is
             // counted in bytes or in characters, and would look like an answer.
-            try await check("real_body_decodes_to_the_sentence") {
+            await check("real_body_decodes_to_the_sentence") {
                 let characters = fixture.expected.count
                 let payloadBytes = fixture.expected.utf8.count
                 guard characters > 0 else { return "the artefact's text= line is empty" }
@@ -704,7 +704,7 @@ enum MessagesDecoderSelfTest {
             // sentence out of the stream. This is the assertion that makes the typedstream path
             // *right* rather than merely non-crashing, and it needs the very bytes case 11
             // decoded — the two are the same measurement read twice.
-            try await check("real_body_and_the_text_column_agree") {
+            await check("real_body_and_the_text_column_agree") {
                 var viaStream = MessageRow()
                 viaStream.attributedBody = fixture.blob
                 var viaTextColumn = viaStream
@@ -732,7 +732,7 @@ enum MessagesDecoderSelfTest {
             //
             // The sentinel text is a fixture string on purpose: it has to be *different* from
             // what the stream decodes to, or the case cannot tell precedence from agreement.
-            try await check("text_takes_precedence_over_a_real_decoded_stream") {
+            await check("text_takes_precedence_over_a_real_decoded_stream") {
                 guard case .text = MessagesDecoder.body(fromAttributedBody: fixture.blob) else {
                     return "the artefact's stream did not decode, so precedence is not being tested"
                 }
@@ -762,7 +762,7 @@ enum MessagesDecoderSelfTest {
             // *different* string: a truncated stream must not yield a shortened message with no
             // error, which is the failure the whole task exists to prevent. 202 prefixes, and
             // both outcomes have to occur or the sweep is not testing anything.
-            try await check("no_prefix_of_a_real_body_decodes_to_a_different_string") {
+            await check("no_prefix_of_a_real_body_decodes_to_a_different_string") {
                 guard case .text(let whole, _) = MessagesDecoder.body(fromAttributedBody: fixture.blob) else {
                     return "the real body did not decode, so there is no whole string to compare against"
                 }
@@ -811,7 +811,7 @@ enum MessagesDecoderSelfTest {
             // see. The check prints counts and lengths only — never a run's content, because a
             // run of somebody else's payload in a log file is the leak this case exists to
             // prevent.
-            try await check("real_body_passes_over_its_attribute_graph") {
+            await check("real_body_passes_over_its_attribute_graph") {
                 var row = MessageRow()
                 row.attributedBody = fixture.blob
                 let envelope = MessagesDecoder.envelope(for: row)

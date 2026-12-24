@@ -37,7 +37,7 @@ enum MeetingResourceSelfTest {
                                     startFrame: index * 1_600)
             }
             await writer.finish()
-            let state = await writer.resourceSnapshot()
+            let state = writer.resourceSnapshot()
             let mic = try AudioConversion.samples(fromFileAt: url, sampleRate: Double(rate),
                                                   channel: MeetingAudioWriter.micChannel)
             let system = try AudioConversion.samples(fromFileAt: url, sampleRate: Double(rate),
@@ -67,7 +67,7 @@ enum MeetingResourceSelfTest {
                                                requireWritten: true)
             check("written paired originals did not authorize recovery", paired)
             await coverage.append([Float](repeating: 0.1, count: 8 * rate), from: .mic)
-            let advanced = await coverage.resourceSnapshot()
+            let advanced = coverage.resourceSnapshot()
             check("late/trim fixture did not advance file cursor", advanced.writtenFrames >= 4 * rate)
             let trimmed = await coverage.append(oneSecond, from: .system,
                                                 requireWritten: true)
@@ -76,13 +76,13 @@ enum MeetingResourceSelfTest {
             // system originals may still be in live ASR; this track stays unsafe.
             let later = await coverage.append([Float](repeating: 0.2, count: 7 * rate),
                                               from: .system, requireWritten: true)
-            let writtenLater = await coverage.resourceSnapshot()
+            let writtenLater = coverage.resourceSnapshot()
             check("catch-up packet was not actually written", writtenLater.writtenFrames >= 9 * rate)
             check("later successful saving erased missing-original recovery fact", !later)
             let safeMic = await coverage.append(oneSecond, from: .mic, requireWritten: true)
             check("only queued current mic originals authorized recovery", !safeMic)
             let cleanLater = await coverage.append(oneSecond, from: .system, requireWritten: true)
-            let cleanState = await coverage.resourceSnapshot()
+            let cleanState = coverage.resourceSnapshot()
             check("later untrimmed originals were not actually written", cleanState.writtenFrames == 10 * rate)
             check("untrimmed successful packet erased prior source loss", !cleanLater)
             let emptyTrimmed = await coverage.append([], from: .system, requireWritten: true)
@@ -163,10 +163,10 @@ enum MeetingResourceSelfTest {
                 onWriteError: { _ in errors.increment() },
                 write: { _, _ in throw NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC)) })
             await failed.append([Float](repeating: 0.1, count: 6 * rate), from: .mic, startFrame: 0)
-            let refused = await failed.resourceSnapshot()
+            let refused = failed.resourceSnapshot()
             await failed.append([Float](repeating: 0.2, count: rate), from: .system)
             await failed.finish()
-            let after = await failed.resourceSnapshot()
+            let after = failed.resourceSnapshot()
             check("write rejection is latched", refused.writeFailed && after.writeFailed)
             check("write rejection releases residual samples and capacity", refused.queuedBytes == 0 && refused.queueCapacityBytes == 0)
             check("failed writer never queues or retries", after.queuedBytes == 0 && after.queueCapacityBytes == 0 && after.writtenFrames == 0)

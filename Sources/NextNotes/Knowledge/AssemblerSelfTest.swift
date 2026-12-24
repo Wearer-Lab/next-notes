@@ -181,7 +181,6 @@ enum AssemblerSelfTest {
                 """
         }
         do {
-            let taskID = "assemble-fixture-model"
             let result = try await AssemblerToolExecutor.assembler(
                 topic: "pricing", context: fixtureContext, graph: graph)
                 .assemble()
@@ -212,7 +211,7 @@ enum AssemblerSelfTest {
         let priorCompose = AssemblerToolExecutor.composeForSelfTest
         AssemblerToolExecutor.composeForSelfTest = { _, _ in nil }
         do {
-            let hits = await KnowledgeGraphScope.$reader.withValue(.localServer) {
+            let hits = KnowledgeGraphScope.$reader.withValue(.localServer) {
                 KnowledgeToolExecutor.fileHits(matching: "pricing", context: duplicates,
                     limit: KnowledgeAssembler.fileLimit)
             }

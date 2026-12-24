@@ -70,7 +70,7 @@ final class IslandPanel: NSPanel {
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil,
             queue: .main
-        ) { _ in
+        ) { [weak self = self] _ in
             Task { @MainActor [weak self] in self?.place(force: true) }
         }
 

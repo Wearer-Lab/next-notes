@@ -298,7 +298,7 @@ enum ScreenCapture {
                 "The frontmost application has no on-screen window to screenshot."
             )
         }
-        var configuration = SCStreamConfiguration()
+        let configuration = SCStreamConfiguration()
         let frame = window.frame
         let (width, height) = ScaledSize.fit(
             width: Int(frame.width), height: Int(frame.height), maxEdge: maxEdge

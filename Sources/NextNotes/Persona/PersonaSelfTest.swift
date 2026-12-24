@@ -154,7 +154,7 @@ enum PersonaSelfTest {
         // that names several classes, which is the shape that carries the most sections.
         let plannerManifest = AgentCapabilityManifestBuilder.build(
             .live(reader: .agentRole), request: "what's on my calendar and any new email")
-        let tools = RealtimeAgent.plannableTools()
+        _ = RealtimeAgent.plannableTools()
         let productionPaths: [(name: String, path: AgentPromptPath, system: String)] = [
             ("voice answer (Apple)", .voiceAnswer, LocalVoiceSplitResponse.answerInstructions),
             ("voice delivery (Apple)", .voiceAnswer, AgentDeliveryPrompts.resultInstructions(carriedOver: false)),

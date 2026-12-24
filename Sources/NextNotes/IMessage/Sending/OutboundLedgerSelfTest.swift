@@ -980,7 +980,7 @@ enum MessagesLedgerSelfTest {
 
             // 7. A live command through the same wiring performs exactly once, as
             // `.iMessage` with the sender's words.
-            try await check("a command through bridge and adapter performs once") {
+            await check("a command through bridge and adapter performs once") {
                 await echoBridge.handle(delivery: MessagesWatcherDelivery(
                     envelope: IMessageEnvelope(
                         rowID: 13, guid: "g13", date: OutboundMessageLedger.appleEpochNow,

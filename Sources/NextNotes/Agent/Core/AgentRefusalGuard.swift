@@ -209,7 +209,7 @@ enum AgentRefusalGuard {
     static func clauses(of reply: String) -> [String] {
         var out: [String] = []
         var current = ""
-        var words = reply.lowercased().split(separator: " ", omittingEmptySubsequences: false)
+        let words = reply.lowercased().split(separator: " ", omittingEmptySubsequences: false)
         for index in words.indices {
             let word = words[index]
             let terminator = word.hasSuffix(".") || word.hasSuffix(";") || word.hasSuffix("!")

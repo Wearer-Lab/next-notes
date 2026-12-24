@@ -26,10 +26,10 @@ enum MeetingParticipantObservationProbe {
         let evidenceWasClipped: Bool
         let traversalCoverage: AccessibilitySnapshot.CaptureCoverage?
         // A process/tab/room URL never proves joined-call or voice identity.
-        let callState = "unverified"
+        var callState = "unverified"
         // No platform parser is established. Raw labels never become claimed identities.
-        let participantNames: [String] = []
-        let activeSpeakerName: String? = nil
+        var participantNames: [String] = []
+        var activeSpeakerName: String? = nil
     }
 
     struct ZoomProcess: Sendable, Equatable {
