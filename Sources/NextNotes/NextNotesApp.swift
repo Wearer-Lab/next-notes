@@ -15,6 +15,15 @@ private enum AppLaunchTelemetry {
         entryNanos = DispatchTime.now().uptimeNanoseconds
     }
 
+    nonisolated static func markStage(_ label: String) {
+        let env = ProcessInfo.processInfo.environment
+        guard (env["NEXTNOTES_BENCHMARK_FIRST_FRAME"] == "1" || env["NEXTNOTES_BENCHMARK_FIRST_FRAME_OUT"] != nil),
+              entryNanos > 0 else { return }
+        let elapsedMs = Double(DispatchTime.now().uptimeNanoseconds &- entryNanos) / 1_000_000.0
+        let line = String(format: "LAUNCH_STAGE_%@=%.1f\n", label, elapsedMs)
+        FileHandle.standardOutput.write(Data(line.utf8))
+    }
+
     nonisolated static func emitFirstFrameIfBenchmarked() {
         let env = ProcessInfo.processInfo.environment
         let outPath = env["NEXTNOTES_BENCHMARK_FIRST_FRAME_OUT"]
@@ -287,6 +296,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppLaunchTelemetry.markStage("DID_FINISH_LAUNCHING")
         // UX-11: fixed light site theme — set by the app before any window appears,
         // never inherited from the Mac.
         ThemeFixed.apply()
@@ -467,6 +477,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // MeetingController/CalendarService), auxiliary panels, hotkey activation, and
         // background services defer until after the initial AppKit display turn completes.
         Self.showMainWindow()
+        AppLaunchTelemetry.markStage("SHOW_MAIN_WINDOW")
 
         // A4.1: Post-first-frame staggered lazy bootstrap.
         scheduleDeferredBootstrap()
@@ -811,7 +822,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// meeting from inside the call you are in is what the menu-bar item is for.
 @MainActor
 @Observable
-private final class MeetingMenuBridge {
+final class MeetingMenuBridge {
     static let shared = MeetingMenuBridge()
     var meetings: MeetingController?
 }

@@ -12,13 +12,26 @@ struct MainWindow: View {
     @State private var navigation = NavigationState.shared
     @State private var settings = Settings.shared
     @State private var visionConsent = VisionConsentCoordinator.shared
+    @State private var isDetailMounted = false
 
     var body: some View {
         NavigationSplitView {
             Sidebar(controller: controller, selection: $navigation.selectedSection)
         } detail: {
-            detail
-                .frame(minWidth: DS.Size.detailMin)
+            Group {
+                if isDetailMounted {
+                    detail
+                } else {
+                    Color.clear
+                }
+            }
+            .frame(minWidth: DS.Size.detailMin)
+        }
+        .task {
+            if !isDetailMounted {
+                await Task.yield()
+                isDetailMounted = true
+            }
         }
         .navigationSplitViewStyle(.balanced)
         .tint(DS.Color.accent)

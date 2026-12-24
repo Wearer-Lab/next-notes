@@ -15,7 +15,7 @@ struct Sidebar: View {
     @Bindable var controller: DictationController
     @Binding var selection: SidebarSection
 
-    @State private var meetings = MeetingController.shared
+    @State private var meetingBridge = MeetingMenuBridge.shared
     @State private var settings = Settings.shared
 
     var body: some View {
@@ -76,7 +76,7 @@ struct Sidebar: View {
     private var liveRow: some View {
         HStack(spacing: DS.Space.s) {
             RecordingIndicator(
-                elapsed: meetingIsRecording ? meetings.elapsed : nil,
+                elapsed: meetingIsRecording ? meetingBridge.meetings?.elapsed : nil,
                 compact: true,
                 label: meetingIsRecording ? "Meeting" : "Recording"
             )
@@ -109,7 +109,7 @@ struct Sidebar: View {
     }
 
     private var meetingIsRecording: Bool {
-        settings.isModuleEnabled(.meetings) && meetings.isRecording
+        settings.isModuleEnabled(.meetings) && meetingBridge.meetings?.isRecording == true
     }
 
     private var dictationIsRecording: Bool {
