@@ -123,6 +123,10 @@ webrtc-audio:
 
 SWIFT_RELEASE_JOBS ?= 3
 SWIFT_BUILD_FLAGS ?= --jobs $(SWIFT_RELEASE_JOBS) -Xswiftc -no-whole-module-optimization
+## Release trim is evaluated from the environment inside Package.swift. SwiftPM's
+## shared manifest cache does not key on environment variables, so release builds
+## must bypass it or a prior trim=0 manifest evaluation can leak into the build.
+MANIFEST_CACHE_FLAG = $(if $(filter 1,$(NEXTNOTES_RELEASE_TRIM)),--manifest-cache none,)
 clean-appledouble:
 	@Scripts/clean-appledouble.sh
 
@@ -139,11 +143,24 @@ build: webrtc-audio
 			--build-system native \
 			--swift-build-flags "$(SWIFT_BUILD_FLAGS)"; \
 	fi
-	@NEXTNOTES_RELEASE_TRIM=$(NEXTNOTES_RELEASE_TRIM) swift package resolve --scratch-path "$(SCRATCH)" >/dev/null 2>&1 || true
-	@Scripts/dedup-rust-eh.sh "$(SCRATCH)"
-	# SwiftBuild flattens two binary dependencies' module maps into one output.
-	NEXTNOTES_RELEASE_TRIM=$(NEXTNOTES_RELEASE_TRIM) swift build -c $(CONFIG) --build-system native --scratch-path "$(SCRATCH)" $(SWIFT_BUILD_FLAGS)
-	python3 Tools/package-resource-accessors.py "$(SCRATCH)" "$(CONFIG)"
+	@if [ "$(NEXTNOTES_RELEASE_TRIM)" = "1" ] && [ -f "$(SCRATCH)/.nextnotes-cache-complete" ]; then \
+		echo "CACHE HIT complete: reusing cached release artifacts for $(SCRATCH)"; \
+	else \
+		NEXTNOTES_RELEASE_TRIM=$(NEXTNOTES_RELEASE_TRIM) swift package resolve --scratch-path "$(SCRATCH)" >/dev/null 2>&1 || true; \
+		Scripts/dedup-rust-eh.sh "$(SCRATCH)"; \
+		NEXTNOTES_RELEASE_TRIM=$(NEXTNOTES_RELEASE_TRIM) swift build -c $(CONFIG) --build-system native --scratch-path "$(SCRATCH)" $(MANIFEST_CACHE_FLAG) $(SWIFT_BUILD_FLAGS); \
+		python3 Tools/package-resource-accessors.py "$(SCRATCH)" "$(CONFIG)"; \
+		if [ "$(NEXTNOTES_RELEASE_TRIM)" = "1" ]; then \
+			python3 Scripts/release-build-cache.py mark-complete \
+				--repo-root "$(CURDIR)" \
+				--scratch-path "$(SCRATCH)" \
+				--cache-root "$(RELEASE_CACHE_ROOT)" \
+				--config "$(CONFIG)" \
+				--release-trim "$(NEXTNOTES_RELEASE_TRIM)" \
+				--build-system native \
+				--swift-build-flags "$(SWIFT_BUILD_FLAGS)"; \
+		fi; \
+	fi
 
 ## Two suites, named explicitly rather than matched by one regex.
 ##

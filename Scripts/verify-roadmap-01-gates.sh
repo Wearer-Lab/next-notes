@@ -131,7 +131,7 @@ BUNDLE_HITS="$(find "$APP_BUNDLE" -iname '*selftest*' 2>/dev/null | wc -l | tr -
 TRIMMED_LEAK_HITS=0
 LINKLIST_HITS=0
 if [[ -d "$RELEASE_SCRATCH" ]]; then
-  LINKLIST_HITS="$(find "$RELEASE_SCRATCH" -name '*.LinkFileList' -exec grep -h 'SelfTest' {} + 2>/dev/null | wc -l | tr -d ' ' || true)"
+  LINKLIST_HITS="$(find -H "$RELEASE_SCRATCH" -name '*.LinkFileList' -exec grep -h 'SelfTest' {} + 2>/dev/null | wc -l | tr -d ' ' || true)"
   TRIMMED_LEAK_HITS="$(python3 - << 'PY' "$RELEASE_SCRATCH" "config/release-trim-excludes.txt"
 import pathlib, sys
 scratch = pathlib.Path(sys.argv[1])

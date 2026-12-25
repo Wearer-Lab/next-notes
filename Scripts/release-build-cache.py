@@ -37,6 +37,7 @@ from pathlib import Path
 
 CACHE_SCHEMA_VERSION = 1
 DEFAULT_CACHE_ROOT = "~/Library/Caches/NextNotesBuild/release-cache"
+COMPLETE_MARKER = ".nextnotes-cache-complete"
 
 # Build-relevant working-tree inputs. The cache script itself is hashed
 # separately so a logic change invalidates old entries too.
@@ -449,7 +450,7 @@ def cmd_prepare(args) -> int:
     if st is not None:
         if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
             raise CacheError(f"cache entry exists but is not a real directory: {entry}")
-        hit = True
+        hit = (entry / COMPLETE_MARKER).is_file()
 
     action = _ensure_scratch_symlink(Path(scratch_abs), entry)
     label = "HIT" if hit else "MISS"
@@ -457,6 +458,37 @@ def cmd_prepare(args) -> int:
         f"CACHE {label} key={key} path={entry} scratch={scratch_abs} action={action}",
         flush=True,
     )
+    return 0
+
+
+def cmd_mark_complete(args) -> int:
+    repo_root = Path(_lexical_abs(args.repo_root))
+    if not repo_root.is_dir():
+        raise CacheError(f"repo root is not a directory: {repo_root}")
+    scratch_abs = _lexical_abs(args.scratch_path)
+    cache_root = _resolve_cache_root(args.cache_root or DEFAULT_CACHE_ROOT)
+    _guard_paths(scratch_abs, cache_root)
+    key, material = compute_key(args, repo_root, scratch_abs, cache_root)
+    entry = _entry_path(cache_root, key)
+    try:
+        st = os.lstat(entry)
+    except FileNotFoundError as exc:
+        raise CacheError(f"cannot mark missing cache entry {entry}") from exc
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+        raise CacheError(f"cache entry exists but is not a real directory: {entry}")
+    record = {
+        "key": key,
+        "schema": material["schema"],
+        "completed_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        "repo_root": material["repo_root"],
+        "scratch_path": material["scratch_path"],
+        "git": material.get("git"),
+    }
+    marker = entry / COMPLETE_MARKER
+    tmp = entry / f".{COMPLETE_MARKER}.{os.getpid()}.{secrets.token_hex(4)}"
+    tmp.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
+    os.replace(tmp, marker)
+    print(f"CACHE COMPLETE key={key} path={entry} marker={marker}")
     return 0
 
 
@@ -533,6 +565,7 @@ def cmd_status(args) -> int:
     meta_dir = cache_root / ".meta"
     for entry in entries:
         saved_at = "-"
+        complete = (entry / COMPLETE_MARKER).is_file()
         meta_file = meta_dir / f"{entry.name}.json"
         if meta_file.is_file():
             try:
@@ -542,7 +575,7 @@ def cmd_status(args) -> int:
         size_part = ""
         if args.sizes:
             size_part = f" bytes={_entry_bytes(entry)}"
-        print(f"CACHE ENTRY key={entry.name} path={entry}{size_part} saved_at={saved_at}")
+        print(f"CACHE ENTRY key={entry.name} path={entry}{size_part} saved_at={saved_at} complete={complete}")
     return 0
 
 
@@ -573,6 +606,10 @@ def build_parser() -> argparse.ArgumentParser:
     prepare = sub.add_parser("prepare", help="compute key and point scratch at the cache entry")
     add_key_arguments(prepare)
     prepare.set_defaults(func=cmd_prepare)
+
+    complete = sub.add_parser("mark-complete", help="write the completed-cache marker after a successful build")
+    add_key_arguments(complete)
+    complete.set_defaults(func=cmd_mark_complete)
 
     save = sub.add_parser("save", help="record metadata for a populated cache entry")
     add_key_arguments(save)
