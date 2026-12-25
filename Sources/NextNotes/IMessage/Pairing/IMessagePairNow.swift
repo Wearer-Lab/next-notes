@@ -1,5 +1,6 @@
 import Foundation
 import NextNotesIMessageDB
+import NextNotesIMessageClassify
 
 /// `--imessage-pair-now`: pairs the self-channel on the newest "Hi Next" already in
 /// this Mac's Messages database.

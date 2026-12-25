@@ -21,7 +21,7 @@ import Foundation
 /// `.localNumber` and not `.foreignNumber`. A row whose sender cannot be resolved is
 /// not the user's, but it is not *not* the user's either: it is a row this Mac cannot
 /// classify, and the fail-closed answer is to say nothing.
-enum IMessageDirectionResolver {
+public enum IMessageDirectionResolver {
     /// The direction decision for one row.
     ///
     /// - Parameters:
@@ -29,14 +29,14 @@ enum IMessageDirectionResolver {
     ///   - localIdentity: the user's own identity in canonical form.
     /// - Returns: `.localNumber` when the sender is the user, `.foreignNumber` when it
     ///   is somebody else, `.unresolved` when it cannot be resolved.
-    static func resolve(senderHandle: String?, localIdentity: RemoteIdentity?) -> ResolvedSender {
+    public static func resolve(senderHandle: String?, localIdentity: RemoteIdentity?) -> ResolvedSender {
         guard let handle = senderHandle, !handle.isEmpty else { return .unresolved }
         guard let local = localIdentity else { return .unresolved }
         return local.matches(handle: handle) ? .localNumber : .foreignNumber
     }
 
     /// Whether a canonical handle matches the local identity. Whole-value, not suffix.
-    static func isLocal(_ handle: String, localIdentity: RemoteIdentity?) -> Bool {
+    public static func isLocal(_ handle: String, localIdentity: RemoteIdentity?) -> Bool {
         guard let local = localIdentity else { return false }
         return local.matches(handle: handle)
     }

@@ -12,11 +12,11 @@ import Observation
 ///   terminal or IDE is open (zero `ps`/`lsof` subprocesses, < 1% background CPU).
 /// - Supports one-click focus of the originating app and escalation into `ACPAgentBackend`.
 @MainActor @Observable
-final class AmbientAgentWatcher {
-    static let shared = AmbientAgentWatcher()
+public final class AmbientAgentWatcher {
+    public static let shared = AmbientAgentWatcher()
 
-    private(set) var activeSessions: [AmbientAgentSession] = []
-    private(set) var isRunning = false
+    public private(set) var activeSessions: [AmbientAgentSession] = []
+    public private(set) var isRunning = false
 
     private var listener: NWListener?
     private var pollTask: Task<Void, Never>?
@@ -34,7 +34,7 @@ final class AmbientAgentWatcher {
 
     private init() {}
 
-    func start() {
+    public func start() {
         guard !isRunning else { return }
         isRunning = true
         sessionToken = UUID().uuidString
@@ -43,7 +43,7 @@ final class AmbientAgentWatcher {
         startLowFrequencyProcessPoll()
     }
 
-    func stop() {
+    public func stop() {
         isRunning = false
         pollTask?.cancel()
         pollTask = nil
@@ -54,7 +54,7 @@ final class AmbientAgentWatcher {
     }
 
     /// One-click jump to the originating terminal or IDE (U3.3).
-    func focusOriginatingApp(for session: AmbientAgentSession) {
+    public func focusOriginatingApp(for session: AmbientAgentSession) {
         guard let bundleID = session.originatingBundleID else { return }
         if let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
             app.activate()
@@ -62,7 +62,7 @@ final class AmbientAgentWatcher {
     }
 
     /// Builds a redacted handoff prompt to escalate the ambient session into `ACPAgentBackend` (U3.3).
-    func escalationPrompt(for session: AmbientAgentSession, followUp: String? = nil) -> String {
+    public func escalationPrompt(for session: AmbientAgentSession, followUp: String? = nil) -> String {
         session.acpEscalationPrompt(userFollowUp: followUp)
     }
 

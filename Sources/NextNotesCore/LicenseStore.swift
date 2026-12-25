@@ -1,18 +1,18 @@
 import CryptoKit
 import Foundation
-import NextNotesCore
+import NextNotesLicensingCore
 import Observation
 
 /// Manages offline Ed25519 licensing and 7-day trial state (Roadmap 06 R2.1).
 /// Source builds (without `-DPAID_BUILD`) are always `.openSourceUngated`.
 @MainActor @Observable
-final class LicenseStore {
-    static let shared = LicenseStore()
+public final class LicenseStore {
+    public static let shared = LicenseStore()
 
     #if PAID_BUILD
-    static let isPaidBuild = true
+    public static let isPaidBuild = true
     #else
-    static let isPaidBuild = false
+    public static let isPaidBuild = false
     #endif
 
     private static let licenseKeyDefaultsKey = "nextnotes.license.key.v1"
@@ -33,7 +33,7 @@ final class LicenseStore {
         }
     }
 
-    var status: TrialEntitlementPolicy.Status {
+    public var status: TrialEntitlementPolicy.Status {
         let firstLaunch = UserDefaults.standard.double(forKey: Self.firstLaunchDefaultsKey)
         return TrialEntitlementPolicy.status(
             isPaidBuild: Self.isPaidBuild,
@@ -43,12 +43,12 @@ final class LicenseStore {
         )
     }
 
-    func allows(_ capability: FeatureCapability) -> Bool {
+    public func allows(_ capability: FeatureCapability) -> Bool {
         TrialEntitlementPolicy.allows(capability: capability, status: status)
     }
 
     @discardableResult
-    func activate(
+    public func activate(
         licenseKey: String,
         publicKeyOverride: Curve25519.Signing.PublicKey? = nil
     ) -> Bool {
@@ -71,7 +71,7 @@ final class LicenseStore {
         }
     }
 
-    func clearLicense() {
+    public func clearLicense() {
         verifiedLicense = nil
         lastError = nil
         UserDefaults.standard.removeObject(forKey: Self.licenseKeyDefaultsKey)

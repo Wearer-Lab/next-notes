@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesIMessageClassify
 
 /// IM-12 — how the phone gets in: the transport a turn arrived on.
 ///

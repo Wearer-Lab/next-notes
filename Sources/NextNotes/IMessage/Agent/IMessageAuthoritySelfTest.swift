@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesIMessageClassify
 
 /// `--selftest-imessage-authority` — IM-12: a remote turn is the same authority as
 /// a local one and gets a smaller budget.

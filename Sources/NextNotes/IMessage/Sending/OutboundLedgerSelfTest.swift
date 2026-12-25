@@ -1,6 +1,7 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import NextNotesIMessageDB
+import NextNotesIMessageClassify
 
 /// `--selftest-imessage-loop` — NextNotes-iMessage IM-08b.
 ///

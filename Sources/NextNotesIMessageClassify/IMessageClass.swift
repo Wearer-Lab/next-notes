@@ -98,7 +98,7 @@ import NextNotesIMessageDB
 ///   once at the pairing act and frozen (IM-07), and the bridge reads only the paired chat
 ///   before it gets here. Putting it in this signature would make a per-row function answer a
 ///   per-chat one.
-enum IMessageClassifier {
+public enum IMessageClassifier {
 
     // MARK: - The one function
 
@@ -121,7 +121,7 @@ enum IMessageClassifier {
     ///     and gets the pre-reaction table exactly. Only consulted for a `.text` body in
     ///     reaction prose (`isReaction`); an edit's replacement sentence and every ordinary
     ///     sentence pass through untouched.
-    static func classify(body: MessageBody,
+    public static func classify(body: MessageBody,
                          isFromMe: Bool,
                          sender: ResolvedSender,
                          echo: EchoVerdict,
@@ -208,7 +208,7 @@ enum IMessageClassifier {
     /// would turn a stranger's message into a command. §2.2's rule is the one that applies: a
     /// *sender* ambiguity fails closed, while a *ledger* ambiguity fails open, because they
     /// answer different questions and the recoverable error is different in each.
-    static func direction(isFromMe: Bool, sender: ResolvedSender) -> DirectionEvidence {
+    public static func direction(isFromMe: Bool, sender: ResolvedSender) -> DirectionEvidence {
         if isFromMe { return .thisMac }
         switch sender {
         case .thisMac: return .unresolved
@@ -227,7 +227,7 @@ enum IMessageClassifier {
     /// verb is somebody's typing, not the system's. `Questioned`, other verbs and other
     /// locales are open — a reaction outside this list still classifies as a command, which
     /// is the residual gap, not a claim of completeness.
-    static let reactionVerbs = ["Laughed at", "Emphasized", "Emphasised", "Disliked",
+    public static let reactionVerbs = ["Laughed at", "Emphasized", "Emphasised", "Disliked",
                                 "Liked", "Loved", "Laughed"]
 
     /// Whether this `.text` string is a reaction balloon answering another row: a
@@ -241,7 +241,7 @@ enum IMessageClassifier {
     /// the query layer does not project it (`MessageRow` carries only the guid), and a
     /// classifier that required a column the database layer cannot answer would be a
     /// second opinion about a row it never saw.
-    static func isReaction(_ text: String, associatedMessageGUID: String?) -> Bool {
+    public static func isReaction(_ text: String, associatedMessageGUID: String?) -> Bool {
         guard let guid = associatedMessageGUID, !guid.isEmpty else { return false }
         for verb in reactionVerbs where text.hasPrefix(verb) {
             var rest = text.dropFirst(verb.count)
@@ -286,7 +286,7 @@ enum IMessageClassifier {
     /// the sender typed. So the question is not about Apple's detected link, it is about a
     /// word the person wrote — which is the difference between a link they sent and a link
     /// somebody's marketing put in their message.
-    static func carriesLink(_ body: MessageBody) -> Bool {
+    public static func carriesLink(_ body: MessageBody) -> Bool {
         guard case .text(let text, _) = body else { return false }
         return containsALink(text)
     }
@@ -303,7 +303,7 @@ enum IMessageClassifier {
     /// The consequence of being wrong is which of two sentences is chosen — never whether
     /// anything is fetched — so the blunt reading is the safe one, and the narrow one belongs to
     /// whoever knows whether the words were enough (IM-13).
-    static func isOnlyALink(_ body: MessageBody) -> Bool {
+    public static func isOnlyALink(_ body: MessageBody) -> Bool {
         guard case .text(let text, _) = body else { return false }
         let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
         guard !words.isEmpty, words.contains(where: isLinkToken) else { return false }
@@ -373,7 +373,7 @@ enum IMessageClassifier {
 ///
 /// The `String` raw values are for a report and a test to name a class by. **A metrics row must
 /// not carry one** — §2.4's vocabulary is `IMessageCount`'s, and it is IM-17d's file.
-enum IMessageClass: String, CaseIterable, Equatable, Sendable {
+public enum IMessageClass: String, CaseIterable, Equatable, Sendable {
     /// The user's own words, in the paired conversation. **The only class in which a tool can
     /// run at all**, and the only one `AgentSession.recordUser` is called for.
     case userCommand
@@ -408,15 +408,25 @@ enum IMessageClass: String, CaseIterable, Equatable, Sendable {
 /// field there is nowhere for a row id, a guid, a date, a service, an attachment, a detected
 /// entity, a link, a bundle id or a sentence about somebody's message to land, so a field added
 /// to `IMessageEnvelope` later cannot change a class *or* travel with one.
-struct IMessageClassification: Equatable, Sendable {
-    var messageClass: IMessageClass
+public struct IMessageClassification: Equatable, Sendable {
+    public init(
+        messageClass: IMessageClass,
+        carriesLink: Bool,
+        directionEvidence: DirectionEvidence
+    ) {
+        self.messageClass = messageClass
+        self.carriesLink = carriesLink
+        self.directionEvidence = directionEvidence
+    }
+
+    public var messageClass: IMessageClass
     /// Whether the sender's own words carry a link. See `IMessageClassifier.carriesLink` — and
     /// read the note there before adding anything that acts on it.
-    var carriesLink: Bool
+    public var carriesLink: Bool
     /// Which of the four answers produced the direction, as a closed vocabulary. **Never an
     /// address**, so `--imessage-report` can say *"3 messages were from a number Next Notes
     /// couldn't check against yours"* without holding one.
-    var directionEvidence: DirectionEvidence
+    public var directionEvidence: DirectionEvidence
 }
 
 // MARK: - The five inputs
@@ -424,7 +434,7 @@ struct IMessageClassification: Equatable, Sendable {
 /// Which of the four produced the direction. A closed vocabulary on purpose: this is the field
 /// a report counts over, and a free string here would be a sentence somebody could write a
 /// third party's words into.
-enum DirectionEvidence: String, CaseIterable, Equatable, Sendable {
+public enum DirectionEvidence: String, CaseIterable, Equatable, Sendable {
     /// The column says this Mac sent it.
     case thisMac
     /// The row's sender resolved to the paired number — the user, from their phone or another
@@ -445,7 +455,7 @@ enum DirectionEvidence: String, CaseIterable, Equatable, Sendable {
 
     /// Whether this direction means the user. **One** definition of it in the file, so the
     /// classifier and the tests cannot answer it two ways.
-    var isTheUser: Bool { self == .thisMac || self == .localNumber }
+    public var isTheUser: Bool { self == .thisMac || self == .localNumber }
 }
 
 /// The row's own handle, resolved against the paired number. An input, never an output: what
@@ -454,7 +464,7 @@ enum DirectionEvidence: String, CaseIterable, Equatable, Sendable {
 /// The `.thisMac` case exists in this vocabulary because the column's contribution is a
 /// direction too — but the **resolver cannot produce it from a handle**, which is why
 /// `.thisMac` together with `is_from_me = 0` is treated as a disagreement and fails closed.
-enum ResolvedSender: CaseIterable, Equatable, Sendable {
+public enum ResolvedSender: CaseIterable, Equatable, Sendable {
     /// The column says this Mac sent it. Only reachable with `is_from_me = 1`.
     case thisMac
     /// The handle resolved to the paired number.
@@ -467,7 +477,7 @@ enum ResolvedSender: CaseIterable, Equatable, Sendable {
 
 /// The ledger's answer about **this app's own behaviour**, and the only input that can make a
 /// row ours.
-enum EchoVerdict: Equatable, Sendable {
+public enum EchoVerdict: Equatable, Sendable {
     /// One pending row matched, unambiguously. Ours.
     case ownEcho
     /// Nothing matched. The ordinary case, and everything that is not an echo is decided without
@@ -489,7 +499,7 @@ enum EchoVerdict: Equatable, Sendable {
 /// sentence with an echo in your hand is a conversion somebody has to write — and that
 /// conversion is one `switch`, which Swift will not let go stale: a seventh `IMessageClass` is
 /// a compile error until somebody decides whether it speaks.
-enum IMessageRemoteSpeaker: String, CaseIterable, Equatable, Sendable {
+public enum IMessageRemoteSpeaker: String, CaseIterable, Equatable, Sendable {
     case userCommand
     case userSentSomethingElse
 }
@@ -503,7 +513,7 @@ extension IMessageClass {
     /// spelling of that class is `.nextNotes`, and §1.2 gives it its one home here — and neither
     /// does a stranger's: there is no turn, so there is nothing for a tool to run inside and
     /// nothing to remember.
-    var remoteSpeaker: IMessageRemoteSpeaker? {
+    public var remoteSpeaker: IMessageRemoteSpeaker? {
         switch self {
         case .userCommand: .userCommand
         case .userSentSomethingElse: .userSentSomethingElse
@@ -517,7 +527,7 @@ extension IMessageClass {
 /// **The remote side says almost nothing, and that is the design.** A refusal says nothing at
 /// all on the remote side and everything on the local side; the person who can act on it is the
 /// one sitting at the Mac.
-enum IMessageRemoteAnswer: Equatable, Sendable {
+public enum IMessageRemoteAnswer: Equatable, Sendable {
     /// Nothing goes back to the phone: a stranger's row, a body this Mac could not read, a row
     /// with no body, and — above all of them — an echo. Four of the six classes.
     case nothing
@@ -538,7 +548,7 @@ enum IMessageRemoteAnswer: Equatable, Sendable {
 }
 
 /// What the person at the Mac is told about one row, as a closed value with no payload.
-enum IMessageLocalNotice: Equatable, Sendable {
+public enum IMessageLocalNotice: Equatable, Sendable {
     /// Nothing. Five of the six classes: both command classes, a body this Mac could not read, a
     /// row with no body, and the echo. **Only a stranger's row draws a card.**
     case nothing
@@ -557,7 +567,7 @@ extension IMessageClassifier {
     /// four of the six, and an echo is a refusal here in the strongest sense: it is our own text
     /// coming back, and the loop-breaker case is the one failure that is silent *and*
     /// self-amplifying.
-    static func remoteAnswer(for classification: IMessageClassification) -> IMessageRemoteAnswer {
+    public static func remoteAnswer(for classification: IMessageClassification) -> IMessageRemoteAnswer {
         switch classification.messageClass {
         case .userCommand:
             return classification.carriesLink ? .theLinkWasNotFollowed : .theAgentsReply
@@ -570,7 +580,7 @@ extension IMessageClassifier {
 
     /// The one place a class turns into something a person at the Mac reads. **`.ownEcho` is
     /// `.nothing`**, and so is everything else that is not a stranger's row.
-    static func localNotice(for classification: IMessageClassification) -> IMessageLocalNotice {
+    public static func localNotice(for classification: IMessageClassification) -> IMessageLocalNotice {
         switch classification.messageClass {
         case .fromSomebodyElse:
             return classification.directionEvidence == .unresolved ? .senderUnresolved : .notFromYou
@@ -601,38 +611,38 @@ extension IMessageClassifier {
 /// speaking path through `AgentGrounding`, and a spelled-out name is wrong on every Mac where the
 /// person renamed it. The app's name is the app's, and three of the four are sentences a person
 /// reads about the app rather than about the Agent. None of these strings is ever put in a prompt.
-enum IMessageClassifierCopy {
+public enum IMessageClassifierCopy {
     /// The remote reply for `.userSentSomethingElse`.
-    static let sentSomethingElse = "I can tell something arrived, but there are no words with it, so I don't know what to do about it. Send me a message and I'll pick it up."
+    public static let sentSomethingElse = "I can tell something arrived, but there are no words with it, so I don't know what to do about it. Send me a message and I'll pick it up."
 
     /// The card headline for `.fromSomebodyElse` — a stranger, or somebody unidentified.
-    static let notFromYou = "That message wasn't from you."
+    public static let notFromYou = "That message wasn't from you."
 
     /// Its second line: what was not done, and the rule in the person's own terms.
-    static let notFromYouDetail = "Nothing was done with it. Next Notes only answers messages sent from the number you set up."
+    public static let notFromYouDetail = "Nothing was done with it. Next Notes only answers messages sent from the number you set up."
 
     /// The card for an unresolved sender. **A different sentence because the cause is
     /// different**: this row is not a stranger, it is a number this Mac could not check, and it
     /// is a defect to fix rather than a refusal to offer.
-    static let senderUnresolved = "A message in your conversation was from a number Next Notes couldn't check against yours, so nothing was done with it."
+    public static let senderUnresolved = "A message in your conversation was from a number Next Notes couldn't check against yours, so nothing was done with it."
 
     /// The remote reply when a link was the whole of a turn's content. It states the limit and
     /// the next action, with no rule number in it.
-    static let linkNotFollowed = "I can see the link, but I don't follow links sent from a phone. Tell me what you're after and I'll look for it."
+    public static let linkNotFollowed = "I can see the link, but I don't follow links sent from a phone. Tell me what you're after and I'll look for it."
 
     /// The island card for the breaker: what happened, and what starts it again. Not a
     /// per-row sentence — it belongs to the rate limiter's one raise, not to a message.
-    static let pausedReplying = "Next Notes paused replying in case it was talking to itself. Your next message starts it again."
+    public static let pausedReplying = "Next Notes paused replying in case it was talking to itself. Your next message starts it again."
 
     /// `--imessage-report` only, **never a card**: nothing is actionable, and a card per event
     /// is noise. It says "2 people" and never who, because one address is a count and an
     /// address is not.
-    static let conversationGainedAPerson = "Your Messages conversation now has 2 people in it. Next Notes still only answers messages sent from you."
+    public static let conversationGainedAPerson = "Your Messages conversation now has 2 people in it. Next Notes still only answers messages sent from you."
 
     /// Every sentence above, in one array. The lint case walks this, and it asserts that every
     /// sentence the copy can *return* is a member — so a new literal cannot escape the check by
     /// being reachable from a lookup.
-    static let all: [String] = [
+    public static let all: [String] = [
         sentSomethingElse,
         notFromYou,
         notFromYouDetail,
@@ -647,7 +657,7 @@ enum IMessageClassifierCopy {
     /// `.theAgentsReply` is `nil` here **on purpose and not by omission**: the reply is IM-13's,
     /// formatted with the name the person chose and produced by the same agent that answers
     /// voice. What IM-08 decides is that a reply is *due*, which is `IMessageClass.remoteSpeaker`.
-    static func remoteSentence(for answer: IMessageRemoteAnswer) -> String? {
+    public static func remoteSentence(for answer: IMessageRemoteAnswer) -> String? {
         switch answer {
         case .nothing, .theAgentsReply: nil
         case .noWordsToRead: sentSomethingElse
@@ -656,7 +666,7 @@ enum IMessageClassifierCopy {
     }
 
     /// A notice's first line, or `nil` when there is no notice.
-    static func headline(for notice: IMessageLocalNotice) -> String? {
+    public static func headline(for notice: IMessageLocalNotice) -> String? {
         switch notice {
         case .nothing: nil
         case .notFromYou: notFromYou
@@ -667,7 +677,7 @@ enum IMessageClassifierCopy {
     /// A notice's second line, or `nil`. One of the three has none, and inventing a filler
     /// second line is how a card ends up saying "Nothing was done with it." under a headline
     /// about somebody else.
-    static func detail(for notice: IMessageLocalNotice) -> String? {
+    public static func detail(for notice: IMessageLocalNotice) -> String? {
         switch notice {
         case .nothing, .senderUnresolved: nil
         case .notFromYou: notFromYouDetail

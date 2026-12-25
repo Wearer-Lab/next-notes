@@ -3,14 +3,14 @@ import NextNotesCore
 
 /// One-click installer/uninstaller for `#nextnote`-tagged Claude Code async hooks in
 /// `~/.claude/settings.json` (Roadmap 05 U3.1).
-enum ClaudeCodeHookInstaller {
-    static var defaultSettingsURL: URL {
+public enum ClaudeCodeHookInstaller {
+    public static var defaultSettingsURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".claude", isDirectory: true)
             .appendingPathComponent("settings.json")
     }
 
-    static var defaultSocketURL: URL {
+    public static var defaultSocketURL: URL {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         return support
@@ -18,11 +18,11 @@ enum ClaudeCodeHookInstaller {
             .appendingPathComponent("hooks.sock")
     }
 
-    static var defaultTokenURL: URL {
+    public static var defaultTokenURL: URL {
         defaultSocketURL.deletingLastPathComponent().appendingPathComponent("hooks.token")
     }
 
-    static func install(
+    public static func install(
         settingsURL: URL = defaultSettingsURL,
         socketURL: URL = defaultSocketURL,
         tokenURL: URL = defaultTokenURL
@@ -36,7 +36,7 @@ enum ClaudeCodeHookInstaller {
         try saveJSON(merged, to: settingsURL)
     }
 
-    static func uninstall(settingsURL: URL = defaultSettingsURL) throws {
+    public static func uninstall(settingsURL: URL = defaultSettingsURL) throws {
         guard FileManager.default.fileExists(atPath: settingsURL.path) else { return }
         let existing = loadJSON(at: settingsURL)
         let cleaned = ClaudeCodeHookConfigMerger.removeHooks(from: existing)

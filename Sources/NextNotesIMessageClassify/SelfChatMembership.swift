@@ -26,7 +26,7 @@ import Foundation
 /// and `.isNotSelf`. A chat whose participants cannot be read is not the self channel,
 /// but it is not *not* the self channel either: it is a chat this Mac cannot classify,
 /// and the fail-closed answer is to say nothing and advance the watermark.
-enum SelfChatMembership: Equatable, Sendable {
+public enum SelfChatMembership: Equatable, Sendable {
     /// The chat's only participant is the local number.
     case isSelf
     /// The chat has two or more participants, or its only participant is not the local number.
@@ -35,7 +35,7 @@ enum SelfChatMembership: Equatable, Sendable {
     case cannotTell
 }
 
-enum SelfChatMembershipResolver {
+public enum SelfChatMembershipResolver {
     /// The membership decision for one chat.
     ///
     /// - Parameters:
@@ -43,7 +43,7 @@ enum SelfChatMembershipResolver {
     ///   - localIdentity: the user's own identity in canonical form.
     /// - Returns: `.isSelf` when the only participant is the local number, `.isNotSelf`
     ///   when it is not, `.cannotTell` when the join is absent.
-    static func resolve(participants: [String], localIdentity: RemoteIdentity?) -> SelfChatMembership {
+    public static func resolve(participants: [String], localIdentity: RemoteIdentity?) -> SelfChatMembership {
         guard !participants.isEmpty else { return .cannotTell }
         guard let local = localIdentity else { return .cannotTell }
         guard participants.count == 1 else { return .isNotSelf }
@@ -53,7 +53,7 @@ enum SelfChatMembershipResolver {
     /// Whether a chat is the self channel, for a chat whose participants are unknown.
     /// Always `.cannotTell` — a chat whose participants cannot be read is not the self
     /// channel, but it is not *not* the self channel either.
-    static func resolveUnknown() -> SelfChatMembership {
+    public static func resolveUnknown() -> SelfChatMembership {
         .cannotTell
     }
 }
