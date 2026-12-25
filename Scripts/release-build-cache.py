@@ -94,7 +94,68 @@ def _update_hash_with_file(h: "hashlib._Hash", path: Path, label: str) -> None:
 
 
 def hash_build_inputs(repo_root: Path) -> str:
-    """Hash the build-relevant working tree, including untracked files."""
+    """Hash build inputs using git's index/diff (fast even on slow exFAT volumes).
+
+    The previous implementation walked every build-input file and read its bytes on
+    each cache lookup; on this repo's external USB source volume that took minutes
+    under I/O contention. Git already stores content hashes for tracked files, so:
+      - index entries (mode + blob hash + path) come from ``git ls-files -s``;
+      - working-tree edits come from ``git diff HEAD --binary``;
+      - untracked files (rare) are hashed by content.
+    Outside a git worktree, fall back to the full content walk.
+    """
+    rc, out = _run_git(repo_root, ["rev-parse", "--is-inside-work-tree"])
+    if rc != 0 or out != b"true":
+        return _hash_build_inputs_walk(repo_root)
+
+    h = hashlib.sha256()
+    rc, index_raw = _run_git(
+        repo_root,
+        ["ls-files", "-s", "-z", "--", *BUILD_INPUT_PATHS],
+        binary=True,
+    )
+    if rc != 0:
+        return _hash_build_inputs_walk(repo_root)
+    h.update(b"I\0" + index_raw + b"\0")
+
+    rc, diff_raw = _run_git(
+        repo_root,
+        ["diff", "--binary", "--no-color", "--no-ext-diff", "--no-textconv", "HEAD", "--", *BUILD_INPUT_PATHS],
+        binary=True,
+    )
+    if rc != 0:
+        return _hash_build_inputs_walk(repo_root)
+    h.update(b"W\0" + diff_raw + b"\0")
+
+    rc, untracked_raw = _run_git(
+        repo_root,
+        ["ls-files", "--others", "--exclude-standard", "-z", "--", *BUILD_INPUT_PATHS],
+        binary=True,
+    )
+    if rc != 0:
+        return _hash_build_inputs_walk(repo_root)
+    if untracked_raw:
+        for raw_name in sorted(filter(None, untracked_raw.split(b"\0"))):
+            rel = raw_name.decode("utf-8", "surrogateescape")
+            path = repo_root / rel
+            try:
+                st = path.lstat()
+            except OSError as exc:
+                h.update(b"E\0" + raw_name + b"\0" + str(exc.errno).encode() + b"\0")
+                continue
+            if stat.S_ISLNK(st.st_mode):
+                try:
+                    target = os.readlink(path)
+                except OSError:
+                    target = "<unreadable>"
+                h.update(b"L\0" + raw_name + b"\0" + target.encode("utf-8", "surrogateescape") + b"\0")
+            elif stat.S_ISREG(st.st_mode):
+                _update_hash_with_file(h, path, rel)
+    return h.hexdigest()
+
+
+def _hash_build_inputs_walk(repo_root: Path) -> str:
+    """Fallback content walk for non-git checkouts."""
     h = hashlib.sha256()
     for rel in BUILD_INPUT_PATHS:
         path = repo_root / rel
