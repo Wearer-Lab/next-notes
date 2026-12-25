@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesIMessageDB
 
 /// `--imessage-self-flow`: IM-01's data, read off this Mac's own Messages database.
 ///

@@ -8,25 +8,49 @@ import SQLite3
 /// live Messages history, so the columns are asked for once at open and the answer is
 /// carried into every projection. A column that is not there is a **degradation**: the
 /// field reads nil and the rest of the row is still a row.
-struct MessagesCapabilities: Equatable, Sendable {
+public struct MessagesCapabilities: Equatable, Sendable {
+    public init(
+        hasThreadOriginatorGUID: Bool = false,
+        hasAssociatedMessageGUID: Bool = false,
+        hasEditMetadata: Bool = false,
+        hasRetractionMetadata: Bool = false,
+        hasDeliveryState: Bool = false,
+        hasAttributedBody: Bool = false,
+        hasPayloadData: Bool = false,
+        hasBalloonBundleID: Bool = false,
+        hasIsSent: Bool = false,
+        hasAudioMessage: Bool = false
+    ) {
+        self.hasThreadOriginatorGUID = hasThreadOriginatorGUID
+        self.hasAssociatedMessageGUID = hasAssociatedMessageGUID
+        self.hasEditMetadata = hasEditMetadata
+        self.hasRetractionMetadata = hasRetractionMetadata
+        self.hasDeliveryState = hasDeliveryState
+        self.hasAttributedBody = hasAttributedBody
+        self.hasPayloadData = hasPayloadData
+        self.hasBalloonBundleID = hasBalloonBundleID
+        self.hasIsSent = hasIsSent
+        self.hasAudioMessage = hasAudioMessage
+    }
+
     /// `message.thread_originator_guid` — the row this one answers.
-    var hasThreadOriginatorGUID = false
+    public var hasThreadOriginatorGUID = false
     /// `message.associated_message_guid` — a reaction, an edit, a retraction's target.
-    var hasAssociatedMessageGUID = false
+    public var hasAssociatedMessageGUID = false
     /// `message.date_edited`.
-    var hasEditMetadata = false
+    public var hasEditMetadata = false
     /// `message.is_retracted`.
-    var hasRetractionMetadata = false
+    public var hasRetractionMetadata = false
     /// `message.is_delivered`.
-    var hasDeliveryState = false
+    public var hasDeliveryState = false
     /// `message.attributedBody` — the typedstream, which is the body of an iMessage.
-    var hasAttributedBody = false
+    public var hasAttributedBody = false
     /// `message.payload_data`.
-    var hasPayloadData = false
+    public var hasPayloadData = false
     /// `message.balloon_bundle_id` — the extension a non-text balloon came from.
-    var hasBalloonBundleID = false
+    public var hasBalloonBundleID = false
     /// `message.is_sent`.
-    var hasIsSent = false
+    public var hasIsSent = false
     /// `message.is_audio_message` — a voice note. [IM-05d, 2026-09-26]
     ///
     /// **The tenth, and the only one whose absence changes what a row *is*.** The other nine
@@ -38,9 +62,9 @@ struct MessagesCapabilities: Equatable, Sendable {
     /// `MessagesQueries.Column.Presence.column` carries — a reader that has to ask
     /// "is this row audio or is the column simply not there" cannot answer either question
     /// from a `Bool?`.
-    var hasAudioMessage = false
+    public var hasAudioMessage = false
 
-    func flag(for capability: MessagesCapability) -> Bool {
+    public func flag(for capability: MessagesCapability) -> Bool {
         switch capability {
         case .threadOriginatorGUID: hasThreadOriginatorGUID
         case .associatedMessageGUID: hasAssociatedMessageGUID
@@ -62,7 +86,7 @@ struct MessagesCapabilities: Equatable, Sendable {
 /// asks "does this database have this column", and a query asks "is the capability on"
 /// before it projects it. A name therefore exists once, and a query cannot project a
 /// column the capabilities say is not there.
-enum MessagesCapability: String, CaseIterable, Sendable {
+public enum MessagesCapability: String, CaseIterable, Sendable {
     case threadOriginatorGUID
     case associatedMessageGUID
     case editMetadata
@@ -75,7 +99,7 @@ enum MessagesCapability: String, CaseIterable, Sendable {
     case audioMessage
 
     /// The raw column name in `message`.
-    var column: String {
+    public var column: String {
         switch self {
         case .threadOriginatorGUID: "thread_originator_guid"
         case .associatedMessageGUID: "associated_message_guid"
@@ -90,7 +114,7 @@ enum MessagesCapability: String, CaseIterable, Sendable {
         }
     }
 
-    var keyPath: WritableKeyPath<MessagesCapabilities, Bool> {
+    public var keyPath: WritableKeyPath<MessagesCapabilities, Bool> {
         switch self {
         case .threadOriginatorGUID: \.hasThreadOriginatorGUID
         case .associatedMessageGUID: \.hasAssociatedMessageGUID
@@ -110,13 +134,17 @@ enum MessagesCapability: String, CaseIterable, Sendable {
 ///
 /// `capabilities` is the published ten, derived from `message`'s columns, so the answer a
 /// caller reads and the answer a query projects cannot drift apart.
-struct MessagesSchema: Sendable {
+public struct MessagesSchema: Sendable {
+    public init(columns: [String: Set<String>] = [:]) {
+        self.columns = columns
+    }
+
     /// Table name → its column names, for the tables named in `probedTables` only.
-    var columns: [String: Set<String>] = [:]
+    public var columns: [String: Set<String>] = [:]
 
-    func has(_ table: String) -> Bool { columns[table] != nil }
+    public func has(_ table: String) -> Bool { columns[table] != nil }
 
-    func has(_ table: String, _ column: String) -> Bool { columns[table]?.contains(column) == true }
+    public func has(_ table: String, _ column: String) -> Bool { columns[table]?.contains(column) == true }
 
     /// The identity columns. Without these it is not a database this can read, and the
     /// open says so; everything else is allowed to be missing.
@@ -125,13 +153,13 @@ struct MessagesSchema: Sendable {
     /// since the first release and will outlive us, but refusing to open somebody's
     /// database over a column that is only there to make a list prettier is the wrong
     /// trade, and the probe would rather say "absent" than throw.
-    var missingIdentity: [String] {
+    public var missingIdentity: [String] {
         [("message", "ROWID"), ("message", "guid"), ("chat", "ROWID"), ("chat", "guid")]
             .filter { !has($0.0, $0.1) }
             .map { "\($0.0).\($0.1)" }
     }
 
-    var capabilities: MessagesCapabilities {
+    public var capabilities: MessagesCapabilities {
         var result = MessagesCapabilities()
         for capability in MessagesCapability.allCases where has("message", capability.column) {
             result[keyPath: capability.keyPath] = true
@@ -141,7 +169,7 @@ struct MessagesSchema: Sendable {
 }
 
 /// Reads the shape out of an already-open connection.
-enum MessagesSchemaProbe {
+public enum MessagesSchemaProbe {
     /// The tables and columns this database has.
     ///
     /// - Throws: `.unreadable` when the connection cannot read a single row — a file that
@@ -150,7 +178,7 @@ enum MessagesSchemaProbe {
     ///   is, and it has to be a statement whose emptiness would be a different answer.
     /// - Throws: `.unreadable` naming the missing identity column when this is not a
     ///   Messages database.
-    static func probe(_ db: OpaquePointer) throws -> MessagesSchema {
+    public static func probe(_ db: OpaquePointer) throws -> MessagesSchema {
         // `PRAGMA table_info` on a file that is not there returns an empty list rather
         // than an error, so counting `sqlite_master` first is what separates "not a
         // database" from "a database with no columns".
@@ -175,7 +203,7 @@ enum MessagesSchemaProbe {
     /// file is the only place a Messages column name is written down"* while the one exception
     /// was written down somewhere else, and an exception that is *documented* is still an
     /// exception. Five tables then seven, and the last two cost one `PRAGMA` each at open.
-    static let probedTables = [
+    public static let probedTables = [
         "message", "chat", "handle",
         "chat_message_join", "chat_handle_join",
         "message_attachment_join", "attachment"
@@ -203,7 +231,7 @@ enum MessagesSchemaProbe {
     }
 
     /// What SQLite said, not what this file hoped.
-    static func reason(_ db: OpaquePointer, _ context: String) -> String {
+    public static func reason(_ db: OpaquePointer, _ context: String) -> String {
         "\(context): \(String(cString: sqlite3_errmsg(db))) "
             + "(\(String(cString: sqlite3_errstr(sqlite3_errcode(db)))))"
     }

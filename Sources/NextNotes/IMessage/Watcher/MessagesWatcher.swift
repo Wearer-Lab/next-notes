@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesIMessageDB
 
 /// The clock and the one sleep in this feature, injected.
 ///

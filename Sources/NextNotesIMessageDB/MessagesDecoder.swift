@@ -125,24 +125,24 @@ import Foundation
 /// exact**, and a macOS that starts attaching more graph makes it grow. `discardedBytes == 0` on a
 /// body that measurably carries a nested object would mean the walk had read everything, which is
 /// the one thing this guarantee says it never does.
-enum MessagesDecoder {
+public enum MessagesDecoder {
     /// The largest `attributedBody` this will read at all, and over it is a refusal rather
     /// than a truncation.
     ///
     /// A megabyte of body text is a book; every real message is orders of magnitude below it.
     /// The cap exists so a corrupt length in somebody's live `chat.db` is an answer in
     /// microseconds instead of an allocation on the read path.
-    static let maxBodyBytes = 1 << 20
+    public static let maxBodyBytes = 1 << 20
 
     /// How deep the walk into nested objects goes. **Exactly two**, and that is now a property
     /// of the walk rather than a bound on it (IM-17c): a text balloon and the one string field
     /// inside it. It stays as a named constant because a reader that can be asked "how far does
     /// this go" should answer with data rather than with a number somebody remembers.
-    static let maxObjectDepth = 2
+    public static let maxObjectDepth = 2
 
     /// Shared strings one stream may register. A real body registers a handful (the class
     /// names, the type tags, the C strings); this is a bound on a blob that is not a stream.
-    static let maxSharedStrings = 4_096
+    public static let maxSharedStrings = 4_096
 }
 
 // MARK: - The envelope
@@ -159,29 +159,47 @@ enum MessagesDecoder {
 /// be in two chats), and IM-06 knows which chat it asked about. What is here is the row's own
 /// identity plus the decoded body, so a watcher can order by `rowID`, de-duplicate by `guid`,
 /// and never has to hand a raw `MessageRow` to the agent layer.
-struct IMessageEnvelope: Equatable, Sendable {
+public struct IMessageEnvelope: Equatable, Sendable {
+    public init(
+        rowID: Int64 = 0,
+        guid: String = "",
+        date: Int64? = nil,
+        isFromMe: Bool = false,
+        service: String? = nil,
+        body: MessageBody,
+        source: MessageBodySource
+    ) {
+        self.rowID = rowID
+        self.guid = guid
+        self.date = date
+        self.isFromMe = isFromMe
+        self.service = service
+        self.body = body
+        self.source = source
+    }
+
     /// `message.ROWID` — the watermark, and opaque.
-    var rowID: Int64 = 0
+    public var rowID: Int64 = 0
     /// `message.guid`.
-    var guid: String = ""
+    public var guid: String = ""
     /// `message.date`, nanoseconds since 2001-01-01.
-    var date: Int64?
+    public var date: Int64?
     /// `message.is_from_me`. **A column, not a direction** — IM-08 turns it into one, and
     /// which way it runs is IM-01's answer.
-    var isFromMe: Bool = false
+    public var isFromMe: Bool = false
     /// `message.service` — `iMessage` or `SMS`.
-    var service: String?
+    public var service: String?
     /// The one stored fact about the body.
-    var body: MessageBody
+    public var body: MessageBody
     /// Which column answered.
-    var source: MessageBodySource
+    public var source: MessageBodySource
 
     /// The message text, or nil when this Mac could not read one.
     ///
     /// A `switch` and not a stored field, which is what makes `.unreadable` unable to
     /// become `""`: the enum has no empty-string representation and there is no code path
     /// that writes one. Downstream, `text != nil` is a claim the type system backs.
-    var text: String? {
+    public var text: String? {
         switch body {
         case .text(let value, _): value
         case .unreadable, .notText, .absent: nil
@@ -211,7 +229,7 @@ struct IMessageEnvelope: Equatable, Sendable {
     /// read part of a body with no words in it, which is the failure this whole guarantee is
     /// about. The row with no body column is the other `0`, and there it is honest: there is
     /// nothing to have passed over.
-    var discardedBytes: Int {
+    public var discardedBytes: Int {
         switch body {
         case .text(_, let discarded): discarded
         case .notText(_, let discarded): discarded
@@ -223,7 +241,7 @@ struct IMessageEnvelope: Equatable, Sendable {
     /// two cannot disagree — and every consumer has to say what it does with a body it
     /// could not read, which is the same enforcement as `OutputToken` making "no backend
     /// independently decides to speak" a compile error.
-    var decodeState: MessageDecodeState {
+    public var decodeState: MessageDecodeState {
         switch body {
         case .text: .decoded
         case .unreadable(let reason): .unreadable(reason: reason)
@@ -272,7 +290,7 @@ extension MessagesDecoder {
     /// read. A row with an empty `text` and no blob is `.absent`, which is the honest name for
     /// "there is no body here to read" — unless the database says the row is audio, and then
     /// there is a third answer again.
-    static func envelope(for row: MessageRow) -> IMessageEnvelope {
+    public static func envelope(for row: MessageRow) -> IMessageEnvelope {
         let body: MessageBody
         let source: MessageBodySource
         if let text = row.text, !text.isEmpty {
@@ -323,7 +341,7 @@ extension MessagesDecoder {
     /// reason `IMessageEnvelope.text` has no empty case: **an absent name and an empty one are
     /// different facts and only the first is true.** A NULL column, a zero-length column and a
     /// column this database does not have all mean nothing named it.
-    static func namedBalloon(_ bundleID: String?) -> String? {
+    public static func namedBalloon(_ bundleID: String?) -> String? {
         guard let bundleID, !bundleID.isEmpty else { return nil }
         return bundleID
     }
@@ -340,7 +358,7 @@ extension MessagesDecoder {
     /// for the id: the walk stops at the sender's words by design, so it has not read the
     /// attribute graph, and an id read out of the discarded region is a third party's value
     /// promoted into a state a caller can say out loud.
-    static func body(fromAttributedBody blob: Data, balloonBundleID: String? = nil) -> MessageBody {
+    public static func body(fromAttributedBody blob: Data, balloonBundleID: String? = nil) -> MessageBody {
         guard blob.count <= maxBodyBytes else {
             return .unreadable(reason: .tooLarge(bytes: blob.count))
         }
@@ -559,16 +577,16 @@ extension MessagesDecoder {
 /// it is the one thing worth refusing on: a stream whose header is not one we have read is a
 /// stream whose layout we do not know, and reading it anyway is how a plausible-looking
 /// sentence comes out of a sentence that was never written.
-struct MessagesSchemaVersion: Equatable, Hashable, Sendable {
+public struct MessagesSchemaVersion: Equatable, Hashable, Sendable {
     /// Offset 0: the streamer version, which `file(1)` prints as "version 4".
-    var streamerVersion: UInt8
+    public var streamerVersion: UInt8
     /// The system version, a little-endian integer that follows the 13-byte header. Read as an
     /// integer rather than as the `u16` at offsets 14–15, because that is only where it lands
     /// when the head byte before it is `0x81`; a one-byte system version would sit at 13 and a
     /// four-byte one at 14–17. `1000` for every macOS version anyone has looked at.
-    var systemVersion: UInt16
+    public var systemVersion: UInt16
 
-    init(streamerVersion: UInt8, systemVersion: UInt16) {
+    public init(streamerVersion: UInt8, systemVersion: UInt16) {
         self.streamerVersion = streamerVersion
         self.systemVersion = systemVersion
     }
@@ -577,7 +595,7 @@ struct MessagesSchemaVersion: Equatable, Hashable, Sendable {
     ///
     /// **Measured 2026-09-25 on macOS 27.0**: `NSArchiver` still writes
     /// `04 · "streamtyped" · 1000`. Not measured: what Messages writes, which needs IM-01.
-    static let supported: Set<MessagesSchemaVersion> = [
+    public static let supported: Set<MessagesSchemaVersion> = [
         MessagesSchemaVersion(streamerVersion: 0x04, systemVersion: 1000)
     ]
 
@@ -585,8 +603,8 @@ struct MessagesSchemaVersion: Equatable, Hashable, Sendable {
     /// `"typedstream"`; the big-endian spelling is NeXTSTEP's and is refused rather than
     /// decoded, because a reader that guessed the byte order would be guessing at every
     /// integer in the stream.
-    static let signature = "streamtyped"
-    static let signatureOffset = 2
+    public static let signature = "streamtyped"
+    public static let signatureOffset = 2
 }
 
 // MARK: - The three value types
@@ -609,7 +627,7 @@ struct MessagesSchemaVersion: Equatable, Hashable, Sendable {
 /// an id to satisfy the type, and a caller cannot be written to print an identity the database
 /// does not have. Before this, the only two ways to construct the case on such a row were to
 /// fabricate a bundle id or to pass `""`, and both are lies a person would be shown.
-enum MessageBody: Equatable, Sendable {
+public enum MessageBody: Equatable, Sendable {
     /// A body somebody can read. From `text`, or from a decoded stream.
     ///
     /// `discardedBytes` is how much of the body the walk did **not** read — the attribute
@@ -644,7 +662,7 @@ enum MessageBody: Equatable, Sendable {
 /// Why a body could not be read. A value, not an exception: `NSUnarchiver` signals failure by
 /// raising, and a raised `NSException` cannot be caught in Swift, so it would be a process
 /// exit rather than a sentence.
-enum MessageDecodeFailure: Error, Equatable, Sendable {
+public enum MessageDecodeFailure: Error, Equatable, Sendable {
     /// The header is not one of `MessagesSchemaVersion.supported`.
     ///
     /// `system` is optional because it is honestly optional: the streamer version is at offset
@@ -669,7 +687,7 @@ enum MessageDecodeFailure: Error, Equatable, Sendable {
     /// a message body, no URL, no path — so this can be counted and reported without carrying
     /// anybody's conversation with it. The version number is a fact for a bug report; it is
     /// never a fact for a person (see `PersonaCareEval`).
-    var description: String {
+    public var description: String {
         switch self {
         case .unsupportedStreamVersion(let found, let system):
             let seen = system.map { String($0) } ?? "absent"
@@ -698,7 +716,7 @@ extension MessageBody {
     /// row that also says it is audio must not have its own answer written over the walk's.
     /// `.text` is excluded for the same reason and more obviously — a caption is the sender's
     /// words and a column does not outrank a sentence.
-    var deliveredNothing: Bool {
+    public var deliveredNothing: Bool {
         switch self {
         case .text, .notText: false
         case .unreadable, .absent: true
@@ -712,7 +730,7 @@ extension MessageBody {
 /// arrived is what the state is *for* — and not the count, because the count has its own accessor
 /// (`IMessageEnvelope.discardedBytes`) and one number with one meaning is worth more than a second
 /// copy of it that could disagree.
-enum MessageDecodeState: Equatable, Sendable {
+public enum MessageDecodeState: Equatable, Sendable {
     case decoded
     case unreadable(reason: MessageDecodeFailure)
     /// A balloon that carries no sentence. The id is `nil` when nothing named what arrived, which
@@ -739,7 +757,7 @@ enum MessageDecodeState: Equatable, Sendable {
     /// stream said nothing whatever about that row, and `envelope(for:)`'s audio rule is the only
     /// thing that classified it. A caller asking "did the walk classify this or did a column?"
     /// was getting a wrong answer, and the wrong answer was the reassuring one.
-enum MessageBodySource: Equatable, Sendable {
+public enum MessageBodySource: Equatable, Sendable {
     /// `message.text`.
     case textColumn
     /// `message.attributedBody`, decoded — or read far enough to say it holds no words.

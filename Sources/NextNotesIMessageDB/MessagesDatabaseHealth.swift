@@ -21,13 +21,13 @@ import Foundation
 /// Read-only, twice over, and by the same code path as everything else: it goes through
 /// `MessagesDatabase`, so it inherits `SQLITE_OPEN_READONLY` **and** `PRAGMA query_only`,
 /// plus the `realpath(3)` resolution. It is never given a second way to open the file.
-enum MessagesDatabaseHealth {
+public enum MessagesDatabaseHealth {
     /// What the probe found. A real state, so a caller can say which of "no database",
     /// "not granted" and "not a Messages database" it is looking at.
     ///
     /// There is no `.checking`: the probe never returns before it has a read, and a
     /// half-answer a row can draw is a half-answer a caller can draw too.
-    enum State: Equatable, Sendable, CustomStringConvertible {
+    public enum State: Equatable, Sendable, CustomStringConvertible {
         /// The database opened **and a row came back out of it.** This is the grant.
         case readable
         /// Anything else, with the reason SQLite or the file system gave. A path that does
@@ -38,18 +38,18 @@ enum MessagesDatabaseHealth {
 
         /// The only way to get a ✓, and it is an equality on the case rather than a flag
         /// anybody can set.
-        var isReadable: Bool { self == .readable }
+        public var isReadable: Bool { self == .readable }
 
         /// Why it could not be read, for a log line or the `--imessage-self-flow` report.
         /// Plain enough to put in front of a person, complete enough to be worth a log.
-        var reason: String? {
+        public var reason: String? {
             switch self {
             case .readable: nil
             case .unreadable(let reason): reason
             }
         }
 
-        var description: String {
+        public var description: String {
             switch self {
             case .readable: "readable"
             case .unreadable(let reason): "unreadable — \(reason)"
@@ -64,7 +64,7 @@ enum MessagesDatabaseHealth {
     /// It is a `let` rather than a computed answer so that the Permissions row, the Settings
     /// section and `--selftest-imessage-db` all read one value and cannot disagree about
     /// whether there is a button that can do something.
-    static let canRequest: Bool = false
+    public static let canRequest: Bool = false
 
     /// How long one probe answer is reused before the file is read again.
     ///
@@ -80,7 +80,7 @@ enum MessagesDatabaseHealth {
     /// Going shorter does not make the answer *more* true: the answer is one row either
     /// way, and the thing that would change it is a person clicking a switch in another app
     /// and then looking at this one.
-    static let cacheInterval: TimeInterval = 30
+    public static let cacheInterval: TimeInterval = 30
 
     /// The probe, cached. What a view asks on a timer, and what a button asks when it is
     /// not explicitly *Check again*.
@@ -88,7 +88,7 @@ enum MessagesDatabaseHealth {
     /// - Parameter databaseAt: the file. Injectable for the same reason
     ///   `MessagesDatabase(root:)` is: that is what lets `--selftest-imessage-db` prove
     ///   this against a fixture, with no grant and no Messages database on the machine.
-    static func probe(
+    public static func probe(
         databaseAt: URL = MessagesDatabase.defaultDatabase,
         now: Date = Date()
     ) async -> State {
@@ -102,7 +102,7 @@ enum MessagesDatabaseHealth {
     /// ask for, because both of those exist precisely because the cached answer is about to
     /// be wrong: a person has just switched the grant on in another app and pressed the
     /// button.
-    static func probeNow(
+    public static func probeNow(
         databaseAt: URL = MessagesDatabase.defaultDatabase,
         now: Date = Date()
     ) async -> State {
@@ -115,7 +115,7 @@ enum MessagesDatabaseHealth {
     /// Drops a cached answer, so the next `probe` reads the file. Called when the feature is
     /// switched off and on again and by nothing else — an explicit "forget what you knew"
     /// earns its keep here, where a shorter interval would not.
-    static func invalidate(databaseAt: URL = MessagesDatabase.defaultDatabase) async {
+    public static func invalidate(databaseAt: URL = MessagesDatabase.defaultDatabase) async {
         await cache.invalidate(key: MessagesDatabase.canonicalPath(of: databaseAt))
     }
 

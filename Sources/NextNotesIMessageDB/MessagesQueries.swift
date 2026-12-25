@@ -9,45 +9,87 @@ import SQLite3
 /// `MessagesCapabilities`. **One field is the exception and says so on itself:
 /// `isAudioMessage`**, because for that one the two answers are different claims rather than
 /// the same claim in two words.
-struct MessageRow: Equatable, Sendable {
+public struct MessageRow: Equatable, Sendable {
+    public init(
+        rowID: Int64 = 0,
+        guid: String = "",
+        text: String? = nil,
+        isFromMe: Bool = false,
+        service: String? = nil,
+        handleID: Int64? = nil,
+        date: Int64? = nil,
+        attributedBody: Data? = nil,
+        payloadData: Data? = nil,
+        balloonBundleID: String? = nil,
+        isSent: Bool? = nil,
+        isRetracted: Bool? = nil,
+        dateEdited: Int64? = nil,
+        associatedMessageGUID: String? = nil,
+        threadOriginatorGUID: String? = nil,
+        threadOriginatorPart: String? = nil,
+        isDelivered: Bool? = nil,
+        cacheHasAttachments: Bool? = nil,
+        isAudioMessage: Bool? = nil
+    ) {
+        self.rowID = rowID
+        self.guid = guid
+        self.text = text
+        self.isFromMe = isFromMe
+        self.service = service
+        self.handleID = handleID
+        self.date = date
+        self.attributedBody = attributedBody
+        self.payloadData = payloadData
+        self.balloonBundleID = balloonBundleID
+        self.isSent = isSent
+        self.isRetracted = isRetracted
+        self.dateEdited = dateEdited
+        self.associatedMessageGUID = associatedMessageGUID
+        self.threadOriginatorGUID = threadOriginatorGUID
+        self.threadOriginatorPart = threadOriginatorPart
+        self.isDelivered = isDelivered
+        self.cacheHasAttachments = cacheHasAttachments
+        self.isAudioMessage = isAudioMessage
+    }
+
     /// `message.ROWID` — the watermark IM-06 advances, and an opaque handle here.
-    var rowID: Int64 = 0
+    public var rowID: Int64 = 0
     /// `message.guid`.
-    var guid: String = ""
+    public var guid: String = ""
     /// `message.text`. Routinely NULL for an iMessage; IM-05 decodes the body instead,
     /// which is why a `nil` here is a normal row and not a failure.
-    var text: String?
+    public var text: String?
     /// `message.is_from_me`. **A column, not a direction** — IM-08 turns it into one, and
     /// which way it runs is IM-01's answer, not this task's.
-    var isFromMe: Bool = false
+    public var isFromMe: Bool = false
     /// `message.service`.
-    var service: String?
+    public var service: String?
     /// `message.handle_id`: a `handle.ROWID` and nothing more.
-    var handleID: Int64?
+    public var handleID: Int64?
     /// `message.date`, nanoseconds since 2001-01-01 — Apple's epoch, not Unix.
-    var date: Int64?
+    public var date: Int64?
     /// `message.attributedBody`, the typedstream.
-    var attributedBody: Data?
+    public var attributedBody: Data?
     /// `message.payload_data`.
-    var payloadData: Data?
+    public var payloadData: Data?
     /// `message.balloon_bundle_id` — the extension a non-text balloon came from.
-    var balloonBundleID: String?
+    public var balloonBundleID: String?
     /// `message.is_sent`.
-    var isSent: Bool?
+    public var isSent: Bool?
     /// `message.is_retracted`.
-    var isRetracted: Bool?
+    public var isRetracted: Bool?
     /// `message.date_edited`.
-    var dateEdited: Int64?
+    public var dateEdited: Int64?
     /// `message.associated_message_guid` — a reaction's, an edit's or a retraction's target.
-    var associatedMessageGUID: String?
+    public var associatedMessageGUID: String?
     /// `message.thread_originator_guid` — the row this one answers.
-    var threadOriginatorGUID: String?
+    public var threadOriginatorGUID: String?
     /// `message.thread_originator_part`.
-    var threadOriginatorPart: String?
+    public var threadOriginatorPart: String?
     /// `message.is_delivered`.
-    var isDelivered: Bool?
+    public var isDelivered: Bool?
     /// `message.cache_has_attachments`.
-    var cacheHasAttachments: Bool?
+    public var cacheHasAttachments: Bool?
     /// `message.is_audio_message` — a voice note.
     ///
     /// **The one optional field whose absence changes what a row *is* rather than what it
@@ -55,22 +97,38 @@ struct MessageRow: Equatable, Sendable {
     /// here means "this database cannot answer that about this row"; a `nil` here means the
     /// database cannot tell a voice note from a body this Mac failed to read, so the decoder
     /// has to say the second rather than the first. See `MessagesCapabilities.hasAudioMessage`.
-    var isAudioMessage: Bool?
+    public var isAudioMessage: Bool?
 }
 
 /// One row of `chat`, with the participants the join tables can name.
-struct ChatRow: Equatable, Sendable {
-    var rowID: Int64 = 0
+public struct ChatRow: Equatable, Sendable {
+    public init(
+        rowID: Int64 = 0,
+        guid: String = "",
+        chatIdentifier: String? = nil,
+        displayName: String? = nil,
+        serviceName: String? = nil,
+        participants: [String] = []
+    ) {
+        self.rowID = rowID
+        self.guid = guid
+        self.chatIdentifier = chatIdentifier
+        self.displayName = displayName
+        self.serviceName = serviceName
+        self.participants = participants
+    }
+
+    public var rowID: Int64 = 0
     /// `chat.guid`. The paired chat is identified by this and nothing else.
-    var guid: String = ""
+    public var guid: String = ""
     /// `chat.chat_identifier`.
-    var chatIdentifier: String?
+    public var chatIdentifier: String?
     /// `chat.display_name`.
-    var displayName: String?
+    public var displayName: String?
     /// `chat.service_name`.
-    var serviceName: String?
+    public var serviceName: String?
     /// `handle.uncanonicalized_id` for every handle joined to this chat, sorted.
-    var participants: [String] = []
+    public var participants: [String] = []
 }
 
 /// One row of `attachment`, as far as the join table can name it.
@@ -83,22 +141,38 @@ struct ChatRow: Equatable, Sendable {
 /// place a Messages column name existed — every field below is one, named in its own comment.
 /// It is here now because the type, its columns, the statement that reads it and the reader that
 /// fills it are one fact, and this file is where that fact lives.
-struct MessagesAttachment: Equatable, Sendable {
+public struct MessagesAttachment: Equatable, Sendable {
+    public init(
+        guid: String = "",
+        filename: String? = nil,
+        uti: String? = nil,
+        mimeType: String? = nil,
+        transferState: Int64? = nil,
+        totalBytes: Int64? = nil
+    ) {
+        self.guid = guid
+        self.filename = filename
+        self.uti = uti
+        self.mimeType = mimeType
+        self.transferState = transferState
+        self.totalBytes = totalBytes
+    }
+
     /// `attachment.guid`.
-    var guid: String = ""
+    public var guid: String = ""
     /// `attachment.filename`.
-    var filename: String?
+    public var filename: String?
     /// `attachment.uti` — `public.jpeg` and friends. The authoritative type on Apple
     /// platforms, and `mimeType` is the one a person reads.
-    var uti: String?
+    public var uti: String?
     /// `attachment.mime_type`.
-    var mimeType: String?
+    public var mimeType: String?
     /// `attachment.transfer_state`. A row still transferring is why the settling race
     /// exists at all, so this is carried rather than filtered on: a caller that wants
     /// "downloaded only" says so rather than having the value hidden from it.
-    var transferState: Int64?
+    public var transferState: Int64?
     /// `attachment.total_bytes`.
-    var totalBytes: Int64?
+    public var totalBytes: Int64?
 }
 
 /// Every statement this task runs against a Messages database, and every raw column name
@@ -120,11 +194,11 @@ struct MessagesAttachment: Equatable, Sendable {
 /// deleted rather than documented.
 ///
 /// Raw SQLite rows stop here. What reaches the agent layer is IM-05's `IMessageEnvelope`.
-enum MessagesQueries {
+public enum MessagesQueries {
     /// One projected column: which table it is in, what SQLite calls it, what the row
     /// field is called, and the rule for whether this database has it.
-    struct Column: Sendable {
-        enum Table: String, Sendable {
+    public struct Column: Sendable {
+        public enum Table: String, Sendable {
             case message = "m"
             case chat = "c"
             case handle = "h"
@@ -134,7 +208,7 @@ enum MessagesQueries {
             case attachment = "a"
 
             /// The schema key this table is probed under.
-            var name: String {
+            public var name: String {
                 switch self {
                 case .message: "message"
                 case .chat: "chat"
@@ -146,7 +220,7 @@ enum MessagesQueries {
         }
 
         /// Why this column is projected, which is also how a query asks whether it can be.
-        enum Presence: Sendable {
+        public enum Presence: Sendable {
             /// Without this one it is not a Messages database, and the open says so.
             case identity
             /// Present when the capability it stands for is on.
@@ -158,19 +232,19 @@ enum MessagesQueries {
             case column
         }
 
-        let table: Table
-        let raw: String
-        let alias: String
-        let presence: Presence
+        public let table: Table
+        public let raw: String
+        public let alias: String
+        public let presence: Presence
 
-        init(_ table: Table, _ raw: String, _ alias: String, _ presence: Presence) {
+        public init(_ table: Table, _ raw: String, _ alias: String, _ presence: Presence) {
             self.table = table
             self.raw = raw
             self.alias = alias
             self.presence = presence
         }
 
-        func isPresent(in schema: MessagesSchema) -> Bool {
+        public func isPresent(in schema: MessagesSchema) -> Bool {
             switch presence {
             case .identity: schema.has(table.name, raw)
             case .capability(let capability): schema.capabilities.flag(for: capability)
@@ -183,7 +257,7 @@ enum MessagesQueries {
 
     /// `message`, in projection order. The ten optional ones are named through
     /// `MessagesCapability` so the name and the flag that governs it cannot disagree.
-    static let messageColumns: [Column] = [
+    public static let messageColumns: [Column] = [
         Column(.message, "ROWID", "rowID", .identity),
         Column(.message, "guid", "guid", .identity),
         Column(.message, "text", "text", .column),
@@ -207,7 +281,7 @@ enum MessagesQueries {
 
     /// `chat`, in projection order. `participants` is a correlated subquery rather than a
     /// column, so it is appended by `chatProjection` and read at `participantsPosition`.
-    static let chatColumns: [Column] = [
+    public static let chatColumns: [Column] = [
         Column(.chat, "ROWID", "rowID", .identity),
         Column(.chat, "guid", "guid", .identity),
         Column(.chat, "chat_identifier", "chatIdentifier", .column),
@@ -227,7 +301,7 @@ enum MessagesQueries {
     /// on it, because the second place fails silently and nothing points at it. IM-06's settling race is unchanged by any of this — the same statement,
     /// the same order, the same per-message deadline — and the resolver's own read-only
     /// connection still carries its own `PRAGMA query_only`.
-    static let attachmentColumns: [Column] = [
+    public static let attachmentColumns: [Column] = [
         Column(.attachment, "guid", "guid", .column),
         Column(.attachment, "filename", "filename", .column),
         Column(.attachment, "uti", "uti", .column),
@@ -242,7 +316,7 @@ enum MessagesQueries {
     ///
     /// IM-06's watermark. `max(ROWID)` and not `max(date)`: a row can arrive out of date
     /// order, and a watermark that skips a late row is a message nobody ever answers.
-    static func latestRowID() -> String {
+    public static func latestRowID() -> String {
         "SELECT coalesce(max(ROWID), 0) FROM message"
     }
 
@@ -252,7 +326,7 @@ enum MessagesQueries {
     /// belongs to two chats has to be findable in both. `ORDER BY ROWID ASC` is what
     /// makes a replay ordered: a GUID-keyed cache protects against the same row arriving
     /// twice, and the row id is what makes the *order* stable.
-    static func messages(schema: MessagesSchema, joinedToChat: Bool, filteredToChat: Bool) -> String {
+    public static func messages(schema: MessagesSchema, joinedToChat: Bool, filteredToChat: Bool) -> String {
         guard joinedToChat, let keys = messageJoinKeys(schema) else {
             return "SELECT \(projection(messageColumns, schema)) FROM message AS m "
                 + "WHERE m.ROWID > ? ORDER BY m.ROWID ASC LIMIT ?"
@@ -271,7 +345,7 @@ enum MessagesQueries {
     /// 2026-09-30: `IMESSAGE_PAIR_NOW_JOIN` printed the probed names). The old spelling
     /// wins when both are present, so a fixture carrying both still reads the SQL the
     /// self-tests pin.
-    static func messageJoinKeys(_ schema: MessagesSchema) -> (message: String, chat: String)? {
+    public static func messageJoinKeys(_ schema: MessagesSchema) -> (message: String, chat: String)? {
         if schema.has("chat_message_join", "message_rowid"),
            schema.has("chat_message_join", "chat_rowid") {
             return ("message_rowid", "chat_rowid")
@@ -284,22 +358,22 @@ enum MessagesQueries {
     }
 
     /// Whether `chat_message_join` can answer "which chats is this message in".
-    static func canJoinMessagesToChats(_ schema: MessagesSchema) -> Bool {
+    public static func canJoinMessagesToChats(_ schema: MessagesSchema) -> Bool {
         messageJoinKeys(schema) != nil
     }
 
     /// One message by guid.
-    static func message(schema: MessagesSchema) -> String {
+    public static func message(schema: MessagesSchema) -> String {
         "SELECT \(projection(messageColumns, schema)) FROM message AS m WHERE m.guid = ? LIMIT 1"
     }
 
     /// One chat by guid, with its participants.
-    static func chat(schema: MessagesSchema) -> String {
+    public static func chat(schema: MessagesSchema) -> String {
         "SELECT \(chatProjection(schema)) FROM chat AS c WHERE c.guid = ? LIMIT 1"
     }
 
     /// The most recently created chats, newest first.
-    static func chats(schema: MessagesSchema) -> String {
+    public static func chats(schema: MessagesSchema) -> String {
         "SELECT \(chatProjection(schema)) FROM chat AS c ORDER BY c.ROWID DESC LIMIT ?"
     }
 
@@ -315,7 +389,7 @@ enum MessagesQueries {
     /// cannot be projected as `NULL AS …`, because a rowid table always has one and
     /// `PRAGMA table_info` does not report it — which is why `canReadAttachments` asks about the
     /// columns it *can* see and the order rides on a rowid SQLite has never withheld.
-    static func attachments(schema: MessagesSchema) -> String {
+    public static func attachments(schema: MessagesSchema) -> String {
         "SELECT \(projection(attachmentColumns, schema)) FROM message_attachment_join AS j "
             + "JOIN attachment AS a ON a.ROWID = j.attachment_rowid "
             + "WHERE j.message_rowid = ? ORDER BY a.ROWID ASC"
@@ -332,7 +406,7 @@ enum MessagesQueries {
     /// `AttachmentResolution.joinTableAbsent`, which is a *different answer* from "this message
     /// had no attachments", and a caller that cares about attachments has to be able to say
     /// "this Mac cannot tell me".
-    static func canReadAttachments(_ schema: MessagesSchema) -> Bool {
+    public static func canReadAttachments(_ schema: MessagesSchema) -> Bool {
         schema.has("message_attachment_join", "message_rowid")
             && schema.has("message_attachment_join", "attachment_rowid")
             && attachmentColumns.allSatisfy { $0.isPresent(in: schema) }
@@ -343,12 +417,12 @@ enum MessagesQueries {
     /// Named rather than appended to `chatColumns`, because it is not a column of `chat`
     /// and putting it there would ask the projection for a `c.participants` that does not
     /// exist. The projection appends it and this is the other end of the same contract.
-    static let participantsPosition = Int32(chatColumns.count)
+    public static let participantsPosition = Int32(chatColumns.count)
 
     // MARK: - Projection
 
     /// `m.guid AS guid`, or `NULL AS guid` when this database has no such column.
-    static func projection(_ columns: [Column], _ schema: MessagesSchema) -> String {
+    public static func projection(_ columns: [Column], _ schema: MessagesSchema) -> String {
         columns.map { column in
             column.isPresent(in: schema)
                 ? "\(column.table.rawValue).\(column.raw) AS \(column.alias)"
@@ -358,7 +432,7 @@ enum MessagesQueries {
     }
 
     /// `chat` plus `participants`, which is a join and not a column.
-    static func chatProjection(_ schema: MessagesSchema) -> String {
+    public static func chatProjection(_ schema: MessagesSchema) -> String {
         var parts = [projection(chatColumns, schema)]
         parts.append(participantsSQL(schema) ?? "NULL AS participants")
         return parts.joined(separator: ", ")
@@ -387,7 +461,7 @@ enum MessagesQueries {
     /// same day — and the same reason IM-01's "participants empty on every chat" reads
     /// differently now: the probe could not read them, which is not the same as there
     /// being none.
-    static func handleJoinKeys(_ schema: MessagesSchema) -> (handle: String, chat: String)? {
+    public static func handleJoinKeys(_ schema: MessagesSchema) -> (handle: String, chat: String)? {
         if schema.has("chat_handle_join", "handle_rowid"),
            schema.has("chat_handle_join", "chat_rowid") {
             return ("handle_rowid", "chat_rowid")
@@ -399,7 +473,7 @@ enum MessagesQueries {
         return nil
     }
 
-    static func participantsPresent(_ schema: MessagesSchema) -> Bool {
+    public static func participantsPresent(_ schema: MessagesSchema) -> Bool {
         handleJoinKeys(schema) != nil
             && schema.has("handle", "ROWID")
             && schema.has("handle", "uncanonicalized_id")
@@ -408,7 +482,7 @@ enum MessagesQueries {
     // MARK: - Decoding
 
     /// One `message` row, from a statement built out of `messageColumns`.
-    static func messageRow(_ statement: OpaquePointer) -> MessageRow {
+    public static func messageRow(_ statement: OpaquePointer) -> MessageRow {
         var row = MessageRow()
         row.rowID = integer(statement, messageColumns, "rowID") ?? 0
         row.guid = text(statement, messageColumns, "guid") ?? ""
@@ -433,7 +507,7 @@ enum MessagesQueries {
     }
 
     /// One `chat` row, from a statement built out of `chatColumns` plus `participants`.
-    static func chatRow(_ statement: OpaquePointer) -> ChatRow {
+    public static func chatRow(_ statement: OpaquePointer) -> ChatRow {
         var row = ChatRow()
         row.rowID = integer(statement, chatColumns, "rowID") ?? 0
         row.guid = text(statement, chatColumns, "guid") ?? ""
@@ -450,7 +524,7 @@ enum MessagesQueries {
     }
 
     /// One `attachment` row, from a statement built out of `attachmentColumns`.
-    static func attachmentRow(_ statement: OpaquePointer) -> MessagesAttachment {
+    public static func attachmentRow(_ statement: OpaquePointer) -> MessagesAttachment {
         var attachment = MessagesAttachment()
         attachment.guid = text(statement, attachmentColumns, "guid") ?? ""
         attachment.filename = text(statement, attachmentColumns, "filename")
@@ -473,13 +547,13 @@ enum MessagesQueries {
         return Int32(position)
     }
 
-    static func text(_ statement: OpaquePointer, _ columns: [Column], _ alias: String) -> String? {
+    public static func text(_ statement: OpaquePointer, _ columns: [Column], _ alias: String) -> String? {
         guard let column = index(of: alias, in: columns),
               let value = sqlite3_column_text(statement, column) else { return nil }
         return String(cString: value)
     }
 
-    static func integer(_ statement: OpaquePointer, _ columns: [Column], _ alias: String) -> Int64? {
+    public static func integer(_ statement: OpaquePointer, _ columns: [Column], _ alias: String) -> Int64? {
         guard let column = index(of: alias, in: columns) else { return nil }
         guard sqlite3_column_type(statement, column) != SQLITE_NULL else { return nil }
         return sqlite3_column_int64(statement, column)
@@ -487,17 +561,17 @@ enum MessagesQueries {
 
     /// A SQLite integer as a flag. Anything non-zero is true, which is what the `DEFAULT
     /// 0` columns and Apple's own `is_*` columns mean.
-    static func flag(_ statement: OpaquePointer, _ columns: [Column], _ alias: String) -> Bool? {
+    public static func flag(_ statement: OpaquePointer, _ columns: [Column], _ alias: String) -> Bool? {
         integer(statement, columns, alias).map { $0 != 0 }
     }
 
     /// The `participants` subquery's value, newline separated by `group_concat`.
-    static func joinedText(_ statement: OpaquePointer) -> String? {
+    public static func joinedText(_ statement: OpaquePointer) -> String? {
         guard let value = sqlite3_column_text(statement, participantsPosition) else { return nil }
         return String(cString: value)
     }
 
-    static func data(_ statement: OpaquePointer, _ columns: [Column], _ alias: String) -> Data? {
+    public static func data(_ statement: OpaquePointer, _ columns: [Column], _ alias: String) -> Data? {
         guard let column = index(of: alias, in: columns) else { return nil }
         let length = Int(sqlite3_column_bytes(statement, column))
         guard length > 0, let bytes = sqlite3_column_blob(statement, column) else { return nil }

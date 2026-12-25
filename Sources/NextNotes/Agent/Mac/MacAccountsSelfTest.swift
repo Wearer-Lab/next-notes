@@ -1,6 +1,7 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
+import NextNotesIMessageDB
 
 /// `--selftest-mac-accounts` — the Google account already on this Mac, answered with no Mail,
 /// no calendar, no grant and no Google.

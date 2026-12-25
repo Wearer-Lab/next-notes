@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesIMessageDB
 
 /// IM-08d — the bridge: the one actor that turns a watcher delivery into exactly one of
 /// a candidate, a ledger match, a count or a card.

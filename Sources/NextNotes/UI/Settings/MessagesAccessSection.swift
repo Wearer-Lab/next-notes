@@ -1,4 +1,5 @@
 import SwiftUI
+import NextNotesIMessageDB
 
 /// Settings → Agent → Messages: one grant, one live answer.
 ///

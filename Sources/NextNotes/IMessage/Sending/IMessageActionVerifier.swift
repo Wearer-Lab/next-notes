@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesIMessageDB
 
 /// IM-10 — `dispatched` is not `landed`, and the difference is an `ActionReceipt`.
 ///

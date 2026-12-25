@@ -1,5 +1,6 @@
 import Foundation
 import SQLite3
+import NextNotesIMessageDB
 
 /// What the watcher learned about a row's attachments, and how long it waited to learn it.
 ///

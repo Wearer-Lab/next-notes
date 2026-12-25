@@ -19,13 +19,13 @@ import SQLite3
 /// An actor because a watcher will hold this open for the life of the app while the user
 /// speaks, and SQLite handles are not safe to use from two places at once. It is one
 /// actor rather than a connection pool because there is one database and one watcher.
-actor MessagesDatabase {
+public actor MessagesDatabase {
     /// Why a database could not be read. Never a question about a grant: Full Disk Access
     /// has no read API, and the only honest answer is whether a row came back.
-    enum OpenError: Error, Sendable, CustomStringConvertible {
+    public enum OpenError: Error, Sendable, CustomStringConvertible {
         case unreadable(reason: String)
 
-        var description: String {
+        public var description: String {
             switch self {
             case .unreadable(let reason): "unreadable — \(reason)"
             }
@@ -35,7 +35,7 @@ actor MessagesDatabase {
     /// `~/Library/Messages/chat.db`, built from the home directory rather than written
     /// out: `~` is not a spelling anything should be compared against, and the file is
     /// replaced between macOS versions.
-    static var defaultDatabase: URL {
+    public static var defaultDatabase: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Messages/chat.db")
     }
@@ -46,17 +46,17 @@ actor MessagesDatabase {
     /// the write lock, and a reader that gave up immediately would report "no new
     /// messages" for a checkpoint that lasts a millisecond. `FULLMUTEX` covers this
     /// connection's own use of itself; this covers the other process.
-    static let busyTimeoutMilliseconds: Int32 = 250
+    public static let busyTimeoutMilliseconds: Int32 = 250
 
     /// The `chat.db` this view was opened on, as the caller spelled it.
-    nonisolated let root: URL
+    public nonisolated let root: URL
     /// `root` through `realpath(3)` — the only spelling that agrees with
     /// `FileManager.enumerator` about `/private`.
-    nonisolated let path: String
+    public nonisolated let path: String
     /// The probed shape of this database, read once at open.
-    nonisolated let schema: MessagesSchema
+    public nonisolated let schema: MessagesSchema
     /// What this database can answer.
-    nonisolated var capabilities: MessagesCapabilities { schema.capabilities }
+    public nonisolated var capabilities: MessagesCapabilities { schema.capabilities }
 
     private var connection: MessagesConnection?
 
@@ -68,7 +68,7 @@ actor MessagesDatabase {
     /// - Throws: `OpenError.unreadable` — the file is not there, this process may not
     ///   read it, or it is not a Messages database. Never a trap and never a crash: the
     ///   probe in IM-04a asks this same question to answer a permission row.
-    init(root: URL = MessagesDatabase.defaultDatabase) throws {
+    public init(root: URL = MessagesDatabase.defaultDatabase) throws {
         self.root = root
         let resolved = MessagesDatabase.canonicalPath(of: root)
         self.path = resolved
@@ -87,7 +87,7 @@ actor MessagesDatabase {
     /// The one place a connection is opened. Every connection in this file — the actor's
     /// and the self-test's second one — comes through here, which is what lets the
     /// `query_only` case fail the moment the pragma stops being set.
-    static func openReadOnly(at path: String) throws -> OpaquePointer {
+    public static func openReadOnly(at path: String) throws -> OpaquePointer {
         var db: OpaquePointer?
         // FULLMUTEX, not NOMUTEX: one connection used from a watcher thread and an actor
         // is the shape that corrupts a SQLite handle. Read-only, and never URI — a `?` in
@@ -115,7 +115,7 @@ actor MessagesDatabase {
     /// A getter rather than an echo of the value that was set: `--selftest-imessage-db`
     /// calls it on a second connection it opened itself, so dropping the pragma in
     /// `openReadOnly(at:)` makes that case red rather than making it agree with itself.
-    static func queryOnlyFlag(on db: OpaquePointer) throws -> Int? {
+    public static func queryOnlyFlag(on db: OpaquePointer) throws -> Int? {
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(db, "PRAGMA query_only", -1, &statement, nil) == SQLITE_OK,
               let statement else {
@@ -130,7 +130,7 @@ actor MessagesDatabase {
 
     /// The read-only flag on **this** connection, for a caller that wants to be sure
     /// rather than assume.
-    func queryOnlyEnabled() throws -> Bool {
+    public func queryOnlyEnabled() throws -> Bool {
         guard let connection else { throw OpenError.unreadable(reason: "the database is closed") }
         return try MessagesDatabase.queryOnlyFlag(on: connection.handle) == 1
     }
@@ -146,7 +146,7 @@ actor MessagesDatabase {
     /// A path that does not exist yet resolves as far as its deepest real ancestor and
     /// the rest is appended, so `~/Library/Messages/chat.db` still has a canonical form
     /// on a Mac where Messages has never run.
-    static func canonicalPath(of url: URL) -> String {
+    public static func canonicalPath(of url: URL) -> String {
         let expanded = (url.path as NSString).expandingTildeInPath
         var components = (expanded as NSString).pathComponents
         var trailing: [String] = []
@@ -167,14 +167,14 @@ actor MessagesDatabase {
 
     /// Releases the connection. A watcher calls this when the feature is switched off;
     /// everything else can let the actor go.
-    func close() {
+    public func close() {
         connection = nil
     }
 
     // MARK: - The five queries
 
     /// The highest `message.ROWID` in the database, or 0 when it holds no messages.
-    func latestRowID() throws -> Int64 {
+    public func latestRowID() throws -> Int64 {
         let statement = try prepare(MessagesQueries.latestRowID())
         defer { sqlite3_finalize(statement) }
         guard sqlite3_step(statement) == SQLITE_ROW else {
@@ -191,7 +191,7 @@ actor MessagesDatabase {
     ///     this database has the join table; when it does not, asking for one chat's
     ///     messages would be answering a different question, so it is refused rather
     ///     than answered wrongly.
-    func messages(after rowID: Int64 = 0, chatGUID: String? = nil, limit: Int = defaultPage) throws -> [MessageRow] {
+    public func messages(after rowID: Int64 = 0, chatGUID: String? = nil, limit: Int = defaultPage) throws -> [MessageRow] {
         let joined = chatGUID != nil
         if joined, !MessagesQueries.canJoinMessagesToChats(schema) {
             throw OpenError.unreadable(reason: "chat_message_join is missing, so one chat's messages "
@@ -226,7 +226,7 @@ actor MessagesDatabase {
     }
 
     /// One message by guid, or nil when this database has no such row.
-    func message(guid: String) throws -> MessageRow? {
+    public func message(guid: String) throws -> MessageRow? {
         let sql = MessagesQueries.message(schema: schema)
         let statement = try prepare(sql)
         defer { sqlite3_finalize(statement) }
@@ -240,7 +240,7 @@ actor MessagesDatabase {
     }
 
     /// One chat by guid, with its participants, or nil.
-    func chat(guid: String) throws -> ChatRow? {
+    public func chat(guid: String) throws -> ChatRow? {
         let sql = MessagesQueries.chat(schema: schema)
         let statement = try prepare(sql)
         defer { sqlite3_finalize(statement) }
@@ -254,7 +254,7 @@ actor MessagesDatabase {
     }
 
     /// The most recently created chats, newest first.
-    func chats(limit: Int = defaultChatPage) throws -> [ChatRow] {
+    public func chats(limit: Int = defaultChatPage) throws -> [ChatRow] {
         let sql = MessagesQueries.chats(schema: schema)
         let statement = try prepare(sql)
         defer { sqlite3_finalize(statement) }
@@ -271,7 +271,7 @@ actor MessagesDatabase {
 
     /// Resolves a `handle.ROWID` to its `uncanonicalized_id`. Used by the pairing
     /// trigger to find the sender handle for a row.
-    func handle(id: Int64) async throws -> String? {
+    public func handle(id: Int64) async throws -> String? {
         let sql = "SELECT uncanonicalized_id FROM handle WHERE ROWID = ?"
         let statement = try prepare(sql)
         defer { sqlite3_finalize(statement) }
@@ -291,7 +291,7 @@ actor MessagesDatabase {
     /// Throws when this database cannot answer (the join tables absent) rather
     /// than answering empty: an empty answer would read as "no attachments" and
     /// a copier would report success having copied nothing.
-    func attachmentRows(messageRowID: Int64) throws -> [MessagesAttachment] {
+    public func attachmentRows(messageRowID: Int64) throws -> [MessagesAttachment] {
         guard MessagesQueries.canReadAttachments(schema) else {
             throw OpenError.unreadable(reason: "message_attachment_join is missing, so one message's "
                                               + "attachments cannot be told from every message's")
@@ -312,9 +312,9 @@ actor MessagesDatabase {
 
     /// How many messages one pass reads. Bounded so a first pass over a long history
     /// cannot hold the actor while it walks every row; IM-06 drains it on the next pass.
-    static let defaultPage = 200
+    public static let defaultPage = 200
     /// How many chats the pairing screen asks for.
-    static let defaultChatPage = 50
+    public static let defaultChatPage = 50
 
     // MARK: - Plumbing
 

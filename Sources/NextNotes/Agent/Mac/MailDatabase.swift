@@ -1,5 +1,6 @@
 import Foundation
 import SQLite3
+import NextNotesIMessageDB
 
 /// A read-only view of Apple Mail's own index, for the Google account the Mac already holds.
 ///

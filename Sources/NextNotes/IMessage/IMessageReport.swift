@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesIMessageDB
 
 /// IM-17f — `--imessage-report`: what this Mac's remote-access half looks like,
 /// in counts, states and durations and nothing else.

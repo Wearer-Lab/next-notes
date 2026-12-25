@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesIMessageDB
 
 /// IM-14 — an inbound file, copied out safely or refused with the reason.
 ///

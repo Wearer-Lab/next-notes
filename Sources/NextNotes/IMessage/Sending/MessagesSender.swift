@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesIMessageDB
 
 /// IM-09 — the one sender, and the only thing that dispatches a message to Messages.app.
 ///

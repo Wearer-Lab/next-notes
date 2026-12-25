@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesIMessageDB
 
 /// `--selftest-imessage-decode` — NextNotes-iMessage IM-05.
 ///

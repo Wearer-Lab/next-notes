@@ -4,6 +4,7 @@ import ApplicationServices
 import EventKit
 import Foundation
 import os
+import NextNotesIMessageDB
 
 /// Every grant Next Notes can ask for, and where to send the user when it can't ask.
 ///

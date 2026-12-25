@@ -1,4 +1,5 @@
 import SwiftUI
+import NextNotesIMessageDB
 
 /// The Messages setup sheet: four steps, one pure state machine, no view state
 /// that matters.

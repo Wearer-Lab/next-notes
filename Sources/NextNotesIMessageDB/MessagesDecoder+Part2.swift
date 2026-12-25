@@ -28,14 +28,14 @@ import Foundation
 /// **Every loop is bounded by the bytes remaining** and every read is bounds-checked. A parser
 /// that can fail to advance is a hang inside the message read path, and a hang there is a
 /// silent stop rather than an error.
-struct TypedStreamReader {
-    let bytes: [UInt8]
+public struct TypedStreamReader {
+    public let bytes: [UInt8]
     /// How far the cursor has read. Read by `MessagesDecoder` when it has to report an offset
     /// the reader itself could not produce.
-    var offset = 0
-    var shared: [[UInt8]] = []
+    public var offset = 0
+    public var shared: [[UInt8]] = []
 
-    init(_ data: Data) {
+    public init(_ data: Data) {
         bytes = [UInt8](data)
     }
 
@@ -47,21 +47,21 @@ struct TypedStreamReader {
     // marker; it is not — 0x87–0x91 are reserved tags that a real stream never writes, and
     // treating them as integers would read a length out of nothing. Refused here.
 
-    enum Tag {
-        static let integer2: UInt8 = 0x81
-        static let integer4: UInt8 = 0x82
-        static let new_: UInt8 = 0x84
-        static let nil_: UInt8 = 0x85
-        static let endOfObject: UInt8 = 0x86
+    public enum Tag {
+        public static let integer2: UInt8 = 0x81
+        public static let integer4: UInt8 = 0x82
+        public static let new_: UInt8 = 0x84
+        public static let nil_: UInt8 = 0x85
+        public static let endOfObject: UInt8 = 0x86
         /// The first reference number. Everything at or above this byte is a reference into the
         /// shared tables, which is why a literal integer can never be 0x92 or above.
-        static let firstReference: UInt8 = 0x92
+        public static let firstReference: UInt8 = 0x92
     }
 
     /// The signed value of a head byte, and the arithmetic every reference number goes through.
-    static func signed(_ byte: UInt8) -> Int { Int(Int8(bitPattern: byte)) }
+    public static func signed(_ byte: UInt8) -> Int { Int(Int8(bitPattern: byte)) }
 
-    var remaining: Int { bytes.count - offset }
+    public var remaining: Int { bytes.count - offset }
 
     private mutating func take() throws -> UInt8 {
         guard offset < bytes.count else { throw MessageDecodeFailure.truncated(offset: offset) }
@@ -81,7 +81,7 @@ struct TypedStreamReader {
     /// typedstream" and lose the fact that the version is the thing that is wrong. The gate is
     /// also a `Set` membership test, so the second half of the pair is checked the same way
     /// against the same data in `MessagesDecoder.body(fromAttributedBody:)`.
-    mutating func readHeader() throws -> MessagesSchemaVersion {
+    public mutating func readHeader() throws -> MessagesSchemaVersion {
         let streamerVersion = try take()
         guard MessagesSchemaVersion.supported.contains(where: { $0.streamerVersion == streamerVersion }) else {
             throw MessageDecodeFailure.unsupportedStreamVersion(found: streamerVersion, system: nil)
@@ -220,7 +220,7 @@ struct TypedStreamReader {
     /// this method returns it as the string it is, with `isAttachmentOnly` answering the one
     /// question the classifier then has to ask. It is *not* filtered out here, because a body
     /// whose string is `U+FFFC a caption` is a photo with a caption and the caption is text.
-    mutating func senderText(of blob: Data) throws -> DecodedText {
+    public mutating func senderText(of blob: Data) throws -> DecodedText {
         // The root of a body is one type-prefixed object value, and its tag is `@`.
         guard let rootTag = try readSharedString(),
               MessagesDecoder.tagName(rootTag) == "@" else {
@@ -333,7 +333,7 @@ extension MessagesDecoder {
     /// writes is a fact about macOS, and a reader that has to be edited to recognise a new
     /// private subclass is a reader that will be edited in a hurry. The chain is matched rather
     /// than the leaf, so `__NSCFString` is recognised by the `NSString` above it.
-    static let stringClasses: Set<String> = [
+    public static let stringClasses: Set<String> = [
         "NSString",
         "NSMutableString",
         "NSConcreteString"
@@ -353,7 +353,7 @@ extension MessagesDecoder {
     /// `NSAttributedString` → `NSObject`, and the oracle's `NSMutableAttributedString` writes
     /// `NSMutableAttributedString` → `NSAttributedString` → `NSObject`. A private concrete
     /// subclass is recognised through its superclass, which is in the stream.
-    static let textBalloons: Set<String> = [
+    public static let textBalloons: Set<String> = [
         "NSAttributedString",
         "NSMutableAttributedString"
     ]
@@ -364,7 +364,7 @@ extension MessagesDecoder {
     /// reader that guessed which bytes are a tag would be guessing at every integer in the
     /// stream. A tag this decoder does not model comes back as its own name, which no `case`
     /// below matches — so an unknown tag is a refusal rather than a step.
-    static func tagName(_ tag: [UInt8]) -> String {
+    public static func tagName(_ tag: [UInt8]) -> String {
         String(decoding: tag, as: UTF8.self)
     }
 
@@ -377,7 +377,7 @@ extension MessagesDecoder {
     /// sender's words. So the marker is text whenever it has company and is an attachment when it
     /// is alone. Measured on this Mac, 2026-09-26, on the 314-byte effect rows: the field was
     /// three bytes and nothing else.
-    static let attachmentMarker = "\u{FFFC}"
+    public static let attachmentMarker = "\u{FFFC}"
 
     /// Whether a decoded body is the attachment marker and **nothing else** — the one question
     /// `MessagesDecoder.body(fromAttributedBody:balloonBundleID:)` asks of a string it just read.
@@ -385,7 +385,7 @@ extension MessagesDecoder {
     /// Written as a `String` comparison rather than a scalar loop so that "the whole string" is
     /// checked by the equality itself, and so the question cannot become "starts with the
     /// marker" by an edit to the operator.
-    static func isAttachmentOnly(_ text: String) -> Bool {
+    public static func isAttachmentOnly(_ text: String) -> Bool {
         text == attachmentMarker
     }
 }
@@ -396,14 +396,19 @@ extension MessagesDecoder {
 /// see the file header's IM-17c section — and `discardedBytes` is how much of the body the walk
 /// did not read, which is a lower bound on the attribute graph, the detected entities, the link
 /// preview and any nested object that came with the message.
-struct DecodedText: Equatable, Sendable {
+public struct DecodedText: Equatable, Sendable {
+    public init(text: String, discardedBytes: Int) {
+        self.text = text
+        self.discardedBytes = discardedBytes
+    }
+
     /// Non-empty, or the decoder answered `.absent` instead. There is no way to spell `""` here.
-    var text: String
+    public var text: String
     /// Bytes of the body the walk stopped short of. Zero only for a body that is nothing but
     /// the sentence.
-    var discardedBytes: Int
+    public var discardedBytes: Int
     /// **That the body is the attachment marker and no sentence at all** — a fact about what was
     /// read, answered by the same equality every time, and a computed property so the question
     /// cannot be asked two ways and answered two ways.
-    var isAttachmentOnly: Bool { MessagesDecoder.isAttachmentOnly(text) }
+    public var isAttachmentOnly: Bool { MessagesDecoder.isAttachmentOnly(text) }
 }

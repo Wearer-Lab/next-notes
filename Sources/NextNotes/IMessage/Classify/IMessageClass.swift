@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesIMessageDB
 
 /// IM-08a — what a remote message **is**, as a pure function.
 ///

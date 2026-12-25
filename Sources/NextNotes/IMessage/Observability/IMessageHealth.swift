@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesIMessageDB
 
 /// IM-17e — the canary: a macOS update can make every inbound message
 /// undecodable, and the only signal is a count of undecodable messages.

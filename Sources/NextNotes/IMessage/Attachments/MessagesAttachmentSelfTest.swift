@@ -1,6 +1,7 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import FluidAudio
 import Foundation
+import NextNotesIMessageDB
 
 /// `--selftest-imessage-attachment` — IM-14: an inbound file is copied out,
 /// bounded and untrusted, and never becomes a memory fact.

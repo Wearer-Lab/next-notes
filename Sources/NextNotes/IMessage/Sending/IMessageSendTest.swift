@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesIMessageDB
 
 /// `--imessage-send-test <text>`: sends owner-approved words to the paired
 /// self-conversation and watches for the row.

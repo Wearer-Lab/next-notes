@@ -1,5 +1,6 @@
 import Foundation
 import SQLite3
+import NextNotesIMessageDB
 
 /// IM-14 — attachment rows for one message, and nothing else.
 ///

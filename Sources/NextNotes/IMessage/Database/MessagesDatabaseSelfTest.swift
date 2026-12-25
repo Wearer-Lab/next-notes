@@ -1,6 +1,7 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
+import NextNotesIMessageDB
 
 /// `--selftest-imessage-db` — NextNotes-iMessage IM-04.
 ///
