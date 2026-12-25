@@ -1,5 +1,6 @@
 import Foundation
 import FoundationModels
+import NextNotesGrammar
 
 /// Turns a meeting transcript into the markdown that lands in `notes.md`.
 ///

@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesGrammar
 
 /// Which text-generation model writes the notes or answers a turn.
 ///

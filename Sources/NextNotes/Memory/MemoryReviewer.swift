@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesGrammar
 
 // The background memory review: most memories should come from here, not from the Agent
 // interrupting a conversation to save things.

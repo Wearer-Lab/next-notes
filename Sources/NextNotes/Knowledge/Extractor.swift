@@ -1,5 +1,6 @@
 import Foundation
 import SQLite3
+import NextNotesGrammar
 
 // Part 4, Phase C: GBNF-constrained `notes.json` → typed graph rows.
 //

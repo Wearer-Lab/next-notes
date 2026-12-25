@@ -1,4 +1,5 @@
 import SwiftUI
+import NextNotesOrbGeometry
 
 /// One large, slow, nearly-invisible orb behind a screen's content — the landing page's
 /// hero, brought inside.

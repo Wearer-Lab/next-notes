@@ -1,6 +1,7 @@
 import Foundation
 import llama
 import NextNotesComputeCore
+import NextNotesGrammar
 
 extension NotesModelRuntime {
     /// Prefill must yield too: a long tool prompt used to monopolize the GPU before

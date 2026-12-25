@@ -1,6 +1,7 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import FoundationModels
+import NextNotesGrammar
 
 /// Exercises the normal `RealtimeAgent.handle` route used by voice input. The fake
 /// provider only controls planning; `computer.active_app` still goes through the real

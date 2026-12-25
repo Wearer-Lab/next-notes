@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import NextNotesOrbGeometry
 
 /// The two pieces every Settings pane is built out of: the band at the top of a pane, and
 /// the footnote under a section.

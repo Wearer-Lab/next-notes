@@ -1,4 +1,5 @@
 import SwiftUI
+import NextNotesOrbGeometry
 
 /// The floating capsule shown through a hold, its finishing work, or a brief error.
 ///

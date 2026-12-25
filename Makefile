@@ -117,7 +117,7 @@ webrtc-audio:
 	@mkdir -p "$(STAGE)"
 	@NEXTNOTES_WEBRTC_CACHE="$(STAGE)/webrtc" bash Tools/build-webrtc-audio.sh > "$(STAGE)/webrtc-build.log" 2>&1 || { cat "$(STAGE)/webrtc-build.log"; exit 1; }
 
-SWIFT_RELEASE_JOBS ?= 5
+SWIFT_RELEASE_JOBS ?= 3
 SWIFT_BUILD_FLAGS ?= --jobs $(SWIFT_RELEASE_JOBS) -Xswiftc -no-whole-module-optimization
 clean-appledouble:
 	@Scripts/clean-appledouble.sh
@@ -151,7 +151,7 @@ test:
 icon:
 	@swiftc -O -o "$(SCRATCH)/makeicon" \
 		Tools/makeicon.swift \
-		Sources/NextNotes/UI/Components/ThinkingOrbs/OrbGeometry.swift
+		Sources/NextNotesOrbGeometry/OrbGeometry.swift
 	@"$(SCRATCH)/makeicon"
 	@iconutil -c icns Resources/AppIcon.iconset -o Resources/AppIcon.icns
 	@echo "wrote Resources/AppIcon.icns"

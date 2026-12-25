@@ -1,4 +1,5 @@
 import SwiftUI
+import NextNotesOrbGeometry
 
 /// The `ocu doctor` pattern for the computer and browser tools: four questions, each
 /// with a status and, when the answer is not the ready one, a single sentence naming

@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesGrammar
 
 /// The backend for machines where Needle cannot run, or has not been fetched.
 ///

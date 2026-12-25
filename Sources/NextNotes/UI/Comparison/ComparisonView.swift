@@ -1,4 +1,5 @@
 import SwiftUI
+import NextNotesOrbGeometry
 
 /// The Comparison pane: one recording, every engine, side by side.
 ///

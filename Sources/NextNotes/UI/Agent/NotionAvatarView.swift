@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import NextNotesOrbGeometry
 
 /// A Notion-style avatar composed from vendored SVG parts. Falls back to a still orb when
 /// assets are missing (bare binary without Resources, or a broken install).

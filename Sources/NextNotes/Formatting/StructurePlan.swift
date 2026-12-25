@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesGrammar
 
 /// A layout the model proposes and this file renders — never text the model writes.
 ///

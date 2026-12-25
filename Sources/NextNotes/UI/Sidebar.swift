@@ -1,4 +1,5 @@
 import SwiftUI
+import NextNotesOrbGeometry
 
 /// The main window's sidebar.
 ///

@@ -1,4 +1,5 @@
 import SwiftUI
+import NextNotesOrbGeometry
 
 /// Every grant Next Notes can ask for, with the one button that gets it.
 ///

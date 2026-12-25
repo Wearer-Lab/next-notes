@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesGrammar
 
 /// One model round of the tool planner, whatever produced it.
 ///

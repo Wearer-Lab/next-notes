@@ -1,6 +1,7 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import llama
+import NextNotesGrammar
 
 /// Cancel only at an observed successful native chunk boundary; no sleep or fake cache.
 private final class PrefixCacheCancellationProbe: @unchecked Sendable {

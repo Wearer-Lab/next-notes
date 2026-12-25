@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import NextNotesOrbGeometry
 
 // The seven screens. One file, because they are seven variations on one layout and reading
 // them together is the only way to keep the voice consistent.

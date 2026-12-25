@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
+import NextNotesOrbGeometry
 
 /// One finished meeting: what it was, what it produced, and what to do about it.
 ///

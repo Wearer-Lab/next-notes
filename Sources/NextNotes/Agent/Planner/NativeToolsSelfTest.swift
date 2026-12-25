@@ -2,6 +2,7 @@
 import Foundation
 #if canImport(LlamaFramework)
 import LlamaFramework
+import NextNotesGrammar
 #endif
 
 /// Constrained tool calling, checked.

@@ -1,4 +1,5 @@
 import SwiftUI
+import NextNotesOrbGeometry
 
 /// A dotted thought-orb: what the app looks like while it is thinking.
 ///

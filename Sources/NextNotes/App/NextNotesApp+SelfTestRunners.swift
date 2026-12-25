@@ -9,6 +9,7 @@ import NextNotesDictionary
 import os
 import SwiftUI
 import NextNotesComputeCore
+import NextNotesOrbGeometry
 
 @MainActor
 extension AppDelegate {

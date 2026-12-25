@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import NextNotesOrbGeometry
 
 /// Which engine hears you, and what happens to the text before it is typed.
 struct DictationSettingsTab: View {

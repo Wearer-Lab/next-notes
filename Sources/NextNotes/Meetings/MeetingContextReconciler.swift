@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesGrammar
 
 /// One shot of model (or fake) work for live meeting-context reconcile.
 protocol MeetingContextCompleter: Sendable {

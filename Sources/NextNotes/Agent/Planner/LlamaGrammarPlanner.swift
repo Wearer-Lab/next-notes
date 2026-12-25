@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesGrammar
 
 /// The planner on the app's own runtime, with decoding constrained by a GBNF grammar built
 /// from the turn's manifest.

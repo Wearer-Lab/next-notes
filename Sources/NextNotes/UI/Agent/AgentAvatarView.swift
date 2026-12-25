@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import NextNotesOrbGeometry
 
 /// The agent's character, alive: a Notion-style face whose head, eyes and brows follow
 /// `AgentAvatarState`, with the state's gadget drawn as a badge at its shoulder.

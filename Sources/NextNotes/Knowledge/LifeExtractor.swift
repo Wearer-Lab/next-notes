@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesGrammar
 
 // Life-map extraction from dictation and Agent conversations (Part 4, ontology v2).
 //

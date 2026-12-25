@@ -117,6 +117,16 @@ let package = Package(
             path: "Sources/NextNotesComputeCore",
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        .target(
+            name: "NextNotesOrbGeometry",
+            path: "Sources/NextNotesOrbGeometry",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .target(
+            name: "NextNotesGrammar",
+            path: "Sources/NextNotesGrammar",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         // Thin C bridge around sherpa-onnx's keyword-spotter C API. The dylib is
         // downloaded at runtime (same pattern as the wake model); this target only
         // knows the ABI and dlopen.
@@ -153,6 +163,8 @@ let package = Package(
                 "NextNotesAmbient",
                 "NextNotesContextCore",
                 "NextNotesComputeCore",
+                "NextNotesOrbGeometry",
+                "NextNotesGrammar",
                 "SherpaOnnxKWS",
                 "SpeexEcho",
                 .product(name: "FluidAudio", package: "FluidAudio"),

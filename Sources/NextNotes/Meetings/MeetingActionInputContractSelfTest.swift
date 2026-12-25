@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesGrammar
 
 /// Actual ModelCompleter.refine/parse/apply contract checks with a single scripted
 /// provider call. No owner transcript, network, model load, setting or task-store writes.

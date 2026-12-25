@@ -1,4 +1,5 @@
 import SwiftUI
+import NextNotesOrbGeometry
 
 /// A small orb and the line of text it belongs to: the app's status line.
 ///

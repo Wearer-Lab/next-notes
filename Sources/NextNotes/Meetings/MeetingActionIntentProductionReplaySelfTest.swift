@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesGrammar
 
 /// Reconstructs actual live producer windows on copied private speech. Original inference
 /// snapshots were not saved: preceding state is deterministic extractor-only state, never

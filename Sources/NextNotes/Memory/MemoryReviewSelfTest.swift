@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesGrammar
 
 /// `--selftest-memory-review [--model scripted|local|cloud] [--fixtures <path>]`
 ///

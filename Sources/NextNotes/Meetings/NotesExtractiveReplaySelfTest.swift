@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesGrammar
 
 /// Diagnostic-only whole-transcript experiment. It changes neither the production
 /// writer nor provider choices, and never saves into a meeting or knowledge store.

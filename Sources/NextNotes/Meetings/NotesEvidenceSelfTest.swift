@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesGrammar
 
 /// Source evidence is a factual provenance contract, not a semantic quality verdict.
 /// Maintains the original unsupported map reply and exercises the actual generator

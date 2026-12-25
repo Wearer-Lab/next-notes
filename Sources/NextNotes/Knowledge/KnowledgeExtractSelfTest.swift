@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesGrammar
 
 /// `--selftest-extract [notes.json]`: Part 4, Phase C on fixture meetings, with a scripted
 /// model — never a real one, never the user's library.

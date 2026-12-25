@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import NextNotesOrbGeometry
 
 /// Settings, as a system `TabView` of grouped forms.
 ///

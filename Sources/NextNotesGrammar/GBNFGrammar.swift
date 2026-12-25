@@ -12,19 +12,19 @@ import Foundation
 /// decodes and the shape the sampler enforces cannot drift, and every string and array has a
 /// bound: an unbounded `char*` is how a small model writes one field until the token budget
 /// runs out.
-struct GBNFGrammar: Sendable, Equatable {
+public struct GBNFGrammar: Sendable, Equatable {
     /// The production rules, one per line.
-    let text: String
+    public let text: String
     /// The start symbol.
-    let root: String
+    public let root: String
 
-    init(text: String, root: String = "root") {
+    public init(text: String, root: String = "root") {
         self.text = text
         self.root = root
     }
 
     /// The grammar that accepts exactly the JSON `schema` describes, with bounded whitespace.
-    static func json(_ schema: GBNFSchema) -> GBNFGrammar {
+    public static func json(_ schema: GBNFSchema) -> GBNFGrammar {
         var builder = GBNFBuilder()
         let value = builder.rule(for: schema, name: "value")
         builder.add("root", "ws \(value) ws")
@@ -42,7 +42,7 @@ struct GBNFGrammar: Sendable, Equatable {
     /// label it was asked for: `.freeText(maxCharacters:)` defines `<name>-free`, so a root
     /// written before the rules exist would be a reference to nothing. `structuralProblems()`
     /// is what catches that, and it is why this is an internal seam rather than a string.
-    static func composed(_ build: (inout GBNFBuilder) -> String) -> GBNFGrammar {
+    public static func composed(_ build: (inout GBNFBuilder) -> String) -> GBNFGrammar {
         var builder = GBNFBuilder()
         let root = build(&builder)
         builder.add("root", root)
@@ -52,7 +52,7 @@ struct GBNFGrammar: Sendable, Equatable {
     /// Rule names referenced but never defined, and a missing start symbol. Empty for a
     /// grammar `llama_sampler_init_grammar` can parse — the same check the native parser
     /// makes, run without a vocabulary so a self-test needs no model.
-    func structuralProblems() -> [String] {
+    public func structuralProblems() -> [String] {
         do {
             let parsed = try GBNFParser.parse(text)
             var problems: [String] = []
@@ -69,7 +69,7 @@ struct GBNFGrammar: Sendable, Equatable {
     /// Whether `output` is a complete sentence of this grammar. Used by the self-tests to
     /// prove a scripted model's output is what the sampler would have allowed, and by the
     /// extractor to flag a provider that cannot enforce grammars.
-    func matches(_ output: String) -> Bool {
+    public func matches(_ output: String) -> Bool {
         guard let parsed = try? GBNFParser.parse(text) else { return false }
         var matcher = GBNFMatcher(rules: parsed.rules, input: Array(output.unicodeScalars))
         return matcher.ends(of: .ref(root), at: 0).contains(matcher.input.count)
@@ -84,7 +84,7 @@ struct GBNFGrammar: Sendable, Equatable {
 /// `.freeText` is a plain answer, which is the other half of a planner round. Both are
 /// bounded like everything else here: an unbounded rule is how a small model spends its
 /// whole budget on one field.
-indirect enum GBNFSchema: Sendable, Equatable {
+public indirect enum GBNFSchema: Sendable, Equatable {
     case string(maxLength: Int)
     case integer
     case boolean
@@ -100,7 +100,7 @@ indirect enum GBNFSchema: Sendable, Equatable {
     /// `maxCharacters - 1` of anything but a NUL.
     case freeText(maxCharacters: Int)
 
-    static func == (lhs: GBNFSchema, rhs: GBNFSchema) -> Bool {
+    public static func == (lhs: GBNFSchema, rhs: GBNFSchema) -> Bool {
         switch (lhs, rhs) {
         case (.string(let a), .string(let b)): a == b
         case (.integer, .integer), (.boolean, .boolean), (.date, .date): true
@@ -118,29 +118,30 @@ indirect enum GBNFSchema: Sendable, Equatable {
 }
 
 /// Emits rules for a schema. Rule names are `[a-z0-9-]` only — GBNF does not allow `_`.
-struct GBNFBuilder {
+public struct GBNFBuilder {
+    public init() {}
     private var rules: [(String, String)] = []
     private var names: Set<String> = []
 
-    mutating func add(_ name: String, _ body: String) {
+    public mutating func add(_ name: String, _ body: String) {
         guard names.insert(name).inserted else { return }
         rules.append((name, body))
     }
 
-    func render() -> String {
+    public func render() -> String {
         // The root first, then the shared terminals, then everything else in creation order.
         let ordered = rules.filter { $0.0 == "root" } + rules.filter { $0.0 != "root" }
         return ordered.map { "\($0.0) ::= \($0.1)" }.joined(separator: "\n") + "\n"
     }
 
-    func sanitized(_ name: String) -> String {
+    public func sanitized(_ name: String) -> String {
         Self.ruleName(name)
     }
 
     /// A GBNF rule name for any label: lowercase ASCII alphanumerics and `-`, everything else
     /// a dash. `schedule.create` becomes `schedule-create`, which is why a caller never spells
     /// a rule name itself.
-    static func ruleName(_ name: String) -> String {
+    public static func ruleName(_ name: String) -> String {
         let mapped = name.lowercased().unicodeScalars.map { scalar -> Character in
             CharacterSet.alphanumerics.contains(scalar) && scalar.isASCII ? Character(scalar) : "-"
         }
@@ -148,7 +149,7 @@ struct GBNFBuilder {
     }
 
     /// The expression for `schema`, defining whatever rules it needs.
-    mutating func rule(for schema: GBNFSchema, name: String) -> String {
+    public mutating func rule(for schema: GBNFSchema, name: String) -> String {
         addTerminals()
         switch schema {
         case .string(let maxLength):
@@ -246,7 +247,7 @@ struct GBNFBuilder {
 /// The subset of GBNF this app emits, parsed well enough to check references and to match a
 /// string: literals, character classes with ranges, negation and `\x`/`\u` escapes, rule
 /// references, groups, alternation, `.`, and the `* + ? {m} {m,} {m,n}` repetitions.
-indirect enum GBNFNode: Sendable {
+public indirect enum GBNFNode: Sendable {
     case literal([Unicode.Scalar])
     case charClass(negated: Bool, ranges: [ClosedRange<UInt32>])
     case any
@@ -256,17 +257,19 @@ indirect enum GBNFNode: Sendable {
     case repetition(GBNFNode, min: Int, max: Int?)
 }
 
-enum GBNFParser {
-    struct Parsed {
-        var rules: [String: GBNFNode] = [:]
-        var references: Set<String> = []
+public enum GBNFParser {
+    public struct Parsed {
+        public init(rules: [String: GBNFNode] = [:], references: Set<String> = []) { self.rules = rules; self.references = references }
+        public var rules: [String: GBNFNode] = [:]
+        public var references: Set<String> = []
     }
 
-    struct Failure: Error, CustomStringConvertible {
-        let description: String
+    public struct Failure: Error, CustomStringConvertible {
+        public init(description: String) { self.description = description }
+        public let description: String
     }
 
-    static func parse(_ text: String) throws -> Parsed {
+    public static func parse(_ text: String) throws -> Parsed {
         var cursor = Cursor(scalars: Array(text.unicodeScalars))
         var parsed = Parsed()
         while true {
@@ -417,17 +420,18 @@ enum GBNFParser {
         }
     }
 
-    struct Cursor {
-        let scalars: [Unicode.Scalar]
-        var index = 0
+    public struct Cursor {
+        public init(scalars: [Unicode.Scalar], index: Int = 0) { self.scalars = scalars; self.index = index }
+        public let scalars: [Unicode.Scalar]
+        public var index = 0
 
-        var atEnd: Bool { index >= scalars.count }
-        var peek: Unicode.Scalar? { index < scalars.count ? scalars[index] : nil }
-        func peek(offset: Int) -> Unicode.Scalar? {
+        public var atEnd: Bool { index >= scalars.count }
+        public var peek: Unicode.Scalar? { index < scalars.count ? scalars[index] : nil }
+        public func peek(offset: Int) -> Unicode.Scalar? {
             index + offset < scalars.count ? scalars[index + offset] : nil
         }
 
-        mutating func skipSpace(newlines: Bool) {
+        public mutating func skipSpace(newlines: Bool) {
             while let scalar = peek {
                 if scalar == "#" {
                     while let next = peek, next != "\n" { index += 1 }
@@ -439,7 +443,7 @@ enum GBNFParser {
             }
         }
 
-        mutating func consume(_ text: String) -> Bool {
+        public mutating func consume(_ text: String) -> Bool {
             let target = Array(text.unicodeScalars)
             guard index + target.count <= scalars.count, Array(scalars[index..<index + target.count]) == target
             else { return false }
@@ -447,7 +451,7 @@ enum GBNFParser {
             return true
         }
 
-        mutating func name() -> String {
+        public mutating func name() -> String {
             var result = ""
             while let scalar = peek, scalar.isASCII,
                   CharacterSet.alphanumerics.contains(scalar) || scalar == "-" || scalar == "_" {
@@ -457,7 +461,7 @@ enum GBNFParser {
             return result
         }
 
-        mutating func number() -> Int? {
+        public mutating func number() -> Int? {
             var result = ""
             while let scalar = peek, ("0"..."9").contains(scalar) {
                 result.unicodeScalars.append(scalar)
@@ -470,17 +474,17 @@ enum GBNFParser {
 
 /// Every position a node can end at, from a start position. Rule references are memoised,
 /// so the bounded repetitions this app emits stay linear in the input.
-struct GBNFMatcher {
-    let rules: [String: GBNFNode]
-    let input: [Unicode.Scalar]
+public struct GBNFMatcher {
+    public let rules: [String: GBNFNode]
+    public let input: [Unicode.Scalar]
     private var memo: [String: [Int: Set<Int>]] = [:]
 
-    init(rules: [String: GBNFNode], input: [Unicode.Scalar]) {
+    public init(rules: [String: GBNFNode], input: [Unicode.Scalar]) {
         self.rules = rules
         self.input = input
     }
 
-    mutating func ends(of node: GBNFNode, at position: Int) -> Set<Int> {
+    public mutating func ends(of node: GBNFNode, at position: Int) -> Set<Int> {
         switch node {
         case .literal(let scalars):
             guard position + scalars.count <= input.count,

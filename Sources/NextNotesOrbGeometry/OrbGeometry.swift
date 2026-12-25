@@ -21,10 +21,10 @@ import Foundation
 /// presets resolved through its own count/radius multipliers — not view constants, in the
 /// same way `MeetingScheduler.tickInterval` is not a `DS` token. What a *view* chooses is
 /// only which preset and how large to draw it, and both of those are `DS` tokens.
-enum OrbGeometry {
+public enum OrbGeometry {
 
     /// What an agent is doing, in the orb's vocabulary.
-    enum State: String, CaseIterable, Sendable, Equatable {
+    public enum State: String, CaseIterable, Sendable, Equatable {
         /// A waveform rolls through the rings.
         case listening
         /// Particles run tilted orbits.
@@ -45,7 +45,7 @@ enum OrbGeometry {
         case shaping
 
         /// What a screen reader is told, when the caller has nothing better to say.
-        var accessibilityLabel: String {
+        public var accessibilityLabel: String {
             switch self {
             case .listening: "Listening"
             case .working: "Working"
@@ -61,13 +61,14 @@ enum OrbGeometry {
     }
 
     /// One finished mark: where, how big, how heavily inked.
-    struct Dot: Sendable {
-        let x: CGFloat
-        let y: CGFloat
-        let radius: CGFloat
+    public struct Dot: Sendable {
+        public init(x: CGFloat, y: CGFloat, radius: CGFloat, opacity: Double) { self.x = x; self.y = y; self.radius = radius; self.opacity = opacity }
+        public let x: CGFloat
+        public let y: CGFloat
+        public let radius: CGFloat
         /// 0…1 against the caller's ink colour. Depth is carried by this and by `radius`
         /// alone — there are no filters, no gradients and no second colour anywhere.
-        let opacity: Double
+        public let opacity: Double
     }
 
     /// One finished edge: a straight stroke between two projected points.
@@ -75,34 +76,36 @@ enum OrbGeometry {
     /// Only `connecting` draws these — a constellation whose nodes are not joined up is
     /// just a sphere of dots, and the joining is the whole state. Every edge in a frame
     /// carries the same `width`, and the same one ink as the dots.
-    struct Segment: Sendable {
-        let x1: CGFloat
-        let y1: CGFloat
-        let x2: CGFloat
-        let y2: CGFloat
-        let width: CGFloat
+    public struct Segment: Sendable {
+        public init(x1: CGFloat, y1: CGFloat, x2: CGFloat, y2: CGFloat, width: CGFloat, opacity: Double) { self.x1 = x1; self.y1 = y1; self.x2 = x2; self.y2 = y2; self.width = width; self.opacity = opacity }
+        public let x1: CGFloat
+        public let y1: CGFloat
+        public let x2: CGFloat
+        public let y2: CGFloat
+        public let width: CGFloat
         /// 0…1 against the caller's ink colour, exactly as `Dot.opacity`.
-        let opacity: Double
+        public let opacity: Double
     }
 
     /// One instant, complete: the edges to stroke first, then the dots to fill over them.
-    struct Frame: Sendable {
+    public struct Frame: Sendable {
+        public init(dots: [Dot], segments: [Segment]) { self.dots = dots; self.segments = segments }
         /// In draw order, far to near.
-        let dots: [Dot]
+        public let dots: [Dot]
         /// Empty for every state but `connecting`.
-        let segments: [Segment]
+        public let segments: [Segment]
     }
 
     /// A frame of dots in draw order, far to near.
     ///
     /// The dots are the entire picture for eight of the nine states, so this stays the
     /// short way to ask. A caller that also wants `connecting`'s edges asks `fullFrame`.
-    static func frame(for state: State, size: CGFloat, time: Double, inline: Bool) -> [Dot] {
+    public static func frame(for state: State, size: CGFloat, time: Double, inline: Bool) -> [Dot] {
         fullFrame(for: state, size: size, time: time, inline: inline).dots
     }
 
     /// Everything one instant draws: edges and dots, both finished.
-    static func fullFrame(for state: State, size: CGFloat, time: Double, inline: Bool) -> Frame {
+    public static func fullFrame(for state: State, size: CGFloat, time: Double, inline: Bool) -> Frame {
         let preset = preset(for: state, inline: inline)
         let t = time * preset.speed
         let raw: [Raw]
@@ -128,64 +131,64 @@ enum OrbGeometry {
 
     /// One resolved (state, size) tuning: the upstream base profile with its preset's
     /// count and radius multipliers already applied.
-    struct Preset: Sendable {
-        var speed: Double
-        var rsPow: Double = 0.6
-        var rMin: Double = 0.3
+    public struct Preset: Sendable {
+        public var speed: Double
+        public var rsPow: Double = 0.6
+        public var rMin: Double = 0.3
 
         // orbits
-        var orbitN = 12
-        var ghostN = 40
-        var ghostR = 0.9
-        var ghostA = 0.5
-        var particles = 3
-        var partR = 1.2
-        var partRDepth = 1.6
+        public var orbitN = 12
+        public var ghostN = 40
+        public var ghostR = 0.9
+        public var ghostA = 0.5
+        public var particles = 3
+        public var partR = 1.2
+        public var partRDepth = 1.6
 
         // sphere lattices (globe, wave, rubik)
-        var latRings = 17
-        var lonDensity = 44
-        var rBase = 0.6
-        var rDepth = 1.7
-        var rBoost = 1.0
-        var inkFar = 0.62
-        var inkSpan = 0.54
-        var scanMul = 1.0
-        var dimBase = 1.0
-        var moveCount = 14
-        var rActive = 0.3
+        public var latRings = 17
+        public var lonDensity = 44
+        public var rBase = 0.6
+        public var rDepth = 1.7
+        public var rBoost = 1.0
+        public var inkFar = 0.62
+        public var inkSpan = 0.54
+        public var scanMul = 1.0
+        public var dimBase = 1.0
+        public var moveCount = 14
+        public var rActive = 0.3
 
         // ribbon (and ring, which is the same band seen face on)
-        var lanes = 5
-        var segs = 88
-        var bandMul = 1.0
-        var wobMul = 1.0
-        var spin = 1.0
-        var faceOn = false
+        public var lanes = 5
+        public var segs = 88
+        public var bandMul = 1.0
+        public var wobMul = 1.0
+        public var spin = 1.0
+        public var faceOn = false
 
         // web
-        var nodeN = 30
-        var thr = 0.72
-        var signals = 5
-        var nodeR = 1.4
-        var nodeRDepth = 1.8
-        var lineW = 0.8
+        public var nodeN = 30
+        public var thr = 0.72
+        public var signals = 5
+        public var nodeR = 1.4
+        public var nodeRDepth = 1.8
+        public var lineW = 0.8
         /// How far the figure spreads inside its box. Read by `web` and by `morph`.
-        var spread = 1.0
+        public var spread = 1.0
 
         // braid
-        var strandN = 52
-        var turns = 3.0
+        public var strandN = 52
+        public var turns = 3.0
 
         // morph
-        var rDot = 0.021
-        var iconD = 1.0
+        public var rDot = 0.021
+        public var iconD = 1.0
     }
 
     /// The two shipped sizes are separate designs rather than one scaled: the inline orb
     /// carries a tenth of the dots at twice the radius, because a 20pt copy of the 64pt
     /// tuning is a grey smudge.
-    static func preset(for state: State, inline: Bool) -> Preset {
+    public static func preset(for state: State, inline: Bool) -> Preset {
         switch (state, inline) {
         case (.working, false):
             Preset(speed: 1.885)

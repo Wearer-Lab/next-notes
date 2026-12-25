@@ -1,4 +1,5 @@
 import SwiftUI
+import NextNotesOrbGeometry
 
 /// The strip above the transcription list that answers, from across the desk, whether this
 /// thing is recording.

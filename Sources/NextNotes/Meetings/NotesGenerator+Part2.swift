@@ -1,5 +1,6 @@
 import Foundation
 import FoundationModels
+import NextNotesGrammar
 
 /// The map/collapse producer selects source evidence rather than producing unsupported
 /// paraphrases. IDs are local to this one generation; nothing is stored or looked up.

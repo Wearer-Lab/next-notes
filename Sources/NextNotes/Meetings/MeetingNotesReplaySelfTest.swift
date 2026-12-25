@@ -1,6 +1,7 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import os
+import NextNotesGrammar
 
 /// Read-only native quality replay on a copied transcript. No meeting store, capture,
 /// graph, actions, provider preference or original notes are mutated. A smaller reader

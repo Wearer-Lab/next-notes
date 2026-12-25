@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import NextNotesOrbGeometry
 
 /// What the meeting asked for, what the Workspace agent has offered, and what has already
 /// been done.

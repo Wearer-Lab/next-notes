@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesOrbGeometry
 
 /// What a hold is doing right now, in the words both heads-up surfaces use.
 ///

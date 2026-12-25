@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesGrammar
 
 /// The notes model, behind the provider protocol.
 ///

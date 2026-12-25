@@ -1,4 +1,5 @@
 import SwiftUI
+import NextNotesOrbGeometry
 
 /// A heading in the landing page's shape: a small capitalised label, then the heading, then
 /// the sentence that qualifies it.

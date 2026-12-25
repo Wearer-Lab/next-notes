@@ -1,6 +1,7 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SwiftUI
+import NextNotesOrbGeometry
 
 /// `--selftest-meeting-console` — the meeting panel's table, its wiring, and the rule that
 /// keeps a view file out of literal values.
