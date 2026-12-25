@@ -38,10 +38,9 @@ private enum AppLaunchTelemetry {
     }
 }
 
-@main
 @MainActor
-enum NextNotesEntryPoint {
-    static func main() {
+public enum NextNotesEntryPoint {
+    public static func main() {
         AppLaunchTelemetry.markProcessEntry()
         if CommandLine.arguments.dropFirst().contains(UsageReport.flag) {
             exit(UsageReport.runStandalone(arguments: Array(CommandLine.arguments.dropFirst())))

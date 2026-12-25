@@ -25,6 +25,9 @@ private func loadReleaseTrimExcludes() -> [String] {
 let package = Package(
     name: "NextNotes",
     platforms: [.macOS(.v26)],
+    products: [
+        .executable(name: "NextNotes", targets: ["NextNotesMain"]),
+    ],
     dependencies: [
         .package(path: "Vendor/PhononASR"),
         .package(url: "https://github.com/Desert-Ant-Labs/desert-ant-core.git", revision: "86b9b55fe8c61ec1c27c5b6383f545c6df1d6ceb"),
@@ -146,7 +149,7 @@ let package = Package(
             publicHeadersPath: "include",
             cSettings: [.headerSearchPath("."), .define("HAVE_CONFIG_H")]
         ),
-        .executableTarget(
+        .target(
             name: "NextNotes",
             dependencies: [
                 .product(name: "PhononCoreML", package: "PhononASR"),
@@ -180,6 +183,12 @@ let package = Package(
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
+        ),
+        .executableTarget(
+            name: "NextNotesMain",
+            dependencies: ["NextNotes"],
+            path: "Sources/NextNotesMain",
+            swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
             name: "NextNotesCoreTests",
