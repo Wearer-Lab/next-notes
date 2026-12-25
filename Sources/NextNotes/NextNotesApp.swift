@@ -271,11 +271,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             _ = runRequestedSelfTest()
             return
         }
-        // Before the self-test check: a notification the user actioned while Next Notes was
-        // closed is delivered the instant the app launches, and a delegate installed after
-        // that never sees it.
-        Notifications.shared.configure()
-        if !AppRuntimeEnvironment.isSelfTestActive { ModelResidencyPolicy.installPressureObserver() }
+        // Before the self-test check: install the notification delegate immediately so an
+        // actioned closed-app notification is delivered, while deferring category registration
+        // and memory-pressure observer setup to Stage 0 right after the first frame.
+        Notifications.shared.configureDelegate()
 
         // P0-20d: `--usage-report` reads this machine's real `usage.jsonl`.
         if CommandLine.arguments.contains("--usage-report") {
@@ -433,14 +432,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // crash report) once AppKit decides nothing is keeping the process open.
         ProcessInfo.processInfo.disableAutomaticTermination("Next Notes stays armed")
 
-        // A regular app now: dock icon, app menu, standard windows.
-        NSApp.setActivationPolicy(.regular)
+        // Info.plist already sets LSUIElement=false; skip a redundant WindowServer policy
+        // transition when the process is already a regular app.
+        if NSApp.activationPolicy != .regular {
+            NSApp.setActivationPolicy(.regular)
+        }
 
         // Bring the main window onto a real Space immediately so first-frame interactive
         // latency stays under 200 ms; status item (whose MenuContent references
         // MeetingController/CalendarService), auxiliary panels, hotkey activation, and
         // background services defer until after the initial AppKit display turn completes.
-        _ = ensureMainWindow()
         Self.showMainWindow()
         AppLaunchTelemetry.markStage("SHOW_MAIN_WINDOW")
 
@@ -465,7 +466,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let self, !self.isTerminating else { return }
                 AppLaunchTelemetry.emitFirstFrameIfBenchmarked()
 
-                // Stage 0 (post-first-frame): register bundled theme fonts, attach SwiftUI MainWindow,
+                // Stage 0 (post-first-frame): register notification categories, pressure observer,
+                // bundled theme fonts, attach SwiftUI MainWindow,
+                Notifications.shared.registerCategories()
+                if !AppRuntimeEnvironment.isSelfTestActive { ModelResidencyPolicy.installPressureObserver() }
                 // then install main menu, status bar item, HUD, Island, dictation hotkey tap, and observers.
                 ThemeFixed.registerThemeFonts()
                 self.attachMainWindowContentIfNeeded()

@@ -52,7 +52,8 @@ final class Notifications {
     }
 
     private let router = NotificationRouter()
-    private var isConfigured = false
+    private var isDelegateConfigured = false
+    private var areCategoriesRegistered = false
 
     private init() {}
 
@@ -63,16 +64,25 @@ final class Notifications {
 
     // MARK: - Setup
 
-    /// Registers the categories and takes over the delegate.
-    ///
-    /// Must run before the app finishes launching: a notification the user actioned while
-    /// the app was closed is delivered immediately at launch, and a delegate installed
-    /// afterwards never sees it.
+    /// Registers both the delegate and notification categories synchronously.
     func configure() {
-        guard !isConfigured, let center = Self.center else { return }
-        isConfigured = true
+        configureDelegate()
+        registerCategories()
+    }
 
+    /// Installs the `UNUserNotificationCenter` delegate before the app finishes launching so
+    /// a notification actioned while the app was closed is delivered immediately.
+    func configureDelegate() {
+        guard !isDelegateConfigured, let center = Self.center else { return }
+        isDelegateConfigured = true
         center.delegate = router
+    }
+
+    /// Registers notification action categories once (deferred to Stage 0 after first frame).
+    func registerCategories() {
+        guard !areCategoriesRegistered, let center = Self.center else { return }
+        areCategoriesRegistered = true
+
         center.setNotificationCategories([
             UNNotificationCategory(
                 identifier: Category.meetingArmed,
