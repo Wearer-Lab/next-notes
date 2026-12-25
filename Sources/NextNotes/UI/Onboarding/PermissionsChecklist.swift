@@ -6,7 +6,7 @@ import SwiftUI
 /// code signature: a reinstalled or re-signed build loses them, and the app has to be able
 /// to say which one is missing rather than simply not working.
 struct PermissionsChecklist: View {
-    @Environment(\.openSettings) private var openSettings
+
     @State private var agent = AgentService.shared
     @State private var hasAccessibility = false
     @State private var hasMicrophone = false
@@ -159,7 +159,7 @@ struct PermissionsChecklist: View {
                     // single button is a choice they never got to make. The Workspace tab
                     // puts both in front of them.
                     NavigationState.shared.selectedSettingsTab = .workspace
-                    openSettings()
+                    AppDelegate.showSettingsWindow()
                 case .signedOut, .signedIn: WorkspaceInstaller.signIn()
                 }
                 // The step just launched happens in Terminal and takes minutes; the answer

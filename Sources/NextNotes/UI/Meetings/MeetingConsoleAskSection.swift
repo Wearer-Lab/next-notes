@@ -331,7 +331,7 @@ struct MeetingConsoleAskSection: View {
                     .font(DS.Font.footnote)
                     .foregroundStyle(DS.Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                SettingsLink { Text("Open Settings…") }
+                Button("Open Settings…") { AppDelegate.showSettingsWindow() }
                     .buttonStyle(.link)
                     .font(DS.Font.callout)
             }

@@ -293,7 +293,7 @@ struct MeetingConsoleActionsSection: View {
                 message: "Turn them on in Settings, then connect your Google account.",
                 hasField: false
             ) {
-                SettingsLink { Text("Open Settings\u{2026}") }
+                Button("Open Settings\u{2026}") { AppDelegate.showSettingsWindow() }
             }
         case .notConnected:
             // The same shape the Workspace tab shows while a connection is being made,
@@ -306,7 +306,7 @@ struct MeetingConsoleActionsSection: View {
                 message: agent.authState.detail,
                 hasField: false
             ) {
-                SettingsLink { Text("Open Settings\u{2026}") }
+                Button("Open Settings\u{2026}") { AppDelegate.showSettingsWindow() }
             }
         case .nothingYet:
             OrbUnavailableView(
@@ -322,7 +322,7 @@ struct MeetingConsoleActionsSection: View {
                 if liveListening {
                     EmptyView()
                 } else {
-                    SettingsLink { Text("Open Settings\u{2026}") }
+                    Button("Open Settings\u{2026}") { AppDelegate.showSettingsWindow() }
                 }
             }
         }

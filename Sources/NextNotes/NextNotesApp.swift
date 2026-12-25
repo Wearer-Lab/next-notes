@@ -51,6 +51,9 @@ enum NextNotesEntryPoint {
         if CommandLine.arguments.dropFirst().contains("--jobs-report") {
             exit(JobReport.runStandalone(arguments: Array(CommandLine.arguments.dropFirst())))
         }
+        if CommandLine.arguments.dropFirst().contains(FileIndexGateBenchmark.flag) {
+            exit(FileIndexGateBenchmark.runStandalone())
+        }
 #if DEBUG || NEXTNOTES_SELFTEST
         if CommandLine.arguments.contains("--selftest-turn-policy") {
             VoiceTurnBenchmark.runStandalone(policyOnly: true)
@@ -91,66 +94,14 @@ enum NextNotesEntryPoint {
         }
 #endif
 
-        AppLaunchTelemetry.markStage("BEFORE_APP_MAIN")
-        NextNotesApp.main()
-    }
-}
-
-struct NextNotesApp: App {
-    let validatedDiagnosticLaunch: Void = { _ = AppRuntimeEnvironment.requestedSelfTestFlag }()
-
-    @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
-
-    var body: some Scene {
-        // The main window. A `Window` rather than a `WindowGroup`: this app has one front
-        // panel, and letting ⌘N spawn a second copy of a tape deck makes no sense.
-        //
-        // `.presented` is load-bearing on macOS 26+: without it, a restored-or-suppressed
-        // window plus a failed menu-bar extra lets SwiftUI decide no scene is keeping the
-        // process alive, and the app exits voluntarily in about a second with no crash log.
-        Window(AppDelegate.mainWindowTitle, id: AppDelegate.mainWindowID) {
-            MainWindow(controller: delegate.controller)
+        _ = AppRuntimeEnvironment.requestedSelfTestFlag
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        AppLaunchTelemetry.markStage("BEFORE_APP_RUN")
+        withExtendedLifetime(delegate) {
+            app.run()
         }
-        .defaultSize(width: DS.Size.windowMin.width, height: DS.Size.windowMin.height)
-        .windowResizability(.contentMinSize)
-        .defaultLaunchBehavior(.presented)
-        .commands {
-            CommandGroup(replacing: .newItem) {}
-            CommandGroup(after: .newItem) {
-                MeetingCommands()
-                Divider()
-            }
-            CommandGroup(after: .appInfo) {
-                Button("Reveal Dictionary File") {
-                    NSWorkspace.shared.activateFileViewerSelecting([DictionaryStore.fileURL])
-                }
-            }
-        }
-
-        // Fully qualified: this app has its own `Settings` type, which otherwise shadows
-        // SwiftUI's settings scene.
-        SwiftUI.Settings {
-            // The one host that guarantees `settingsWindowMinWidth`: the window is pinned
-            // to it by `SettingsWindowFrame`, and `windowResizability(.contentMinSize)`
-            // reads this minimum as the window's own. The main window's copy passes
-            // nothing, because its detail column is narrower than this.
-            SettingsWindow(
-                controller: delegate.controller,
-                hostMinimumWidth: DS.Size.settingsWindowMinWidth
-            )
-        }
-        .defaultSize(width: DS.Size.settingsWindowWidth, height: DS.Size.settingsWindowMinHeight)
-        .windowResizability(.contentMinSize)
-        // Unified compact keeps the sidebar toggle on the same row as the traffic
-        // lights instead of the tall large-title bar `.automatic` picks for a
-        // `.sidebarAdaptable` TabView. Paired with `.toolbarTitleDisplayMode(.inline)`
-        // in SettingsWindow.
-        .windowToolbarStyle(.unifiedCompact(showsTitle: true))
-
-        // Menu bar item is an AppKit `NSStatusItem` owned by `AppDelegate`, not a
-        // `MenuBarExtra`. On macOS 26 MenuBarAgent can accept the SwiftUI extra and then
-        // report "No server elements for status item"; SwiftUI tears the scene down and the
-        // whole process exits. A manual status item stays alive when the icon is hidden.
     }
 }
 
@@ -194,6 +145,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MeetingMenuBridge.shared.meetings = instance
         return instance
     }
+    var mainWindow: NSWindow?
+    var settingsWindow: NSWindow?
     var hud: HUDPanel?
     /// The notch island. Created once and kept for the life of the process: it is a window
     /// that shows and hides itself, not one that is made and thrown away.
@@ -482,6 +435,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // latency stays under 200 ms; status item (whose MenuContent references
         // MeetingController/CalendarService), auxiliary panels, hotkey activation, and
         // background services defer until after the initial AppKit display turn completes.
+        _ = ensureMainWindow()
         Self.showMainWindow()
         AppLaunchTelemetry.markStage("SHOW_MAIN_WINDOW")
 
@@ -506,7 +460,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let self, !self.isTerminating else { return }
                 AppLaunchTelemetry.emitFirstFrameIfBenchmarked()
 
-                // Stage 0 (post-first-frame): status bar item, HUD, Island, dictation hotkey tap, and observers.
+                // Stage 0 (post-first-frame): main menu, status bar item, HUD, Island, dictation hotkey tap, and observers.
+                self.installMainMenu()
                 self.installStatusItem()
                 self.hud = HUDPanel(controller: self.controller)
                 self.island = IslandPanel()
@@ -773,7 +728,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// the HUD panel by construction.
     static func showMainWindow() {
         NSApp.activate(ignoringOtherApps: true)
-        let window = NSApp.windows.first { $0.identifier?.rawValue.contains(mainWindowID) == true }
+        let window = AppDelegate.current?.ensureMainWindow()
+            ?? NSApp.windows.first { $0.identifier?.rawValue.contains(mainWindowID) == true }
             ?? NSApp.windows.first { $0.canBecomeMain }
         guard let window else { return }
         // A frame restored onto a disconnected display, or with a null Space id, leaves the
@@ -833,27 +789,7 @@ final class MeetingMenuBridge {
     var meetings: MeetingController?
 }
 
-struct MeetingCommands: View {
-    @State private var bridge = MeetingMenuBridge.shared
 
-    var body: some View {
-        let isRecording = bridge.meetings?.isRecording == true
-        let isFinishing = bridge.meetings?.isFinishing == true
-        Button(isRecording ? "Stop Meeting" : "Record Meeting") {
-            Task {
-                let meetings = AppDelegate.current?.meetings ?? MeetingController.shared
-                MeetingMenuBridge.shared.meetings = meetings
-                if meetings.isRecording {
-                    await meetings.stop()
-                } else {
-                    await meetings.startAdHoc()
-                }
-            }
-        }
-        .keyboardShortcut("r", modifiers: [.command, .shift])
-        .disabled(isFinishing)
-    }
-}
 
 /// The menu-bar menu.
 ///
@@ -905,10 +841,8 @@ struct MenuContent: View {
         Button("Open Next Notes") { AppDelegate.showMainWindow() }
             .keyboardShortcut("o")
 
-        SettingsLink {
-            Text("Settings…")
-        }
-        .keyboardShortcut(",")
+        Button("Settings…") { AppDelegate.showSettingsWindow() }
+            .keyboardShortcut(",")
 
         Divider()
 

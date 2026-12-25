@@ -191,9 +191,18 @@ else
   FAILURES=$((FAILURES+1))
 fi
 
-# ── Gate 3: FileIndex incremental crawl ratchet reminder ──────────────────────
-echo "[Gate 3] FileIndex incremental crawl write target: < 10 MB / < 2 s"
-echo "  Run NextNotes with a fixture root and compare db + db-wal + db-shm delta (< 10 MB) and wall time (< 2 s)."
+# ── Gate 3: FileIndex incremental crawl write ratchet (< 10 MB / < 2 s) ───────
+echo "[Gate 3] Measuring FileIndex incremental crawl write delta & wall time..."
+FI_OUT="$("$APP_BIN" --benchmark-file-index 2>&1 || true)"
+FI_MS="$(printf "%s\n" "$FI_OUT" | awk -F'FILE_INDEX_BENCHMARK_MS=' 'NF>1 { split($2, a, " "); print a[1]; exit }')"
+FI_MB="$(printf "%s\n" "$FI_OUT" | awk -F'DELTA_MB=' 'NF>1 { split($2, a, " "); print a[1]; exit }')"
+echo "  Incremental crawl (2,000 rows, 1,990 unchanged): ${FI_MS:-N/A} ms (target < 2000 ms) | WAL+DB delta: ${FI_MB:-N/A} MB (target < 10 MB)"
+if [[ -n "$FI_MS" && -n "$FI_MB" ]] && python3 -c "import sys; sys.exit(0 if float('${FI_MS}') < 2000 and float('${FI_MB}') < 10 else 1)"; then
+  echo "  Gate 3: PASS"
+else
+  echo "  Gate 3: FAIL ($FI_OUT)"
+  FAILURES=$((FAILURES+1))
+fi
 
 printf "\n=== Summary: %d automated gate failure(s) ===\n" "$FAILURES"
 exit $((FAILURES > 0 ? 1 : 0))

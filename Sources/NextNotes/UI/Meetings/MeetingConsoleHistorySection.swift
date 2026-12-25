@@ -251,7 +251,7 @@ struct MeetingConsoleHistorySection: View {
         ) {
             // The house way into Settings, and the one `MeetingActionsView` and the menu
             // bar both use. A button beats a sentence telling somebody where to click.
-            SettingsLink { Text("Settings\u{2026}") }
+            Button("Settings\u{2026}") { AppDelegate.showSettingsWindow() }
         }
     }
 

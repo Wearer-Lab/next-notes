@@ -13,7 +13,7 @@ import SwiftUI
 /// `FileGraphOverlay`, which is merged in at draw time rather than written into the graph —
 /// see that file for why. Either half can be switched off and the other still draws.
 struct KnowledgeGraphPane: View {
-    @Environment(\.openSettings) private var openSettings
+
     @State private var settings = Settings.shared
     @State private var indexer = KnowledgeIndexer.shared
     @State private var people = PersonResolutionService.shared
@@ -54,7 +54,7 @@ struct KnowledgeGraphPane: View {
                         .buttonStyle(.borderedProminent)
                     Button("Choose folders…") {
                         navigation.selectedSettingsTab = .agent
-                        openSettings()
+                        AppDelegate.showSettingsWindow()
                     }
                 }
             } else if candidates.isEmpty && expansion.nodes.isEmpty && overview.nodes.isEmpty {

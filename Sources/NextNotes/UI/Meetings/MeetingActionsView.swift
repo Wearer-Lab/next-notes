@@ -81,7 +81,7 @@ struct MeetingActionsView: View {
             if agent.isReady {
                 Button("Review this meeting") { agent.review(meeting, force: true) }
             } else {
-                SettingsLink { Text("Open Settings\u{2026}") }
+                Button("Open Settings\u{2026}") { AppDelegate.showSettingsWindow() }
             }
         }
     }
