@@ -3,25 +3,40 @@ import Foundation
 import SwiftUI
 
 extension AppDelegate {
-    /// Creates the main application window once on launch, hosting `MainWindow` inside a
-    /// native `NSWindow` so cold startup bypasses SwiftUI `App.main()`'s ~750 ms scene-graph
-    /// overhead before `applicationDidFinishLaunching`.
+    /// Creates the lightweight native `NSWindow` shell once on launch without constructing
+    /// the SwiftUI `NSHostingController` synchronously, so the first window frame paints
+    /// immediately before `attachMainWindowContentIfNeeded()` mounts `MainWindow`.
     @MainActor
     func ensureMainWindow() -> NSWindow {
         if let existing = mainWindow { return existing }
-        let rootView = MainWindow(controller: controller)
-        let hosting = NSHostingController(rootView: rootView)
-        let window = NSWindow(contentViewController: hosting)
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: DS.Size.windowMin),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
         window.identifier = NSUserInterfaceItemIdentifier(Self.mainWindowID)
         window.title = Self.mainWindowTitle
-        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.toolbarStyle = .unifiedCompact
+        window.backgroundColor = NSColor(DS.Color.window)
         window.minSize = DS.Size.windowMin
-        window.setContentSize(DS.Size.windowMin)
         window.isReleasedWhenClosed = false
         window.center()
         mainWindow = window
+        isMainWindowContentAttached = false
         return window
+    }
+
+    /// Attaches the SwiftUI `MainWindow` root view after the native window shell has
+    /// ordered front, preserving the window frame to prevent any visual jump.
+    @MainActor
+    func attachMainWindowContentIfNeeded() {
+        guard let window = mainWindow, !isMainWindowContentAttached else { return }
+        isMainWindowContentAttached = true
+        let savedFrame = window.frame
+        let hosting = NSHostingController(rootView: MainWindow(controller: controller))
+        window.contentViewController = hosting
+        window.setFrame(savedFrame, display: true)
     }
 
     /// Raises or creates the Settings window on demand (never constructed during cold launch).

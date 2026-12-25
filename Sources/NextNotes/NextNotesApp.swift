@@ -146,6 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return instance
     }
     var mainWindow: NSWindow?
+    var isMainWindowContentAttached = false
     var settingsWindow: NSWindow?
     var hud: HUDPanel?
     /// The notch island. Created once and kept for the life of the process: it is a window
@@ -256,9 +257,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppLaunchTelemetry.markStage("DID_FINISH_LAUNCHING")
-        // UX-11: fixed light site theme — set by the app before any window appears,
-        // never inherited from the Mac.
-        ThemeFixed.apply()
+        // UX-11: fixed light site theme — force light Aqua before any window appears,
+        // and defer CoreText font registration until Stage 0 (right before SwiftUI mounts)
+        // on normal launches; diagnostic/self-test launches register fonts immediately.
+        ThemeFixed.applyAppearanceOnly()
+        if CommandLine.arguments.count > 1 {
+            ThemeFixed.registerThemeFonts()
+        }
         Self.current = self
         if AppRuntimeEnvironment.requestedSelfTestFlag == "--selftest-native-termination" {
             // Standalone AppKit fixture owns only a concrete isolated delegate:
@@ -460,7 +465,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let self, !self.isTerminating else { return }
                 AppLaunchTelemetry.emitFirstFrameIfBenchmarked()
 
-                // Stage 0 (post-first-frame): main menu, status bar item, HUD, Island, dictation hotkey tap, and observers.
+                // Stage 0 (post-first-frame): register bundled theme fonts, attach SwiftUI MainWindow,
+                // then install main menu, status bar item, HUD, Island, dictation hotkey tap, and observers.
+                ThemeFixed.registerThemeFonts()
+                self.attachMainWindowContentIfNeeded()
+                AppLaunchTelemetry.markStage("MAIN_WINDOW_CONTENT_ATTACHED")
                 self.installMainMenu()
                 self.installStatusItem()
                 self.hud = HUDPanel(controller: self.controller)
@@ -732,6 +741,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ?? NSApp.windows.first { $0.identifier?.rawValue.contains(mainWindowID) == true }
             ?? NSApp.windows.first { $0.canBecomeMain }
         guard let window else { return }
+        if AppDelegate.current?.didScheduleDeferredBootstrap == true {
+            AppDelegate.current?.attachMainWindowContentIfNeeded()
+        }
         // A frame restored onto a disconnected display, or with a null Space id, leaves the
         // window "open" for SwiftUI and invisible to the user — and AppKit may still claim
         // there are no windows for automatic-termination purposes. Pull it onto this screen.

@@ -27,8 +27,14 @@ import SwiftUI
 /// UI root and read `ThemeFixed.controlTint`.
 enum ThemeFixed {
     @MainActor static func apply() {
-        NSApp.appearance = NSAppearance(named: .aqua)
+        applyAppearanceOnly()
         registerThemeFonts()
+    }
+
+    /// Forces fixed-light Aqua appearance synchronously before the first window paints
+    /// without blocking cold launch on CoreText font file I/O.
+    @MainActor static func applyAppearanceOnly() {
+        NSApp.appearance = NSAppearance(named: .aqua)
     }
 
     /// Fixed control tint for root hosts (the theme's control ink). UI-root-owned
