@@ -1,5 +1,6 @@
 import FluidAudio
 import Foundation
+import NextNotesComputeCore
 
 /// Turns one continuous audio track into transcript segments while it is still running.
 ///

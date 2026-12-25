@@ -1,5 +1,6 @@
 import Foundation
 import llama
+import NextNotesComputeCore
 
 /// What trying one installed file for real found.
 ///

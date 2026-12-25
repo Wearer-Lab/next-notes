@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesComputeCore
 
 /// Actual source-owned row -> same queue -> existing frontend API -> existing audio.
 /// The private frontend's generation boundary scripts authored external model output;

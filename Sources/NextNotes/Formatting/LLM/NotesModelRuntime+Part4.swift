@@ -1,5 +1,6 @@
 import Foundation
 import llama
+import NextNotesComputeCore
 
 extension NotesModelRuntime {
     /// The prewarm contract, driven through the entry point with no GGUF: each gate

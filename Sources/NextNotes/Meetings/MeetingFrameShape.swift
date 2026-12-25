@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import NextNotesComputeCore
 
 /// What a meeting track's frame cadence says about the clock it was captured on.
 ///

@@ -1,6 +1,7 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import AVFoundation
 import Foundation
+import NextNotesComputeCore
 
 /// Wave 2-Stress S5 — resource-contention probes that need no microphone.
 ///

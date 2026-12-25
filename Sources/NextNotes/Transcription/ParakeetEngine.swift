@@ -2,6 +2,7 @@ import AVFoundation
 import CoreML
 import FluidAudio
 import Foundation
+import NextNotesComputeCore
 
 /// NVIDIA Parakeet TDT 0.6B, compiled to CoreML and run locally via FluidAudio.
 ///

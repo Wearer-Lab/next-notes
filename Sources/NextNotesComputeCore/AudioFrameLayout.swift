@@ -16,21 +16,21 @@ import Foundation
 /// verdict a cumulative comparison produces. It reads no hardware and writes
 /// nothing, so the self-test can drive every branch — including the authored
 /// shapes that reproduce the half-cadence signature.
-enum AudioFrameLayout {
+public enum AudioFrameLayout {
 
     /// One Core Audio stream's shape. `bytesPerChannelFrame` is the byte size of
     /// ONE channel of ONE frame (4 for float32, 2 for int16), which is the unit
     /// a non-interleaved buffer is counted in and half the unit an interleaved
     /// one is counted in per channel.
-    struct Shape: Sendable, Equatable {
-        var sampleRate: Double
-        var channels: Int
-        var bytesPerChannelFrame: Int
-        var isInterleaved: Bool
+    public struct Shape: Sendable, Equatable {
+        public var sampleRate: Double
+        public var channels: Int
+        public var bytesPerChannelFrame: Int
+        public var isInterleaved: Bool
         /// The format's declared frames per buffer, when it declares one.
-        var framesPerBuffer: Int?
+        public var framesPerBuffer: Int?
 
-        init(
+        public init(
             sampleRate: Double,
             channels: Int,
             bytesPerChannelFrame: Int,
@@ -45,29 +45,39 @@ enum AudioFrameLayout {
         }
 
         /// Bytes one frame occupies across every channel.
-        var bytesPerFrame: Int {
+        public var bytesPerFrame: Int {
             max(1, bytesPerChannelFrame * (isInterleaved ? channels : 1))
         }
     }
 
     /// One buffer in a buffer list.
-    struct Buffer: Sendable, Equatable {
+    public struct Buffer: Sendable, Equatable {
+        public init(byteSize: Int) {
+            self.byteSize = byteSize
+        }
+
         /// `mDataByteSize` for this buffer.
-        var byteSize: Int
+        public var byteSize: Int
     }
 
     /// What a buffer list turned out to carry.
-    struct Contents: Sendable, Equatable {
+    public struct Contents: Sendable, Equatable {
+        public init(frames: Int, naiveFrames: Int, bufferCount: Int) {
+            self.frames = frames
+            self.naiveFrames = naiveFrames
+            self.bufferCount = bufferCount
+        }
+
         /// The frames the list really carries.
-        var frames: Int
+        public var frames: Int
         /// The frames a caller would count if it divided the first buffer's bytes
         /// by the whole frame size — the derivation that halves a non-interleaved
         /// stereo list. It is computed here so the difference is a measured fact
         /// rather than a belief.
-        var naiveFrames: Int
+        public var naiveFrames: Int
         /// The buffer count, kept because a list whose buffers disagree is a
         /// different failure from a list that is merely mis-derived.
-        var bufferCount: Int
+        public var bufferCount: Int
     }
 
     /// The frames a buffer list really carries.
@@ -81,7 +91,7 @@ enum AudioFrameLayout {
     /// The difference is a factor of the channel count, which is why a
     /// non-interleaved stereo tap counted with the interleaved rule reads exactly
     /// half — the half-cadence signature the audit measured.
-    static func contents(of buffers: [Buffer], shape: Shape) -> Contents {
+    public static func contents(of buffers: [Buffer], shape: Shape) -> Contents {
         guard let first = buffers.first, shape.bytesPerChannelFrame > 0 else {
             return Contents(frames: 0, naiveFrames: 0, bufferCount: buffers.count)
         }
@@ -107,20 +117,20 @@ enum AudioFrameLayout {
     /// Rounded to nearest, and never negative. A resampler that returned fewer
     /// frames than this, repeatedly, is a track running at a fraction of real
     /// time — which is what a halved count looks like from the far end.
-    static func convertedFrames(inputFrames: Int, inputRate: Double, outputRate: Double) -> Int {
+    public static func convertedFrames(inputFrames: Int, inputRate: Double, outputRate: Double) -> Int {
         guard inputFrames > 0, inputRate > 0, outputRate > 0 else { return 0 }
         let exact = Double(inputFrames) * (outputRate / inputRate)
         return max(0, Int(exact.rounded()))
     }
 
     /// The frames a track should have produced by now, from the wall clock.
-    static func expectedFrames(elapsedSeconds: Double, sampleRate: Double) -> Int {
+    public static func expectedFrames(elapsedSeconds: Double, sampleRate: Double) -> Int {
         guard elapsedSeconds > 0, sampleRate > 0 else { return 0 }
         return max(0, Int((elapsedSeconds * sampleRate).rounded()))
     }
 
     /// How a track's delivery compares with the wall clock.
-    enum Cadence: String, Sendable, Equatable {
+    public enum Cadence: String, Sendable, Equatable {
         /// Within tolerance of the wall clock.
         case aligned
         /// Roughly half of the expected frames arrived: the shape a halved frame
@@ -135,12 +145,12 @@ enum AudioFrameLayout {
     /// The tolerance band, as fractions of the expected count. A track inside
     /// `alignedBand` is keeping the wall clock; a track inside `halfBand` is
     /// delivering about half.
-    static let alignedBand = 0.10
-    static let halfBand = 0.10
+    public static let alignedBand = 0.10
+    public static let halfBand = 0.10
 
     /// The same rule as `cadence`, for a caller that already knows the track is
     /// not stalled and wants only the "aligned / half / unknown" answer.
-    static func cadenceOnly(
+    public static func cadenceOnly(
         deliveredFrames: Int,
         expectedFrames: Int,
         elapsedSeconds: TimeInterval
@@ -157,7 +167,7 @@ enum AudioFrameLayout {
     /// A silent track is not a stalled one: silence arrives as frames with zero
     /// energy, so a track that is delivering the right number of empty frames is
     /// `aligned` and only a track delivering NO frames is `stalled`.
-    static func cadence(
+    public static func cadence(
         deliveredFrames: Int,
         expectedFrames: Int,
         elapsedSeconds: Double
@@ -172,7 +182,7 @@ enum AudioFrameLayout {
 
     /// The drift, in frames, between what a track delivered and what the wall
     /// clock says it should have delivered. Negative means short.
-    static func driftFrames(deliveredFrames: Int, expectedFrames: Int) -> Int {
+    public static func driftFrames(deliveredFrames: Int, expectedFrames: Int) -> Int {
         deliveredFrames - expectedFrames
     }
 }

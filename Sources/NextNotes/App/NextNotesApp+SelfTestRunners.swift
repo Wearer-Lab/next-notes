@@ -8,6 +8,7 @@ import IOKit.ps
 import NextNotesDictionary
 import os
 import SwiftUI
+import NextNotesComputeCore
 
 @MainActor
 extension AppDelegate {

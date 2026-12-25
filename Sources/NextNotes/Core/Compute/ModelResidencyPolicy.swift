@@ -1,5 +1,6 @@
 import Foundation
 import Dispatch
+import NextNotesComputeCore
 
 /// Which large models this process may keep resident, and what to drop first
 /// when the kernel says memory is tight.

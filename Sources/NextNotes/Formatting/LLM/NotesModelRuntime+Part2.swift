@@ -1,5 +1,6 @@
 import Foundation
 import llama
+import NextNotesComputeCore
 
 extension NotesModelRuntime {
     /// The body of `trial`, already holding the background lane and the native context.

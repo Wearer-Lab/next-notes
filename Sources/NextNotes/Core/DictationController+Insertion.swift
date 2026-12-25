@@ -4,6 +4,7 @@ import AppKit
 import Foundation
 import Observation
 import OSLog
+import NextNotesContextCore
 
 extension DictationController {
     func promoteQueuedHold(_ queued: QueuedHold) {

@@ -1,5 +1,6 @@
 import ApplicationServices
 import Foundation
+import NextNotesContextCore
 
 /// Reads the names visible in another app's window, once, on a clock.
 ///

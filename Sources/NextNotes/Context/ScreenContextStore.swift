@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import NextNotesContextCore
 
 /// Holds the harvest for the dictation that is currently in flight.
 ///

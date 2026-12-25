@@ -2,6 +2,7 @@
 import AVFoundation
 import Foundation
 import FluidAudio
+import NextNotesComputeCore
 
 /// Opt-in diagnostic in an isolated harness process. No downloads, cloud calls,
 /// microphone, private speech or persisted choice changes. This measures actual

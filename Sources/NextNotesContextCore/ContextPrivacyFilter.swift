@@ -9,7 +9,7 @@ import Foundation
 /// screen" is exactly this file. Every rule here rejects; none of them transform. A value
 /// that trips any of them is dropped whole, because a redacted password is still a password
 /// that was read.
-enum ContextPrivacyFilter {
+public enum ContextPrivacyFilter {
     /// Never harvested at all, whatever the adapter table says: banking, payments, password
     /// managers, health.
     ///
@@ -19,7 +19,7 @@ enum ContextPrivacyFilter {
     /// adapter, or replaces the table with a capability probe, this is the file that stops a
     /// 1Password window being walked, and a rule written on that day would be written too
     /// late.
-    static let deniedBundleIDs: Set<String> = [
+    public static let deniedBundleIDs: Set<String> = [
         "com.apple.Passwords",
         "com.apple.keychainaccess",
         "com.apple.Health",
@@ -35,7 +35,7 @@ enum ContextPrivacyFilter {
     /// with it. Banks in particular ship one bundle per product and rename them yearly;
     /// matching `com.chase.` covers a build that has not shipped yet, which is the only kind
     /// of coverage worth anything in a deny list.
-    static let deniedBundlePrefixes: Set<String> = [
+    public static let deniedBundlePrefixes: Set<String> = [
         "com.1password",
         "com.agilebits",
         "com.dashlane",
@@ -71,7 +71,7 @@ enum ContextPrivacyFilter {
     ///
     /// A literal rather than a constant because HIServices exports no `kAX…` name for this
     /// one — the role string is real and documented, the Swift constant is not.
-    static let deniedRoles: Set<String> = [
+    public static let deniedRoles: Set<String> = [
         "AXSecureTextField",
     ]
 
@@ -83,13 +83,13 @@ enum ContextPrivacyFilter {
     /// exports no constant for `AXAddressField` at all, so half this table would be literals
     /// anyway, and a table where half the rows are constants and half are strings is one
     /// somebody edits wrongly.
-    static let deniedSubroles: Set<String> = [
+    public static let deniedSubroles: Set<String> = [
         "AXSecureTextField",
         "AXAddressField",
         "AXSearchField",
     ]
 
-    static func isDenied(bundleID: String) -> Bool {
+    public static func isDenied(bundleID: String) -> Bool {
         if deniedBundleIDs.contains(bundleID) { return true }
         return deniedBundlePrefixes.contains { bundleID.hasPrefix($0) }
     }
@@ -100,7 +100,7 @@ enum ContextPrivacyFilter {
     /// password and token fields out of ordinary text inputs, so the role says `AXTextField`
     /// and only the id says `password`. Substring-matched, because the id is a DOM id and
     /// reads `settings.password.input` rather than `password`.
-    static func allows(role: String, subrole: String?, identifier: String?) -> Bool {
+    public static func allows(role: String, subrole: String?, identifier: String?) -> Bool {
         guard !deniedRoles.contains(role) else { return false }
         if let subrole, deniedSubroles.contains(subrole) { return false }
         guard let identifier, !identifier.isEmpty else { return true }
@@ -118,7 +118,7 @@ enum ContextPrivacyFilter {
     /// Scanned scalar by scalar rather than with a regular expression, so that each rejection
     /// below is a line somebody can read and argue with. The rules are in the order they were
     /// added, which is roughly cheapest first.
-    static func allows(value: String) -> Bool {
+    public static func allows(value: String) -> Bool {
         guard !value.isEmpty, value.count <= maxValueLength else { return false }
 
         var hasLetter = false
@@ -178,7 +178,7 @@ enum ContextPrivacyFilter {
     /// Placeholder text is dropped by comparing an element's value against its
     /// `kAXPlaceholderValueAttribute` — "Search files", "Type a message" are not names, and
     /// they look exactly like names to a scoring function.
-    static func isPlaceholder(value: String, placeholder: String?) -> Bool {
+    public static func isPlaceholder(value: String, placeholder: String?) -> Bool {
         guard let placeholder, !placeholder.isEmpty else { return false }
         return value.trimmingCharacters(in: .whitespaces)
             .compare(
@@ -187,5 +187,5 @@ enum ContextPrivacyFilter {
             ) == .orderedSame
     }
 
-    static let maxValueLength = 120
+    public static let maxValueLength = 120
 }

@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesComputeCore
 
 /// `--selftest-meeting-frame-layout`: the frame count a buffer list really
 /// carries, the frames a resample of it must produce, and the cadence verdict a

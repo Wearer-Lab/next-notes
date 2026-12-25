@@ -18,7 +18,7 @@ import Foundation
 ///
 /// Priority 4 (`background`) must yield to Priorities 0–3. The in-memory
 /// scheduler records that yield; it does not load a model to prove it.
-enum WorkClass: String, Sendable, CaseIterable, Equatable {
+public enum WorkClass: String, Sendable, CaseIterable, Equatable {
     /// Priority 0 — audio continuity. Capture, VAD, wake. Reserved CPU.
     case realtimeAudio
     /// Priority 1 — user-facing ASR. Prefer the Neural Engine; do not assume it is faster.
@@ -31,7 +31,7 @@ enum WorkClass: String, Sendable, CaseIterable, Equatable {
     case background
 
     /// Lower is more urgent. Matches the roadmap's "Priority 0 … 4" numbering.
-    var priority: Int {
+    public var priority: Int {
         switch self {
         case .realtimeAudio: 0
         case .realtimeASR: 1
@@ -42,7 +42,7 @@ enum WorkClass: String, Sendable, CaseIterable, Equatable {
     }
 
     /// Whether a newly queued job of this class should displace `other`.
-    func preempts(_ other: WorkClass) -> Bool {
+    public func preempts(_ other: WorkClass) -> Bool {
         priority < other.priority
     }
 
@@ -59,7 +59,7 @@ enum WorkClass: String, Sendable, CaseIterable, Equatable {
     /// - `background` prefers GPU but is the class that must throttle and
     ///   yield. Notes generation on the local model is the example the scheduler exists
     ///   to stop: loading gigabytes of weights must not make dictation ASR lag.
-    var preferredDevice: ComputeDevice {
+    public var preferredDevice: ComputeDevice {
         switch self {
         case .realtimeAudio: .cpu
         case .realtimeASR: .neuralEngine
@@ -74,7 +74,7 @@ enum WorkClass: String, Sendable, CaseIterable, Equatable {
 /// a real model to a device. Notes take `.background` via
 /// `ComputeScheduler.acquire`; the cleanup gate stays one-directional
 /// (`awaitCleanupIdle` only — never `beginCleanup` from notes).
-enum ComputeDevice: String, Sendable, CaseIterable, Equatable {
+public enum ComputeDevice: String, Sendable, CaseIterable, Equatable {
     case cpu
     case gpu
     case neuralEngine
@@ -86,12 +86,12 @@ enum ComputeDevice: String, Sendable, CaseIterable, Equatable {
 ///
 /// Do not close the `LlamaBackend` cleanup cycle through a job: notes wait
 /// for cleanup (`awaitCleanupIdle`), cleanup must never wait for notes.
-struct ComputeJob: Sendable, Equatable, Identifiable {
-    let id: UUID
-    let workClass: WorkClass
-    let preferredDevice: ComputeDevice
+public struct ComputeJob: Sendable, Equatable, Identifiable {
+    public let id: UUID
+    public let workClass: WorkClass
+    public let preferredDevice: ComputeDevice
 
-    init(
+    public init(
         id: UUID = UUID(),
         workClass: WorkClass,
         preferredDevice: ComputeDevice? = nil

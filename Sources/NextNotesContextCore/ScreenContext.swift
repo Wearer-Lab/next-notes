@@ -9,7 +9,7 @@ import NextNotesDictionary
 /// are looking at and a sidebar row forty items down is one they scrolled past. `baseRank`
 /// is that ordering written down, and it is what decides which ten names of two hundred get
 /// to spend ASR bias budget.
-enum CandidateKind: String, Sendable, Hashable, CaseIterable, Codable {
+public enum CandidateKind: String, Sendable, Hashable, CaseIterable, Codable {
     case activeTab
     case windowTitle
     case breadcrumb
@@ -21,7 +21,7 @@ enum CandidateKind: String, Sendable, Hashable, CaseIterable, Codable {
 
     /// Gaps of ten between the kinds because the element's own sibling position is added on
     /// top: tab 1 has to outrank tab 7 without either of them crossing into the next kind.
-    var baseRank: Int {
+    public var baseRank: Int {
         switch self {
         case .activeTab: 0
         // Often carries the project name too, which is why it sits this high despite being
@@ -39,24 +39,31 @@ enum CandidateKind: String, Sendable, Hashable, CaseIterable, Codable {
         }
     }
 
-    var isFolder: Bool { self == .sidebarFolder }
+    public var isFolder: Bool { self == .sidebarFolder }
 }
 
 /// One name that was visible on screen.
-struct CandidateName: Sendable, Hashable, Identifiable {
+public struct CandidateName: Sendable, Hashable, Identifiable {
+    public init(text: String, path: String? = nil, kind: CandidateKind, rank: Int) {
+        self.text = text
+        self.path = path
+        self.kind = kind
+        self.rank = rank
+    }
+
     /// As displayed, verbatim: "login.ts", "AuthProvider.tsx", "src".
-    let text: String
+    public let text: String
     /// The project-relative path when the tree actually gave one — an AXDocument URL, a
     /// breadcrumb strip, a sidebar row with its disclosure ancestry. Nil is the normal case,
     /// and nil is why mention syntax has to degrade to the bare name.
-    let path: String?
-    let kind: CandidateKind
+    public let path: String?
+    public let kind: CandidateKind
     /// Lower is more likely to be spoken. `kind.baseRank` plus the element's own position
     /// among its siblings, so tab 1 outranks tab 7 and the top of the sidebar outranks the
     /// bottom of it.
-    let rank: Int
+    public let rank: Int
 
-    var id: String { path ?? text }
+    public var id: String { path ?? text }
 
     /// A file rather than a folder: has an extension, or came from a file-ish kind.
     ///
@@ -64,20 +71,20 @@ struct CandidateName: Sendable, Hashable, Identifiable {
     /// even though tabs are usually files, because "Settings" and "Welcome" are tabs too and
     /// calling them files would put them in the prompt as things a path could be built from.
     /// Everything else has to show an extension to claim it.
-    var isFile: Bool {
+    public var isFile: Bool {
         guard !kind.isFolder else { return false }
         return kind == .sidebarFile || CandidateName.hasFileExtension(text)
     }
 
     /// What a mention would resolve to: `path` when there is one, `text` otherwise.
-    var reference: String { path ?? text }
+    public var reference: String { path ?? text }
 
     /// Whether the last dot in a name is plausibly an extension rather than prose.
     ///
     /// Deliberately strict about what follows the dot — one to eight letters or digits, and
     /// nothing else. Loosening it to "contains a dot" makes "version 1.2 notes" a file and
     /// "src" not one, and the prompt then offers the model a path it can only invent.
-    static func hasFileExtension(_ text: String) -> Bool {
+    public static func hasFileExtension(_ text: String) -> Bool {
         let name = text.split(separator: "/").last.map(String.init) ?? text
         guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return false }
         let ext = name[name.index(after: dot)...]
@@ -87,26 +94,30 @@ struct CandidateName: Sendable, Hashable, Identifiable {
 }
 
 /// What one harvest found, and what it had to give up to stay inside its budget.
-struct ScreenContext: Sendable, Hashable {
+public struct ScreenContext: Sendable, Hashable {
     /// Why a harvest is not the whole tree. Several can be true at once, which is why this
     /// is a set: a Cursor sidebar can hit the node cap *and* the clock.
-    struct Truncation: OptionSet, Sendable, Hashable {
-        let rawValue: UInt8
+    public struct Truncation: OptionSet, Sendable, Hashable {
+        public init(rawValue: UInt8) {
+            self.rawValue = rawValue
+        }
 
-        static let nodeCap      = Truncation(rawValue: 1 << 0)
-        static let depthCap     = Truncation(rawValue: 1 << 1)
-        static let timeBudget   = Truncation(rawValue: 1 << 2)
-        static let candidateCap = Truncation(rawValue: 1 << 3)
+        public let rawValue: UInt8
+
+        public static let nodeCap      = Truncation(rawValue: 1 << 0)
+        public static let depthCap     = Truncation(rawValue: 1 << 1)
+        public static let timeBudget   = Truncation(rawValue: 1 << 2)
+        public static let candidateCap = Truncation(rawValue: 1 << 3)
         /// The app answered, but with a stub tree — the Electron symptom that means
         /// "editor.accessibilitySupport": "on" has not been set.
-        static let stubTree     = Truncation(rawValue: 1 << 4)
-        static let noAdapter    = Truncation(rawValue: 1 << 5)
-        static let denied       = Truncation(rawValue: 1 << 6)
+        public static let stubTree     = Truncation(rawValue: 1 << 4)
+        public static let noAdapter    = Truncation(rawValue: 1 << 5)
+        public static let denied       = Truncation(rawValue: 1 << 6)
 
         /// For the log line and the Settings row. A raw bitfield in a log is a number nobody
         /// decodes a week later, and the whole reason these are recorded rather than retried
         /// is so somebody can read them.
-        var reasons: [String] {
+        public var reasons: [String] {
             var names: [String] = []
             if contains(.nodeCap) { names.append("node cap") }
             if contains(.depthCap) { names.append("depth cap") }
@@ -119,21 +130,21 @@ struct ScreenContext: Sendable, Hashable {
         }
     }
 
-    let bundleID: String
-    let appName: String
+    public let bundleID: String
+    public let appName: String
     /// Sorted by `rank`, then `text` ascending. Sorted rather than "as found" because
     /// truncation happens by prefix everywhere downstream, and an unsorted prefix is a
     /// random sample.
-    let candidates: [CandidateName]
+    public let candidates: [CandidateName]
     /// The project or window root when the tree named one, for turning a bare name into a
     /// relative path. Never an absolute filesystem path we went and resolved — this is
     /// whatever the app displayed.
-    let projectRoot: String?
-    let truncation: Truncation
+    public let projectRoot: String?
+    public let truncation: Truncation
     /// Wall time the walk actually took. Kept because the budget is the whole safety
     /// argument for doing this at key-down, and a number in the log is the only way anyone
     /// will notice it stopped being true.
-    let elapsed: Duration
+    public let elapsed: Duration
     /// How many of `candidates` the transcript plausibly names, as scored by
     /// `narrowed(toMentionsIn:)`. Zero on every other value, including a harvest that was
     /// never narrowed.
@@ -142,9 +153,9 @@ struct ScreenContext: Sendable, Hashable {
     /// rank, so "the list has names in it" says nothing about whether the user said one. The
     /// cleanup router needs exactly that fact — a short, tidy-looking command that names a
     /// file is the one sentence rules cannot finish, because only a model writes the reference.
-    let mentionCount: Int
+    public let mentionCount: Int
 
-    init(
+    public init(
         bundleID: String,
         appName: String,
         candidates: [CandidateName],
@@ -189,7 +200,7 @@ struct ScreenContext: Sendable, Hashable {
         self.mentionCount = mentionCount
     }
 
-    static let empty = ScreenContext(
+    public static let empty = ScreenContext(
         bundleID: "",
         appName: "",
         candidates: [],
@@ -198,7 +209,7 @@ struct ScreenContext: Sendable, Hashable {
         elapsed: .zero
     )
 
-    var isEmpty: Bool { candidates.isEmpty }
+    public var isEmpty: Bool { candidates.isEmpty }
 
     /// Names for the ASR bias slice: the highest-ranked candidates that `SpokenForms` thinks
     /// are worth priming an engine with, at most `limit` of them.
@@ -213,7 +224,7 @@ struct ScreenContext: Sendable, Hashable {
     /// `limit` defaults to `SpokenForms.harvestedBiasShare` rather than to a number of its
     /// own, because the ceiling that matters is `DictionaryCorrector.biasLimit` and it is
     /// shared with the user's own dictionary entries. This list is the part that gives way.
-    func biasPhrases(limit: Int = SpokenForms.harvestedBiasShare) -> [String] {
+    public func biasPhrases(limit: Int = SpokenForms.harvestedBiasShare) -> [String] {
         guard limit > 0 else { return [] }
         var seen = Set<String>()
         var phrases: [String] = []
@@ -235,7 +246,7 @@ struct ScreenContext: Sendable, Hashable {
     /// filled by rank. Filling by rank matters as much as the scoring does: an unused
     /// candidate in an editing prompt is inert, so the cost of keeping a name that was not
     /// said is nothing, while the cost of having dropped the one that was is the feature.
-    func narrowed(toMentionsIn transcript: String, limit: Int = Self.promptNameLimit) -> ScreenContext {
+    public func narrowed(toMentionsIn transcript: String, limit: Int = Self.promptNameLimit) -> ScreenContext {
         guard limit > 0 else {
             return ScreenContext(
                 bundleID: bundleID,
@@ -313,7 +324,7 @@ struct ScreenContext: Sendable, Hashable {
     /// the ASR slice already spends its much smaller budget on, so the fallback is the same
     /// judgement made with less information — the active tab and the top of the sidebar first —
     /// rather than an arbitrary prefix of a hash table.
-    func rankLimited(to limit: Int = Self.promptNameLimit) -> ScreenContext {
+    public func rankLimited(to limit: Int = Self.promptNameLimit) -> ScreenContext {
         let kept = Array(candidates.prefix(max(0, limit)))
         return ScreenContext(
             bundleID: bundleID,
@@ -328,5 +339,5 @@ struct ScreenContext: Sendable, Hashable {
     /// ~120. The cleanup pass is editing existing text rather than transcribing audio, so
     /// the drift failure recorded above `DictionaryCorrector.biasLimit` does not apply here;
     /// this cap is about prompt size, not about hallucination.
-    static let promptNameLimit = 120
+    public static let promptNameLimit = 120
 }

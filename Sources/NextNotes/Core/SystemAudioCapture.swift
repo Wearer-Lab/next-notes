@@ -2,6 +2,7 @@ import AVFoundation
 import CoreAudio
 import Darwin
 import Foundation
+import NextNotesComputeCore
 
 /// Captures everything the Mac is playing — the other half of a meeting.
 ///

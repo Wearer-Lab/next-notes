@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import os
+import NextNotesComputeCore
 
 /// A resampler that is fed a stream rather than one buffer at a time.
 ///

@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesComputeCore
 
 /// A recorded preemption: a lower-priority job gave way so a higher-priority
 /// one could run. The self-test asserts this fired for `background` → `realtimeASR`.
