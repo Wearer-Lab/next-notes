@@ -434,7 +434,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Info.plist already sets LSUIElement=false; skip a redundant WindowServer policy
         // transition when the process is already a regular app.
-        if NSApp.activationPolicy != .regular {
+        if NSApp.activationPolicy() != .regular {
             NSApp.setActivationPolicy(.regular)
         }
 
