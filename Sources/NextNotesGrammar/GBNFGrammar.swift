@@ -237,7 +237,7 @@ public struct GBNFBuilder {
     }
 
     /// A GBNF string literal.
-    static func literal(_ raw: String) -> String {
+    public static func literal(_ raw: String) -> String {
         "\"" + raw.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
 }
