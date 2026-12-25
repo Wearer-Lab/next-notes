@@ -117,7 +117,7 @@ webrtc-audio:
 	@mkdir -p "$(STAGE)"
 	@NEXTNOTES_WEBRTC_CACHE="$(STAGE)/webrtc" bash Tools/build-webrtc-audio.sh > "$(STAGE)/webrtc-build.log" 2>&1 || { cat "$(STAGE)/webrtc-build.log"; exit 1; }
 
-SWIFT_RELEASE_JOBS ?= 3
+SWIFT_RELEASE_JOBS ?= 5
 SWIFT_BUILD_FLAGS ?= --jobs $(SWIFT_RELEASE_JOBS) -Xswiftc -no-whole-module-optimization
 clean-appledouble:
 	@Scripts/clean-appledouble.sh
