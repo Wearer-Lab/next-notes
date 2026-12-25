@@ -104,6 +104,10 @@ if [[ "$MODE" != "--skip-build" ]]; then
     tail -n 25 "$TMP_DIR/build.log" || true
     tail -n 15 "$TMP_DIR/time.log" || true
     FAILURES=$((FAILURES+1))
+    echo ""
+    echo "ABORTING Gates 2–4: refusing to measure a stale app bundle after a failed build."
+    printf "\n=== Summary: %d automated gate failure(s) ===\n" "$FAILURES"
+    exit 1
   fi
 else
   echo "[Gate 1] SKIPPED (--skip-build)"

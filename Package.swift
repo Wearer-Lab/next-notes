@@ -5,7 +5,7 @@ import PackageDescription
 // Manifest-level release trimming: when NEXTNOTES_RELEASE_TRIM=1 (set by
 // `make release`), exclude the exact checked-in list of zero-stub
 // `#if DEBUG || NEXTNOTES_SELFTEST` files so Release builds never parse them.
-// All 21 `#else`-stub files remain included; Debug, CI, and Xcode GUI are untouched.
+// All 17 counted `#else`-stub files remain included; Debug, CI, and Xcode GUI are untouched.
 private func loadReleaseTrimExcludes() -> [String] {
     guard ProcessInfo.processInfo.environment["NEXTNOTES_RELEASE_TRIM"] == "1" else {
         return []
