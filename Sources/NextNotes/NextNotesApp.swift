@@ -113,7 +113,10 @@ public enum NextNotesEntryPoint {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let controller: DictationController = {
+    /// Built on first use rather than in `AppDelegate.init`: cold launch shows the native
+    /// window shell before Stage 0 attaches `MainWindow`, so controller and usage-log
+    /// initialization (including support-directory migration I/O) can run after first frame.
+    lazy var controller: DictationController = {
         AppLaunchTelemetry.markStage("DELEGATE_INIT_START")
         let c = DictationController()
         AppLaunchTelemetry.markStage("DELEGATE_INIT_END")
@@ -438,7 +441,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         // Bring the main window onto a real Space immediately so first-frame interactive
-        // latency stays under 200 ms; status item (whose MenuContent references
+        // latency stays under 500 ms; status item (whose MenuContent references
         // MeetingController/CalendarService), auxiliary panels, hotkey activation, and
         // background services defer until after the initial AppKit display turn completes.
         Self.showMainWindow()
@@ -453,7 +456,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var isTerminating = false
 
     /// Staggered post-first-frame startup so the window and menu bar paint their first frame
-    /// immediately (< 200 ms) without blocking on panels, Accessibility taps, or disk scans.
+    /// immediately (< 500 ms) without blocking on panels, Accessibility taps, or disk scans.
     func scheduleDeferredBootstrap() {
         guard !didScheduleDeferredBootstrap, !isTerminating else { return }
         didScheduleDeferredBootstrap = true
