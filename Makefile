@@ -13,6 +13,10 @@ CONFIG   ?= release
 STAGE    ?= $(HOME)/Library/Caches/NextNotesBuild
 SCRATCH  := $(STAGE)/scratch
 RELEASE_SCRATCH ?= $(STAGE)/release-scratch
+## Release builds keep their real scratch contents in this content-addressed
+## cache on internal APFS; RELEASE_SCRATCH becomes a symlink to the matching
+## entry so SwiftPM still sees the exact same logical --scratch-path string.
+RELEASE_CACHE_ROOT ?= $(HOME)/Library/Caches/NextNotesBuild/release-cache
 TEST_SCRATCH := $(STAGE)/test-scratch
 NEXTNOTES_RELEASE_TRIM ?= 0
 ## Recursive, not `:=`, so a target-specific `CONFIG := release` actually changes
@@ -125,6 +129,16 @@ clean-appledouble:
 build: webrtc-audio
 	@# Purge macOS AppleDouble (._*) sidecar files on exFAT/external drives before Clang/SwiftPM scans Sources/.
 	@Scripts/clean-appledouble.sh --quiet
+	@if [ "$(NEXTNOTES_RELEASE_TRIM)" = "1" ]; then \
+		python3 Scripts/release-build-cache.py prepare \
+			--repo-root "$(CURDIR)" \
+			--scratch-path "$(SCRATCH)" \
+			--cache-root "$(RELEASE_CACHE_ROOT)" \
+			--config "$(CONFIG)" \
+			--release-trim "$(NEXTNOTES_RELEASE_TRIM)" \
+			--build-system native \
+			--swift-build-flags "$(SWIFT_BUILD_FLAGS)"; \
+	fi
 	@NEXTNOTES_RELEASE_TRIM=$(NEXTNOTES_RELEASE_TRIM) swift package resolve --scratch-path "$(SCRATCH)" >/dev/null 2>&1 || true
 	@Scripts/dedup-rust-eh.sh "$(SCRATCH)"
 	# SwiftBuild flattens two binary dependencies' module maps into one output.
