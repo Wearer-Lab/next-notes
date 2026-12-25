@@ -1,5 +1,6 @@
 import Foundation
 import NextNotesContextCore
+import NextNotesCore
 
 /// The instructions every general-purpose model is given for the cleanup pass.
 ///

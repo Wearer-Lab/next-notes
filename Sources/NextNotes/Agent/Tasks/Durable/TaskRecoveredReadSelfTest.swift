@@ -1,6 +1,7 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import Darwin
+import NextNotesCore
 
 #if !TASK_DURABILITY_STANDALONE
 /// Separate explicit-action scenario; the installed held-restart characterization stays unchanged.

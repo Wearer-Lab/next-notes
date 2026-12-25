@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import NextNotesCore
 
 /// Listens while you talk — in a meeting or to the agent — and notices when you asked for
 /// something the app could do.

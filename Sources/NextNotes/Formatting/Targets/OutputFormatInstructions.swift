@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesCore
 
 /// Turns a target app's profile into prompt-ready instruction text.
 ///

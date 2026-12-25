@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesCore
 
 /// A live proposal's deterministic spoken preview. Nothing here grants permission.
 /// PermissionGate.ask remains unbounded: silence, delivery failure and session close

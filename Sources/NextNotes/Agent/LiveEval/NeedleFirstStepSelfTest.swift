@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesCore
 
 /// P1-31: canned Needle responses cross the actual first-step branch and the sole
 /// ToolStepRunner. These are execution-policy regressions, not live-eval score cases.

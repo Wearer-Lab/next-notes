@@ -1,4 +1,5 @@
 import SwiftUI
+import NextNotesDictionary
 
 /// The Dictation section: record, watch the level, read what came out.
 ///

@@ -7,7 +7,7 @@ import Foundation
 /// a pipe table as pipes; Mail renders none of it; Obsidian renders all of it. A single
 /// enum of styles would have to invent a name for every combination, and would still be
 /// wrong for the next app.
-enum OutputCapability: String, CaseIterable, Codable, Sendable, Hashable {
+public enum OutputCapability: String, CaseIterable, Codable, Sendable, Hashable {
     /// Headings, bold, italic, links — the inline and block marks that are not lists.
     case markdown
     case bullets
@@ -18,9 +18,9 @@ enum OutputCapability: String, CaseIterable, Codable, Sendable, Hashable {
 
     /// What the file calls it. Same as the raw value; named so the parser and the writer
     /// are obviously reading and writing the same vocabulary.
-    var token: String { rawValue }
+    public var token: String { rawValue }
 
-    var displayName: String {
+    public var displayName: String {
         switch self {
         case .markdown: "Markdown"
         case .bullets: "Bullets"
@@ -32,7 +32,7 @@ enum OutputCapability: String, CaseIterable, Codable, Sendable, Hashable {
 
     /// The column header in the Settings table. A symbol rather than a word because five
     /// text headers do not fit the settings window's width.
-    var systemImage: String {
+    public var systemImage: String {
         switch self {
         case .markdown: "textformat"
         case .bullets: "list.bullet"
@@ -43,7 +43,7 @@ enum OutputCapability: String, CaseIterable, Codable, Sendable, Hashable {
     }
 
     /// The column header's tooltip, and the closest thing to a definition the user gets.
-    var help: String {
+    public var help: String {
         switch self {
         case .markdown: "Headings, bold and links — # and ** marks"
         case .bullets: "Bulleted lists written as \"- item\""
@@ -54,7 +54,7 @@ enum OutputCapability: String, CaseIterable, Codable, Sendable, Hashable {
     }
 
     /// How the model is told to write this, when the target renders it.
-    var instruction: String {
+    public var instruction: String {
         switch self {
         case .markdown:
             "spoken emphasis or a spoken heading: Markdown (** for bold, # for a heading)"
@@ -70,7 +70,7 @@ enum OutputCapability: String, CaseIterable, Codable, Sendable, Hashable {
     }
 
     /// How it is named in the prohibition list, when the target does *not* render it.
-    var prohibition: String {
+    public var prohibition: String {
         switch self {
         case .markdown: "Markdown headings or emphasis (#, **, __)"
         case .bullets: "bulleted lists or \"-\" line marks"
@@ -93,7 +93,7 @@ enum OutputCapability: String, CaseIterable, Codable, Sendable, Hashable {
 ///
 /// Three cases and no more, because each one is an app behaviour somebody checked, and
 /// "probably" is not a case.
-enum PathReferenceStyle: String, CaseIterable, Codable, Sendable, Hashable {
+public enum PathReferenceStyle: String, CaseIterable, Codable, Sendable, Hashable {
     /// No reference syntax. Write the name as words. Every unknown app, and the default.
     case plain = "plain"
     /// @-prefixed project-relative path, resolved by the app: Claude Code, Cursor's
@@ -105,9 +105,9 @@ enum PathReferenceStyle: String, CaseIterable, Codable, Sendable, Hashable {
 
     /// What the file calls it. Same as the raw value, named for the same reason
     /// `OutputCapability.token` is.
-    var token: String { rawValue }
+    public var token: String { rawValue }
 
-    var displayName: String {
+    public var displayName: String {
         switch self {
         case .plain: "Plain words"
         case .atRelative: "@-paths"
@@ -116,7 +116,7 @@ enum PathReferenceStyle: String, CaseIterable, Codable, Sendable, Hashable {
     }
 
     /// The Settings column tooltip, and the closest thing to a definition the user gets.
-    var help: String {
+    public var help: String {
         switch self {
         case .plain:
             "Writes a file name as words. Nothing is resolved."
@@ -133,7 +133,7 @@ enum PathReferenceStyle: String, CaseIterable, Codable, Sendable, Hashable {
     /// words do not fit the settings window, and a cell wide enough for "backtick-paths"
     /// would be wider than the app-name column it sits beside. The words are still there,
     /// one click away, inside the menu the symbol opens.
-    var systemImage: String {
+    public var systemImage: String {
         switch self {
         case .plain: "text.alignleft"
         case .atRelative: "at"
@@ -143,7 +143,7 @@ enum PathReferenceStyle: String, CaseIterable, Codable, Sendable, Hashable {
 
     /// How the model is told to write a resolved reference, with an example. Empty for
     /// `.plain`, whose rule is a prohibition instead — see `prohibition`.
-    var instruction: String {
+    public var instruction: String {
         switch self {
         case .plain:
             ""
@@ -165,7 +165,7 @@ enum PathReferenceStyle: String, CaseIterable, Codable, Sendable, Hashable {
     /// Every case has one, including the two that do resolve something: an @-path delivered
     /// into Slack arrives as a literal @ and points at nothing, which is the same class of
     /// failure as `**bold**` in Mail and is why `OutputCapability` has this property too.
-    var prohibition: String {
+    public var prohibition: String {
         switch self {
         case .plain:
             "@-prefixed paths (@src/auth/login.ts) and backticked paths "
@@ -184,17 +184,17 @@ enum PathReferenceStyle: String, CaseIterable, Codable, Sendable, Hashable {
 /// two profiles for one app are never meaningful, so the app *is* the identity. That is
 /// what makes "add the frontmost app" idempotent and what lets the file be deduplicated
 /// on load without guessing which of two rows the user meant.
-struct OutputProfile: Codable, Identifiable, Sendable, Hashable {
-    var bundleID: String
-    var displayName: String
-    var capabilities: Set<OutputCapability>
+public struct OutputProfile: Codable, Identifiable, Sendable, Hashable {
+    public var bundleID: String
+    public var displayName: String
+    public var capabilities: Set<OutputCapability>
     /// Whether this app resolves path references, and in what syntax. A second axis from
     /// `capabilities`; see `PathReferenceStyle`.
-    var pathReference: PathReferenceStyle
+    public var pathReference: PathReferenceStyle
 
-    var id: String { bundleID }
+    public var id: String { bundleID }
 
-    init(
+    public init(
         bundleID: String,
         displayName: String,
         capabilities: Set<OutputCapability> = [],
@@ -208,7 +208,7 @@ struct OutputProfile: Codable, Identifiable, Sendable, Hashable {
 
     /// Nothing rendered and nothing resolved — the safe shape, and what every unknown app
     /// resolves to. Unchanged signature, so no existing call site moves.
-    static func plain(bundleID: String, displayName: String) -> OutputProfile {
+    public static func plain(bundleID: String, displayName: String) -> OutputProfile {
         OutputProfile(bundleID: bundleID, displayName: displayName)
     }
 
@@ -219,24 +219,24 @@ struct OutputProfile: Codable, Identifiable, Sendable, Hashable {
     /// of the prompt, and both of those are about rendering. Claude Code in a terminal
     /// renders nothing and resolves everything: it is `isPlain`, and it is the case this
     /// second axis exists for.
-    var isPlain: Bool { capabilities.isEmpty }
+    public var isPlain: Bool { capabilities.isEmpty }
 
     /// True when this app resolves references at all.
     ///
     /// The property `OutputFormatInstructions` and the row view branch on, so neither of
     /// them repeats `!= .plain` and neither can drift from the other when a fourth style is
     /// one day argued for.
-    var resolvesPaths: Bool { pathReference != .plain }
+    public var resolvesPaths: Bool { pathReference != .plain }
 
     /// Capabilities in a stable order, so the file does not churn between saves.
     /// `Set` has no order of its own and writing it unsorted would rewrite rows at random,
     /// which makes the file useless to diff and noisy under the watcher.
-    var sortedCapabilities: [OutputCapability] {
+    public var sortedCapabilities: [OutputCapability] {
         OutputCapability.allCases.filter { capabilities.contains($0) }
     }
 
     /// One line for the settings list.
-    var summary: String {
+    public var summary: String {
         let rendering = isPlain
             ? "Plain prose"
             : sortedCapabilities.map(\.displayName).joined(separator: ", ")
@@ -265,7 +265,7 @@ struct OutputProfile: Codable, Identifiable, Sendable, Hashable {
     /// never grant one, and an unrecognised reference style falls back to resolving nothing.
     ///
     /// `encode(to:)` stays synthesized, so the keys on both sides remain the ones above.
-    init(from decoder: any Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         bundleID = try container.decode(String.self, forKey: .bundleID)
         displayName = try container.decode(String.self, forKey: .displayName)

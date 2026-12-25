@@ -1,6 +1,7 @@
 import AppKit
 import UniformTypeIdentifiers
 import SwiftUI
+import NextNotesCore
 
 /// Which app gets which formatting, and the editor for that table.
 ///

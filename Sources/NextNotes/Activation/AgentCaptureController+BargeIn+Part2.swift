@@ -2,6 +2,7 @@ import AVFoundation
 import FluidAudio
 import Foundation
 import Observation
+import NextNotesCore
 
 extension AgentCaptureController {
     static func isInFlightRepeat(_ text: String, previous: String) -> Bool {

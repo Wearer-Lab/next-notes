@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesCore
 
 /// Scripted models, real worker/runner/approval/final validity. Only external effects are replaced.
 enum VoiceDuplexWorkSelfTest {

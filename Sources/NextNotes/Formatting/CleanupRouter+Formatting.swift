@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesCore
 
 extension CleanupRouter {
     /// Short + clean must not invoke a model seam. A counting formatter is the

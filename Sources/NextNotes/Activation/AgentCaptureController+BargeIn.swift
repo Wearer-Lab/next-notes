@@ -3,6 +3,7 @@ import AVFoundation
 import FluidAudio
 import Foundation
 import Observation
+import NextNotesCore
 
 extension AgentCaptureController {
 

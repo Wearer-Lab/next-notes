@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import NextNotesCore
 
 /// Which tools a background listener is even allowed to name, and what one turn sees.
 ///

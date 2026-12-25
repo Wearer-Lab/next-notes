@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesCore
 
 enum TaskReceiptStatus: Sendable, Equatable, Codable {
     case accepted, duplicate, refusedApprovalPending, refusedNeedsConfirmation

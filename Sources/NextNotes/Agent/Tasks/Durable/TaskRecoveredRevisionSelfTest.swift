@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesCore
 
 #if !TASK_DURABILITY_STANDALONE
 /// Characterizes the existing explicit restart hold. It does not admit a new attempt.

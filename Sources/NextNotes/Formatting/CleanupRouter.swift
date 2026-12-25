@@ -1,5 +1,6 @@
 import Foundation
 import NextNotesContextCore
+import NextNotesCore
 
 /// Two-stage dictation cleanup: deterministic rules first, then a model.
 ///

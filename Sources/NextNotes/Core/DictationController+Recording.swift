@@ -5,6 +5,7 @@ import Foundation
 import Observation
 import OSLog
 import NextNotesContextCore
+import NextNotesCore
 
 extension DictationController {
     static func incrementalClosureFailures() async -> [String] {

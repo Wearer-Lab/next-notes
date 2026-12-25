@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesCore
 
 /// Live measurements of the layout pass, against the model actually on this Mac.
 ///

@@ -1,6 +1,7 @@
 import Foundation
 import FoundationModels
 import NextNotesContextCore
+import NextNotesCore
 
 /// Cleanup via Apple's on-device LLM (macOS 26 Foundation Models).
 ///

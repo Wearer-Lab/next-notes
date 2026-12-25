@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesCore
 
 /// The table Next Notes ships with, seeded into `formatting.txt` on first launch.
 ///

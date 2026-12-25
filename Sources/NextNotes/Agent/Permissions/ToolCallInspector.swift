@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesCore
 
 /// Decides whether one value is real.
 ///

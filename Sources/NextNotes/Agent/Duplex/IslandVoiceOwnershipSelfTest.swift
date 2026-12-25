@@ -1,6 +1,7 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import AppKit
 import Foundation
+import NextNotesCore
 
 /// Actual RTA admission -> SAME retained Manager workers -> real confined reads/Gate
 /// -> existing Island consumer, plus current backend onset. No effect is approved.

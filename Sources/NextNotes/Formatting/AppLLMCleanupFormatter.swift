@@ -1,5 +1,6 @@
 import Foundation
 import NextNotesContextCore
+import NextNotesCore
 
 /// Dictation cleanup through the app's on-device LLM, on the GPU.
 ///

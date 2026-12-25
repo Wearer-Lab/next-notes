@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesCore
 
 extension SpokenStructure {
     /// The whole pass. Pure, synchronous and cheap — no model, no permission, no I/O.

@@ -5,6 +5,7 @@ import Foundation
 import Observation
 import OSLog
 import NextNotesContextCore
+import NextNotesCore
 
 /// Where the dictation controller's error lines go (D-15c).
 ///

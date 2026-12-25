@@ -3,10 +3,10 @@ import Foundation
 /// A deliberately narrow conversational backchannel rule. This is text policy,
 /// not acoustic or semantic end-of-utterance detection. A local streaming EOU
 /// model must be measured with real double-talk before replacing the VAD gate.
-enum VoiceTurnPolicy {
+public enum VoiceTurnPolicy {
     /// Standalone nonsemantic fillers are a request for time, not an executable
     /// instruction. Keep real words, answers and corrections out of this rule.
-    static func isHesitation(_ text: String) -> Bool {
+    public static func isHesitation(_ text: String) -> Bool {
         let words = text.lowercased()
             .replacingOccurrences(of: #"[^\p{L}\p{N}]+"#, with: " ", options: .regularExpression)
             .split(separator: " ")
@@ -14,7 +14,7 @@ enum VoiceTurnPolicy {
         return !words.isEmpty && words.allSatisfy { fillers.contains($0) }
     }
 
-    static func isBackchannel(_ text: String, whileAssistantSpeaking: Bool) -> Bool {
+    public static func isBackchannel(_ text: String, whileAssistantSpeaking: Bool) -> Bool {
         guard whileAssistantSpeaking else { return false }
         let words = text.lowercased()
             .replacingOccurrences(of: #"[^\p{L}\p{N}]+"#, with: " ", options: .regularExpression)
@@ -29,7 +29,7 @@ enum VoiceTurnPolicy {
 
     /// These phrases cancel the current objective when committed as a complete
     /// turn. A partial ASR fragment must never cancel work on speech onset.
-    static func isExplicitWorkCancellation(_ text: String) -> Bool {
+    public static func isExplicitWorkCancellation(_ text: String) -> Bool {
         let normalized = text.lowercased()
             .replacingOccurrences(of: #"[^\p{L}\p{N}]+"#, with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -41,7 +41,7 @@ enum VoiceTurnPolicy {
     }
 
     /// Exact additive signatures; other questions still reach the model.
-    static let statusQuestionSignatures: Set<String> = [
+    public static let statusQuestionSignatures: Set<String> = [
         "how s it going",
         "how is it going",
         "hows it going",
@@ -73,7 +73,7 @@ enum VoiceTurnPolicy {
         "whats the status of that task",
         "what s the status of that task"
     ]
-    static func isStatusQuestion(_ text: String) -> Bool { statusQuestionSignatures.contains(normalizedKey(text)) }
+    public static func isStatusQuestion(_ text: String) -> Bool { statusQuestionSignatures.contains(normalizedKey(text)) }
 
     // MARK: - Known noise (P0-3, producer-level)
 
@@ -89,19 +89,19 @@ enum VoiceTurnPolicy {
     /// is to answer people. A list that names its entries can only be wrong in one
     /// visible place, and it is graded against a positive corpus of ordinary speech.
     /// Everything not on this list goes to the model.
-    static let knownNoiseFragments: Set<String> = [
+    public static let knownNoiseFragments: Set<String> = [
         "boys", "am", "did", "take it", "okay", "ok", "hey we", "hey win",
         "um", "uh", "huh", "mm", "hmm",
     ]
 
     /// The noise key the utterance exactly matches, or nil. Nothing shape-based.
-    static func knownNoiseFragment(in utterance: String) -> String? {
+    public static func knownNoiseFragment(in utterance: String) -> String? {
         let key = normalizedKey(utterance)
         return knownNoiseFragments.contains(key) ? key : nil
     }
 
     /// Lowercase, punctuation removed, whitespace collapsed — the list's own key form.
-    static func normalizedKey(_ utterance: String) -> String {
+    public static func normalizedKey(_ utterance: String) -> String {
         utterance
             .lowercased()
             .split(whereSeparator: { !($0.isLetter || $0.isNumber) })
@@ -125,7 +125,7 @@ enum VoiceTurnPolicy {
     /// normalized key **equals** an entry, or is a closing lead followed by one. A list that
     /// names its entries can only be wrong in one visible place, and `selfTestFailures` grades
     /// it against a positive corpus of ordinary speech.
-    static let closingSignatures: Set<String> = [
+    public static let closingSignatures: Set<String> = [
         "goodbye", "good bye", "bye", "bye bye",
         "that s all", "thats all", "that s it", "thats it",
         "that s it for now", "that s all for now", "that s it for tonight",
@@ -139,12 +139,12 @@ enum VoiceTurnPolicy {
     /// An acknowledgment before the signature: "Thanks, that's all." Closed as `lead + " " +
     /// signature` rather than by a `hasSuffix`, so "Remind me to go to sleep" can never match
     /// "go to sleep" however the list is read.
-    static let closingLeads: Set<String> = [
+    public static let closingLeads: Set<String> = [
         "thanks", "thank you", "ok", "okay", "great", "perfect", "no",
     ]
 
     /// Whether this turn closes the voice session. A whole key, or a lead plus a whole key.
-    static func isClosingTurn(_ utterance: String) -> Bool {
+    public static func isClosingTurn(_ utterance: String) -> Bool {
         let key = normalizedKey(utterance)
         guard key.isEmpty == false else { return false }
         if closingSignatures.contains(key) { return true }
@@ -173,7 +173,7 @@ enum VoiceTurnPolicy {
     /// No entry contains an action verb other than "do", "use" or "go", which is what
     /// keeps "yes send the email to Ana" out: a turn with a new instruction in it is a
     /// new request, and a gate may only resolve a pending offer, never invent one.
-    static let acknowledgmentKeys: Set<String> = [
+    public static let acknowledgmentKeys: Set<String> = [
         "yes", "yeah", "yep", "sure", "ok", "okay", "aye",
         "do it", "use them", "use it", "go ahead", "sounds good", "please do",
         "yes please", "yeah sure", "go for it", "sure go ahead", "yes do it", "yes go ahead",
@@ -184,11 +184,11 @@ enum VoiceTurnPolicy {
     ///
     /// Only consulted while a pending action is held — without one, `"Okay."` is noise,
     /// not an answer, and the noise gate answers for it exactly as before.
-    static func isBareAcknowledgment(_ utterance: String) -> Bool {
+    public static func isBareAcknowledgment(_ utterance: String) -> Bool {
         acknowledgmentKeys.contains(normalizedKey(utterance))
     }
 
-    static func selfTestFailures() -> [String] {
+    public static func selfTestFailures() -> [String] {
         var failures: [String] = []
 
         // P1-15: a goodbye is a whole turn, not a fragment of one. Both corpora are pinned, and

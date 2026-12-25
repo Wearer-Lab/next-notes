@@ -2,6 +2,7 @@ import Foundation
 import NextNotesDictionary
 import FoundationModels
 import Observation
+import NextNotesCore
 
 /// The microphone turn, spoken response, and background objective have different
 /// owners. The small local frontend never waits for the on-device model's native planning context.

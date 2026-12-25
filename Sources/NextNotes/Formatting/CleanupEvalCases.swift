@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesCore
 
 /// The corpus `--selftest-cleanup` runs, and the only place cleanup quality is written down.
 ///

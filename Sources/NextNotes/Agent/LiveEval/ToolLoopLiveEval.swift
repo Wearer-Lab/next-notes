@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesCore
 
 /// `--selftest-toolloop-live` (P1-01): the one number that says whether the Agent got
 /// better at using tools.

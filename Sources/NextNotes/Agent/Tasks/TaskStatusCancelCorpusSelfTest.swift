@@ -1,6 +1,7 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
+import NextNotesCore
 
 /// Actual voice intake/Bridge/Manager and planned read, with scripted external model
 /// and a confined real filesystem backing. No seeded Job, request, or effect receipt.

@@ -1,5 +1,6 @@
 import Foundation
 import NextNotesContextCore
+import NextNotesCore
 
 /// MiniCPM5-2B by OpenBMB, pinned by file.
 ///

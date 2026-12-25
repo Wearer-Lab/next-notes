@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesCore
 
 extension SpokenStructure {
     /// Every case is a sentence somebody can say out loud, and the assertion is what has to

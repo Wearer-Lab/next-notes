@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesCore
 
 extension CleanupRouter {
     static func structurePlanFailures() async -> [String] {

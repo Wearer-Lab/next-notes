@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import NextNotesCore
 
 /// Needle 3 by Cactus Compute: the small model that turns speech into tool calls.
 ///

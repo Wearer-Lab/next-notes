@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesCore
 
 /// Actual lower Executor/Orchestrator -> real Review/Gate declared-risk controls.
 /// No installed browser/privileged capability, voice-owned proposal or model proof.

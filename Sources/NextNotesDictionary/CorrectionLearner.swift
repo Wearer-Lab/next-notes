@@ -1,14 +1,14 @@
 import Foundation
-import NextNotesDictionary
 
 /// One correction the user's own edit implies: they heard X written, and made it Y.
-struct LearnedCorrection: Identifiable, Hashable, Sendable {
-    let hear: String
-    let write: String
+public struct LearnedCorrection: Identifiable, Hashable, Sendable {
+    public init(hear: String, write: String) { self.hear = hear; self.write = write }
+    public let hear: String
+    public let write: String
 
-    var id: String { "\(hear.lowercased())→\(write.lowercased())" }
+    public var id: String { "\(hear.lowercased())→\(write.lowercased())" }
 
-    var entry: DictionaryEntry { .correction(hear: hear, write: write) }
+    public var entry: DictionaryEntry { .correction(hear: hear, write: write) }
 }
 
 /// Turns "what we wrote" and "what you changed it to" into dictionary candidates.
@@ -24,7 +24,7 @@ struct LearnedCorrection: Identifiable, Hashable, Sendable {
 /// editing a transcript is usually rewriting it, and a dictionary that learns "I think" →
 /// "we should" is worse than one that learns nothing, because it will then apply that to
 /// every future transcript.
-enum CorrectionLearner {
+public enum CorrectionLearner {
 
     /// The most candidates one edit may produce.
     ///
@@ -52,7 +52,7 @@ enum CorrectionLearner {
         "when", "will", "with", "you", "your",
     ]
 
-    static func candidates(from original: String, to edited: String) -> [LearnedCorrection] {
+    public static func candidates(from original: String, to edited: String) -> [LearnedCorrection] {
         let before = tokenize(original)
         let after = tokenize(edited)
         guard !before.isEmpty, !after.isEmpty, before != after else { return [] }
@@ -97,7 +97,7 @@ enum CorrectionLearner {
     /// words that appear everywhere would fire on nearly every future transcript.
     /// When the sides have different lengths, no common word may be substituted or
     /// dropped: every common word on one side must also appear on the other.
-    static func accepts(removed: [String], added: [String]) -> Bool {
+    public static func accepts(removed: [String], added: [String]) -> Bool {
         if removed.count == added.count {
             var sawChange = false
             for (a, b) in zip(removed, added) {
@@ -132,7 +132,7 @@ enum CorrectionLearner {
     /// that is not just capitalisation goes to the "Learn this correction?" sheet,
     /// even in automatic mode. A silent multi-word rule is exactly how
     /// `of a product -> for ProductFlo` got filed.
-    static func isAutoAddable(_ candidate: LearnedCorrection) -> Bool {
+    public static func isAutoAddable(_ candidate: LearnedCorrection) -> Bool {
         let hearTokens = candidate.hear.split(whereSeparator: \.isWhitespace)
         let writeTokens = candidate.write.split(whereSeparator: \.isWhitespace)
         if hearTokens.count == 1, writeTokens.count == 1 { return true }
@@ -144,7 +144,7 @@ enum CorrectionLearner {
     /// The diff base stays the original transcript, because that is what a rule has
     /// to fire on — but what the previous edit already filed is subtracted, so
     /// re-saving an edit re-learns nothing and `add` is never asked twice.
-    static func newCandidates(
+    public static func newCandidates(
         original: String,
         previousEdit: String?,
         edited: String
@@ -159,7 +159,7 @@ enum CorrectionLearner {
     ///
     /// The Dictionary screen offers the ones it would refuse for review. Tokenised
     /// through the same `accepts` every new candidate goes through.
-    static func wouldLearn(hear: String, write: String) -> Bool {
+    public static func wouldLearn(hear: String, write: String) -> Bool {
         let removed = tokenize(hear)
         let added = tokenize(write)
         guard !removed.isEmpty, !added.isEmpty else { return false }
@@ -232,7 +232,7 @@ enum CorrectionLearner {
     // MARK: - Similarity
 
     /// 1 minus normalised Levenshtein distance: 1.0 identical, 0.0 nothing in common.
-    static func similarity(_ a: String, _ b: String) -> Double {
+    public static func similarity(_ a: String, _ b: String) -> Double {
         if a == b { return 1 }
         let longest = max(a.count, b.count)
         guard longest > 0 else { return 1 }

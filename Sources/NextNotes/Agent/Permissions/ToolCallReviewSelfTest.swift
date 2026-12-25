@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesCore
 
 /// `--selftest-tool-review`: the approval card cannot present an invented value as fact,
 /// and cannot offer Approve while something required is missing.

@@ -12,27 +12,48 @@ import Foundation
 /// NFC-normalised and diacritic-folded, because macOS hands back decomposed strings and a
 /// transcript saying "Zoé" must confirm an argument saying "Zoe". It is never generous
 /// about presence — a value that is not in here is reported as unconfirmed, full stop.
-struct ToolCallContext: Sendable, Equatable, Codable {
+public struct ToolCallContext: Sendable, Equatable, Codable {
+    public init(
+        userWords: String = "",
+        transcript: String = "",
+        notes: String = "",
+        attendees: [String] = [],
+        people: [String] = [],
+        knownEmails: [String] = [],
+        memory: String = "",
+        files: [String] = [],
+        now: Date = Date()
+    ) {
+        self.userWords = userWords
+        self.transcript = transcript
+        self.notes = notes
+        self.attendees = attendees
+        self.people = people
+        self.knownEmails = knownEmails
+        self.memory = memory
+        self.files = files
+        self.now = now
+    }
     /// What the user themselves said or typed for this turn.
-    var userWords: String = ""
+    public var userWords: String = ""
     /// The meeting transcript, or the recent window of it.
-    var transcript: String = ""
+    public var transcript: String = ""
     /// The notes written from the meeting.
-    var notes: String = ""
+    public var notes: String = ""
     /// Names and addresses off the calendar invite.
-    var attendees: [String] = []
+    public var attendees: [String] = []
     /// People the app knows: resolved graph people, named speakers, contacts.
-    var people: [String] = []
+    public var people: [String] = []
     /// Addresses the app has seen before.
-    var knownEmails: [String] = []
+    public var knownEmails: [String] = []
     /// What memory holds, as text.
-    var memory: String = ""
+    public var memory: String = ""
     /// Files already named in this conversation, as paths.
-    var files: [String] = []
+    public var files: [String] = []
     /// The device clock, for "tomorrow".
-    var now: Date = Date()
+    public var now: Date = Date()
 
-    static let empty = ToolCallContext()
+    public static let empty = ToolCallContext()
 
     // MARK: - Haystacks
 
@@ -56,15 +77,15 @@ struct ToolCallContext: Sendable, Equatable, Codable {
     // MARK: - Questions the inspector asks
 
     /// The value, or every significant word in it, is in what the user said.
-    func userSaid(_ value: String) -> Bool { Self.contains(value, in: userHaystack) }
+    public func userSaid(_ value: String) -> Bool { Self.contains(value, in: userHaystack) }
 
     /// The value is somewhere the app can point at that is not the user's own words.
-    func contextHas(_ value: String) -> Bool { Self.contains(value, in: contextHaystack) }
+    public func contextHas(_ value: String) -> Bool { Self.contains(value, in: contextHaystack) }
 
     /// An address is confirmed only as itself. A name that was said is not permission to
     /// invent the domain it belongs to, which is exactly how `marie@acme.com` gets written
     /// for a Marie whose address nobody has ever seen.
-    func confirmsEmail(_ address: String) -> Bool {
+    public func confirmsEmail(_ address: String) -> Bool {
         let folded = Self.fold(address)
         if knownEmails.contains(where: { Self.fold($0) == folded }) { return true }
         if attendees.contains(where: { Self.fold($0).contains(folded) }) { return true }
@@ -75,7 +96,7 @@ struct ToolCallContext: Sendable, Equatable, Codable {
 
     /// A person is confirmed when their name, or every part of it, was said or is someone
     /// the app already knows.
-    func confirmsPerson(_ name: String) -> Bool {
+    public func confirmsPerson(_ name: String) -> Bool {
         let folded = Self.fold(name)
         guard !folded.isEmpty else { return false }
         if people.contains(where: { Self.fold($0).contains(folded) }) { return true }
@@ -84,7 +105,7 @@ struct ToolCallContext: Sendable, Equatable, Codable {
     }
 
     /// Digits only, so "(555) 123 4567" and "5551234567" are the same number.
-    func confirmsNumber(_ number: String) -> Bool {
+    public func confirmsNumber(_ number: String) -> Bool {
         let digits = number.filter(\.isNumber)
         // Short runs of digits are dates, quantities and version numbers, not contact
         // details. Treating "3" as an unconfirmed phone number would flag every sentence.
@@ -96,7 +117,7 @@ struct ToolCallContext: Sendable, Equatable, Codable {
     /// the month and day, the clock time, or the words "today"/"tomorrow" for the day it
     /// resolves to. A literal match alone would flag every well-formed RFC 3339 timestamp
     /// as invented, because nobody speaks in RFC 3339.
-    func confirmsDate(_ value: String) -> Bool {
+    public func confirmsDate(_ value: String) -> Bool {
         let haystack = everything
         if Self.contains(value, in: haystack) { return true }
         guard let date = Self.parseDate(value) else {
@@ -112,7 +133,7 @@ struct ToolCallContext: Sendable, Equatable, Codable {
     }
 
     /// A file is confirmed when it exists, was named, or its name was said.
-    func confirmsFile(_ path: String) -> Bool {
+    public func confirmsFile(_ path: String) -> Bool {
         let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
         if files.contains(where: { Self.fold($0) == Self.fold(trimmed) }) { return true }
@@ -125,7 +146,7 @@ struct ToolCallContext: Sendable, Equatable, Codable {
 
     /// NFC first, then diacritic- and case-folded. Without the NFC pass an accented name
     /// coming off the file system never matches the same name coming out of the model.
-    static func fold(_ text: String) -> String {
+    public static func fold(_ text: String) -> String {
         text.precomposedStringWithCanonicalMapping
             .folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive],
                      locale: Locale(identifier: "en_US_POSIX"))
@@ -233,16 +254,16 @@ struct ToolCallContext: Sendable, Equatable, Codable {
 ///
 /// `words` is the other half of the reason: a whole-word lookup needs a set, and building
 /// one per question would be worse than the folding it replaced.
-final class ToolCallHaystack: Sendable {
+public final class ToolCallHaystack: Sendable {
     /// NFC-normalised, diacritic- and case-folded.
-    let text: String
+    public let text: String
     /// Every alphanumeric run in `text`, for whole-word questions.
-    let words: Set<String>
+    public let words: Set<String>
     /// Every digit in `text`, in order, so a phone number can be looked for without
     /// caring how it was punctuated.
-    let digits: String
+    public let digits: String
 
-    var isEmpty: Bool { text.isEmpty }
+    public var isEmpty: Bool { text.isEmpty }
 
     private init(raw: String) {
         let folded = ToolCallContext.fold(raw)
@@ -251,7 +272,7 @@ final class ToolCallHaystack: Sendable {
         digits = String(folded.filter(\.isNumber))
     }
 
-    static func words(in folded: String) -> [String] {
+    public static func words(in folded: String) -> [String] {
         folded.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
     }
 
@@ -265,7 +286,7 @@ final class ToolCallHaystack: Sendable {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var entries: [(raw: String, haystack: ToolCallHaystack)] = []
 
-    static func folded(_ raw: String) -> ToolCallHaystack {
+    public static func folded(_ raw: String) -> ToolCallHaystack {
         lock.lock()
         if let index = entries.firstIndex(where: { $0.raw == raw }) {
             let hit = entries.remove(at: index)

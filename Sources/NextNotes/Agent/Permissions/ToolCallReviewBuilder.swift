@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesCore
 
 /// Turns one proposed tool call into the card the user reads.
 ///

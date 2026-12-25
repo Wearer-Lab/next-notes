@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesCore
 
 /// The real backend: Needle 3, answered by one resident engine rather than a spawn per
 /// utterance (`NeedleServer`, ~56 ms warm against ~615 ms when every proposal launched its

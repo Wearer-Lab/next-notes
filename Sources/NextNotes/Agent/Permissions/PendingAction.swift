@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesCore
 
 /// An offer or a confirmation question the agent is waiting on. A bare "yes" resolves to
 /// it without a model deciding what "yes" meant. One type for typed turns (P1-02) and

@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesCore
 
 /// Whether the catalogue has anything to do with what was actually said — decided without
 /// the model, because the model cannot decide it.

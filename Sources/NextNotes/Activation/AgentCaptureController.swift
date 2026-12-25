@@ -3,6 +3,7 @@ import AVFoundation
 import FluidAudio
 import Foundation
 import Observation
+import NextNotesCore
 
 final class TurnAudioSequence: @unchecked Sendable {
     let lock = NSLock()

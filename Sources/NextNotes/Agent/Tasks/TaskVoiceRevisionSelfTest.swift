@@ -1,6 +1,7 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
+import NextNotesCore
 
 /// Current committed voice correction -> SAME live job -> actual permission/effect boundary.
 /// External scripted inference and the authorized application key backing are isolated;

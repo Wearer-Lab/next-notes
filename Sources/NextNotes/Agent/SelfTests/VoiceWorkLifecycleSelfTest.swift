@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesCore
 
 /// Runs the production frontend, capture policy and planned workers with scripted models.
 /// No microphone, model weights, external tools, or user-history writes.

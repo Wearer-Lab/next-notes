@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Observation
+import NextNotesCore
 
 /// The app the dictated text is going to land in, read at the moment recording starts.
 struct OutputTarget: Sendable, Hashable {

@@ -1,6 +1,7 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
+import NextNotesCore
 
 /// Public Coordinator spawn -> SAME Manager Task -> scripted real planner -> real temp-file
 /// executor -> actual Activity update -> canonical Manager/SQL -> existing status consumer.

@@ -2,6 +2,7 @@ import Foundation
 import NextNotesDictionary
 import FoundationModels
 import Observation
+import NextNotesCore
 
 extension VoiceConversationCoordinator {
     func respond(_ text: String, id: UUID, inputEpoch: UInt64, commitRevision: UInt64,

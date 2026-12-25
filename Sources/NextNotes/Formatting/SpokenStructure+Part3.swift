@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesCore
 
 extension SpokenStructure {
     /// Where the clause this marker opens actually begins, or nil when the marker is a word

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import NextNotesCore
 
 /// The reviews currently on screen, and the only place the user's edits live.
 ///

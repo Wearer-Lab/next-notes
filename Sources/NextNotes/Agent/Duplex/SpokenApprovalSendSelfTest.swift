@@ -1,6 +1,7 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
 import SQLite3
+import NextNotesCore
 
 /// Actual current voice intake -> planned key executor -> Gate -> SAME scheduler/audio.
 /// External model stream and final application-key backing are scripted. No approval,

@@ -1,4 +1,5 @@
 import Foundation
+import NextNotesCore
 
 /// The rule that every backend is filtered through: **a value nobody said is not a value.**
 ///

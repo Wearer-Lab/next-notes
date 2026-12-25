@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesCore
 
 /// Exercises the actual router with a head that can finish only once tail cleanup starts.
 /// No model, microphone, history, defaults or owner data is used.

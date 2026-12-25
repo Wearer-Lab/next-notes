@@ -1,5 +1,6 @@
 #if DEBUG || NEXTNOTES_SELFTEST
 import Foundation
+import NextNotesCore
 
 /// Actual managed voice intake -> SAME worker Task -> existing declared-risk
 /// Executor/Orchestrator -> Gate -> Scheduler/current playback -> voice refusal.

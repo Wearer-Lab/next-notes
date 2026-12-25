@@ -1,12 +1,11 @@
 import Foundation
-import NextNotesCore
 import SQLite3
 
 /// SQLite WAL-backed durable store for conversations, turns, execution checkpoints,
 /// ACP receipts, pending approvals, request deduplication, and deletion tombstones
 /// (Roadmap 04 G2: DS-00…DS-12). Runs all SQLite I/O off `@MainActor`.
-actor DurableConversationStore {
-    static let shared = DurableConversationStore()
+public actor DurableConversationStore {
+    public static let shared = DurableConversationStore()
 
     /// Reference-counted wrapper so `sqlite3_close` runs safely in `deinit` under Swift 6
     /// strict concurrency without touching actor-isolated `OpaquePointer?` from `nonisolated deinit`.
@@ -25,7 +24,7 @@ actor DurableConversationStore {
     private let databaseURL: URL
     private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-    init(databaseURL: URL? = nil) {
+    public init(databaseURL: URL? = nil) {
         if let databaseURL {
             self.databaseURL = databaseURL
         } else {
@@ -112,7 +111,7 @@ actor DurableConversationStore {
 
     /// Records a durable turn if its `requestID` has not been seen and its conversation is
     /// not tombstoned. Returns `true` when admitted, `false` when deduplicated or tombstoned.
-    func appendTurn(_ turn: DurableTurnRecord, captureSessionID: String? = nil) throws -> Bool {
+    public func appendTurn(_ turn: DurableTurnRecord, captureSessionID: String? = nil) throws -> Bool {
         try openIfNeeded()
         if try isDeleted(conversationID: turn.conversationID) {
             return false
@@ -160,7 +159,7 @@ actor DurableConversationStore {
         return sqlite3_changes(db) > 0
     }
 
-    func turns(for conversationID: String, limit: Int = 200) throws -> [DurableTurnRecord] {
+    public func turns(for conversationID: String, limit: Int = 200) throws -> [DurableTurnRecord] {
         try openIfNeeded()
         guard let db else { return [] }
         let sql = """
@@ -190,7 +189,7 @@ actor DurableConversationStore {
 
     /// Permanently deletes a conversation and writes a tombstone so legacy JSON imports
     /// can never resurrect it (DS-05).
-    func deleteConversation(_ conversationID: String, now: TimeInterval = Date().timeIntervalSince1970) throws {
+    public func deleteConversation(_ conversationID: String, now: TimeInterval = Date().timeIntervalSince1970) throws {
         try openIfNeeded()
         guard let db else { return }
         try execute("BEGIN IMMEDIATE TRANSACTION;")
@@ -226,7 +225,7 @@ actor DurableConversationStore {
         }
     }
 
-    func isDeleted(conversationID: String) throws -> Bool {
+    public func isDeleted(conversationID: String) throws -> Bool {
         try openIfNeeded()
         guard let db else { return false }
         var stmt: OpaquePointer?
@@ -240,7 +239,7 @@ actor DurableConversationStore {
         return sqlite3_step(stmt) == SQLITE_ROW
     }
 
-    func saveCheckpoint(_ checkpoint: ExecutionCheckpointRecord) throws {
+    public func saveCheckpoint(_ checkpoint: ExecutionCheckpointRecord) throws {
         try openIfNeeded()
         guard let db else { return }
         let sql = """
@@ -265,7 +264,7 @@ actor DurableConversationStore {
         sqlite3_step(stmt)
     }
 
-    func savePendingApproval(_ approval: PendingApprovalRecord) throws {
+    public func savePendingApproval(_ approval: PendingApprovalRecord) throws {
         try openIfNeeded()
         guard let db else { return }
         let sql = """
@@ -286,7 +285,7 @@ actor DurableConversationStore {
         sqlite3_step(stmt)
     }
 
-    func clearPendingApproval(approvalID: String) throws {
+    public func clearPendingApproval(approvalID: String) throws {
         try openIfNeeded()
         guard let db else { return }
         var stmt: OpaquePointer?
@@ -298,7 +297,7 @@ actor DurableConversationStore {
     }
 
     /// Idempotent single-transaction migration from legacy JSON conversation history.
-    func migrateLegacyTurns(_ legacyTurns: [DurableTurnRecord]) throws -> Int {
+    public func migrateLegacyTurns(_ legacyTurns: [DurableTurnRecord]) throws -> Int {
         try openIfNeeded()
         var imported = 0
         try execute("BEGIN IMMEDIATE TRANSACTION;")
