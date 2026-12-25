@@ -2,7 +2,7 @@ import NextNotes
 
 @main
 @MainActor
-struct NextNotesMain {
+struct NextNotesMainEntry {
     static func main() {
         NextNotesEntryPoint.main()
     }
