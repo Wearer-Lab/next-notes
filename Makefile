@@ -17,6 +17,9 @@ RELEASE_SCRATCH ?= $(STAGE)/release-scratch
 ## cache on internal APFS; RELEASE_SCRATCH becomes a symlink to the matching
 ## entry so SwiftPM still sees the exact same logical --scratch-path string.
 RELEASE_CACHE_ROOT ?= $(HOME)/Library/Caches/NextNotesBuild/release-cache
+## Gate 1 sets RELEASE_CACHE_BYPASS=1 to force real Swift compilation and
+## real compiler RSS measurement instead of a no-op cache hit.
+RELEASE_CACHE_BYPASS ?= 0
 TEST_SCRATCH := $(STAGE)/test-scratch
 NEXTNOTES_RELEASE_TRIM ?= 0
 ## Recursive, not `:=`, so a target-specific `CONFIG := release` actually changes
@@ -133,7 +136,7 @@ clean-appledouble:
 build: webrtc-audio
 	@# Purge macOS AppleDouble (._*) sidecar files on exFAT/external drives before Clang/SwiftPM scans Sources/.
 	@Scripts/clean-appledouble.sh --quiet
-	@if [ "$(NEXTNOTES_RELEASE_TRIM)" = "1" ]; then \
+	@if [ "$(NEXTNOTES_RELEASE_TRIM)" = "1" ] && [ "$(RELEASE_CACHE_BYPASS)" != "1" ]; then \
 		python3 Scripts/release-build-cache.py prepare \
 			--repo-root "$(CURDIR)" \
 			--scratch-path "$(SCRATCH)" \
@@ -143,14 +146,14 @@ build: webrtc-audio
 			--build-system native \
 			--swift-build-flags "$(SWIFT_BUILD_FLAGS)"; \
 	fi
-	@if [ "$(NEXTNOTES_RELEASE_TRIM)" = "1" ] && [ -f "$(SCRATCH)/.nextnotes-cache-complete" ]; then \
+	@if [ "$(NEXTNOTES_RELEASE_TRIM)" = "1" ] && [ "$(RELEASE_CACHE_BYPASS)" != "1" ] && [ -f "$(SCRATCH)/.nextnotes-cache-complete" ]; then \
 		echo "CACHE HIT complete: reusing cached release artifacts for $(SCRATCH)"; \
 	else \
 		NEXTNOTES_RELEASE_TRIM=$(NEXTNOTES_RELEASE_TRIM) swift package resolve --scratch-path "$(SCRATCH)" >/dev/null 2>&1 || true; \
 		Scripts/dedup-rust-eh.sh "$(SCRATCH)"; \
 		NEXTNOTES_RELEASE_TRIM=$(NEXTNOTES_RELEASE_TRIM) swift build -c $(CONFIG) --build-system native --scratch-path "$(SCRATCH)" $(MANIFEST_CACHE_FLAG) $(SWIFT_BUILD_FLAGS); \
 		python3 Tools/package-resource-accessors.py "$(SCRATCH)" "$(CONFIG)"; \
-		if [ "$(NEXTNOTES_RELEASE_TRIM)" = "1" ]; then \
+		if [ "$(NEXTNOTES_RELEASE_TRIM)" = "1" ] && [ "$(RELEASE_CACHE_BYPASS)" != "1" ]; then \
 			python3 Scripts/release-build-cache.py mark-complete \
 				--repo-root "$(CURDIR)" \
 				--scratch-path "$(SCRATCH)" \
@@ -417,17 +420,17 @@ ci:
 	@! grep -rnE "mlx-audio-swift|Kokoro|Whistle|Parakeet.*Redux|Qwen3-ASR|Qwen3-TTS" Sources/NextNotes --exclude="*SelfTest*" --exclude="*Probe*" --exclude="*Benchmark*" --exclude="*LiveEval*"
 	@echo "Checking all SelfTest/Probe/LiveEval files have balanced #if DEBUG || NEXTNOTES_SELFTEST ... #endif gating..."
 	@python3 Scripts/check-selftest-gating.py --check-release-trim config/release-trim-excludes.txt
-
-.PHONY: verify-gates
-verify-gates:
-	@STAGE="$(STAGE)" RELEASE_SCRATCH="$(RELEASE_SCRATCH)" bash Scripts/verify-roadmap-01-gates.sh
 	@echo "Checking no shipping Swift file exceeds 1,000 LOC..."
-	@python3 -c 'import pathlib, sys; root=pathlib.Path("Sources/NextNotes"); bad=[(str(p), len(p.read_text(encoding="utf-8", errors="ignore").splitlines())) for p in sorted(root.rglob("*.swift")) if not any(k in p.name for k in ("SelfTest","Probe","LiveEval")) and len(p.read_text(encoding="utf-8", errors="ignore").splitlines()) > 1000]; sys.exit("Oversized shipping files (>1000 LOC): " + str(bad)) if bad else print("All shipping Swift files <= 1,000 LOC.")'
+	@python3 -c 'import pathlib, sys; root=pathlib.Path("Sources"); bad=[(str(p), len(p.read_text(encoding="utf-8", errors="ignore").splitlines())) for p in sorted(root.rglob("*.swift")) if not any(k in p.name for k in ("SelfTest","Probe","LiveEval")) and len(p.read_text(encoding="utf-8", errors="ignore").splitlines()) > 1000]; sys.exit("Oversized shipping files (>1000 LOC): " + str(bad)) if bad else print("All shipping Swift files <= 1,000 LOC.")'
 	@echo "Checking ALL shipping files have 0 direct SelfTest.isRunning/requested references..."
-	@python3 -c 'import pathlib, re, sys; root=pathlib.Path("Sources/NextNotes"); bad=[(str(p), i+1) for p in sorted(root.rglob("*.swift")) if not p.name.startswith("._") and not any(k in p.name for k in ("SelfTest","Probe","LiveEval")) and p.name not in ("SelfTestSupport.swift","AppStorageEnvironment.swift","AppRuntimeEnvironment.swift") for i, ln in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines()) if not ln.lstrip().startswith("//") and re.search(r"(?<![A-Za-z0-9_.])SelfTest\.(?:isRunning|requested)(?![A-Za-z0-9_])", ln)]; sys.exit("Shipping files referencing SelfTest: " + str(bad[:10])) if bad else print("PASS: 0 shipping files reference SelfTest.isRunning/requested.")'
+	@python3 -c 'import pathlib, re, sys; root=pathlib.Path("Sources"); bad=[(str(p), i+1) for p in sorted(root.rglob("*.swift")) if not p.name.startswith("._") and not any(k in p.name for k in ("SelfTest","Probe","LiveEval")) and p.name not in ("SelfTestSupport.swift","AppStorageEnvironment.swift","AppRuntimeEnvironment.swift") for i, ln in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines()) if not ln.lstrip().startswith("//") and re.search(r"(?<![A-Za-z0-9_.])SelfTest\.(?:isRunning|requested)(?![A-Za-z0-9_])", ln)]; sys.exit("Shipping files referencing SelfTest: " + str(bad[:10])) if bad else print("PASS: 0 shipping files reference SelfTest.isRunning/requested.")'
 	@echo "Checking BENCHMARKS.md is up to date..."
 	@python3 Scripts/generate-benchmarks-md.py --check
 	@if command -v actionlint >/dev/null 2>&1; then actionlint; else echo "SKIP: actionlint not installed locally"; fi
 	@if command -v gitleaks >/dev/null 2>&1; then gitleaks detect --no-git --source .; else echo "SKIP: gitleaks not installed locally"; fi
 	@if command -v zizmor >/dev/null 2>&1; then zizmor .github/workflows; else echo "SKIP: zizmor not installed locally"; fi
 	@echo "=== CI checks passed ==="
+
+.PHONY: verify-gates
+verify-gates:
+	@STAGE="$(STAGE)" RELEASE_SCRATCH="$(RELEASE_SCRATCH)" bash Scripts/verify-roadmap-01-gates.sh
